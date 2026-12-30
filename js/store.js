@@ -85,7 +85,7 @@ async function remoto() {
   const s = {
     modo: "server", scrive: true, uid: C.uid || null, spazi: C.spazi || [], dentro: !!C.dentro, capo: !!C.capo, motori: C.motori || [], gateway: !!C.gateway, cascata: true,
     ascolta(c, f) { (ascolti[c] ??= []).push(f); queueMicrotask(() => f(righe(c))); },
-    async salva(c, id, d, altro = {}) { const { id: _, ...x } = JSON.parse(JSON.stringify(d)); (R[c] ??= {})[id] = x; vivo = Date.now(); tocca(c, id); const q = { op: "salva", raccolta: c, id, dati: x, ...altro }; if (SUBITO.has(c)) { accoda(q); parti(); return; } const r = await manda(q); tocca(c, id); sistema(c, id, x, r); conserva(); },
+    async salva(c, id, d, altro = {}) { const { id: _, ...x } = JSON.parse(JSON.stringify(d)), v = R[c]?.[id]; (R[c] ??= {})[id] = x; vivo = Date.now(); tocca(c, id); const q = { op: "salva", raccolta: c, id, dati: x, ...altro }; if (SUBITO.has(c) || (c === "partite" && v && x.stato !== "analisi" && (x.video || []).length === (v.video || []).length)) { accoda(q); parti(); return; } const r = await manda(q); tocca(c, id); sistema(c, id, x, r); conserva(); },
     async cancella(c, id) { if (R[c]) delete R[c][id]; tocca(c, id); await manda({ op: "cancella", raccolta: c, id }); tocca(c, id); conserva(); },
     async mio(d) { if (d === undefined) return structuredClone(mio); const cambia = d.lega !== mio.lega; mio = structuredClone(d); mioDa = Date.now(); await manda({ op: "mio", id: "mio", dati: mio }); conserva(); if (cambia) await giraOra(true).catch(() => {}); },
     // Tutto o niente in una richiesta: se manca la rete non resta niente a meta'

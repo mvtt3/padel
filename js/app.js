@@ -13,6 +13,7 @@ import * as M from "./mano.js";
 import * as Ge from "./gestionale.js";
 import * as Pr from "./progressi.js";
 import * as N from "./negozio.js";
+import * as Ps from "./pass.js";
 import { cartaMappa, VM } from "./campo-vista.js";
 import { colpiDi } from "./mappe.js";
 import { REGOLE, FONTE, campoMisure } from "./regolamento.js";
@@ -35,7 +36,6 @@ function ilMese(g, c) {
   const tre = c.partite.length ? [[n ? `${perc(v, n)}%` : "-", "Vittorie"], [c.forza, "Forza"], c.fila > 1 ? [`${icona("fiamma")}${c.fila}`, "Di fila"] : [n ? num(voto, 1) : "-", "Voto"]] : [["1", "Registra il set"], ["2", "Carica il video"], ["3", "Leggi i numeri"]];
   return `<section class="eroe">${campoAlto}<span class="alone"></span><span class="orbita"></span><a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a><div class="dentro">${n ? `<small>Il tuo ${MESI[new Date().getMonth()]}</small><p class="grosso">${conta(v)}<span>${v === 1 ? "vinta" : "vinte"}<br><em>su ${n} ${n === 1 ? "giocata" : "giocate"}</em></span></p><span class="vp" aria-hidden="true">${v ? `<i style="flex:${v}"></i>` : ""}${n - v ? `<i style="flex:${n - v}${v ? "" : ";background:#ffffff4d"}"></i>` : ""}</span>` : `<h1>Ciao ${e(g.nome)}</h1><p>${c.partite.length ? "Questo mese non hai ancora giocato" : "Carica la prima partita e cominciano le statistiche"}</p>`}</div><div class="tess">${tre.map(([a, b]) => `<div><b class="n">${a}</b><span>${b}</span></div>`).join("")}</div></section>`;
 }
-export const cartaPass = (p, r, va = true) => biglietto({ tono: "viola", ic: "corona", sopra: e(p.st.nome), titolo: `Livello ${p.livello}`, va: va ? "stagione" : "", conRaggi: true, lato: va ? icona("avanti") : "", dentro: `<span class="strada"><b class="n">${p.livello}</b>${barra(p.dentro, p.costo || 1, "Pass")}${p.costo ? `<b class="n">${p.livello + 1}</b>` : ""}</span><span class="riga tra" style="font-size:14px;font-weight:600"><span>${r ? (r === 1 ? "1 premio da riscattare" : `${r} premi da riscattare`) : p.costo ? `${p.dentro} su ${p.costo} punti` : "Pass finito"}</span><span>${(() => { const d = Math.max(0, Math.ceil((p.st.a - Date.now()) / 864e5)); return d === 1 ? "1 giorno" : `${d} giorni`; })()}</span></span>` });
 function mvpMese() {
   const l = Object.values(car()).map((c) => { const xs = c.partite.filter((x) => stessoMese(x.m.quando)); return { id: c.id, n: xs.length, v: xs.filter((x) => x.vinta).length, voto: xs.length ? xs.reduce((t, x) => t + x.r.voto, 0) / xs.length : 0 }; }).filter((x) => x.n).sort((a, b) => b.voto - a.voto || b.v - a.v)[0];
   if (!l) return "";
@@ -58,7 +58,7 @@ function home() {
   const prossima = us ? sezione("Prossima partita", cartaUscita(us), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
   return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
   ${L.cartaInstalla()}${NUOVA.apk ? `<section class="carta riga">${icona("scarica")}<span class="f1"><b>C'è una nuova app da scaricare</b><br><span class="m">Si installa sopra a questa, non perdi niente</span></span><a class="bt s v" href="${L.APK}" target="_blank" rel="noopener">Scarica</a></section>` : ""}
-  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : carica}${us ? prossima : ""}${cartaPass(p, r)}</div>
+  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : carica}${us ? prossima : ""}${Ps.carta(g)}</div>
   <div class="col">${daSolo() ? "" : us ? "" : prossima}${daSolo() ? (c.partite.length ? biglietto({ tono: "acqua", ic: "grafico", sopra: "Solo per te", titolo: "I tuoi progressi", testo: "Le partite migliori, dove sbagli di più e le mappe del campo.", va: "progressi", lato: icona("avanti"), derive: ["grafico", "palla", "stella"] }) : "") : mvpMese()}${rec.length ? sezione("Ultime partite", `<div class="fila">${rec.map(mini).join("")}</div>`, "partite") : ""}
   ${sezione("Sfide della settimana", `<div class="fila">${sf.map(sfidina).join("")}</div>`, "stagione", "Vedi", "tabStagione:sfide")}
   ${biglietto({ tono: "acqua", ic: "bilancia", sopra: "La regola del giorno", titolo: "Lo sapevi?", testo: FATTI[Math.floor(Date.now() / 864e5) % FATTI.length], va: "regole", lato: icona("avanti"), derive: ["bilancia", "rete", "palla", "libro"] })}</div></div></main>`;
@@ -169,18 +169,6 @@ function armadietto() {
   <div class="col">${chips("parte", K.PARTI, F.parte)}<div class="pezzi">${parte.vuota ? `<button class="pe ${v[F.parte] ? "" : "on"}" data-f="indossa:"><span class="pz" style="display:grid;place-items:center;color:var(--muto)">${icona("chiudi")}</span>Niente</button>` : ""}${l.map((p) => { const mio = K.possiede(g, p); return `<button class="pe ${p.rarita} ${v[F.parte] === p.id ? "on" : ""} ${mio ? "" : "no"}" data-f="indossa:${p.id}">${K.anteprima(p)}${e(p.nome)}<small>${mio ? K.RARITA[p.rarita] : p.prezzo ? `${icona("gettone", "p")}${p.prezzo}` : `${icona("lucchetto", "p")}Livello ${p.livello}`}</small></button>`; }).join("")}</div></div></div></main>`;
 }
 
-// ---------- stagione: pass, sfide, negozio ----------
-function stagioneVista() {
-  const g = io(); if (!g) return profilo();
-  const p = passDi(g);
-  const casella = (l, pr) => { const r = premi(l)[pr ? "premium" : "base"]; if (!r) return `<span></span>`; const k = chiavePremio(p.st, l, pr), fatto = preso(g, k), ap = l <= p.livello && (!pr || p.premium) && !fatto; return `<button class="pe ${pr ? "pr" : ""} ${r.pezzo?.rarita || ""} ${l > p.livello || (pr && !p.premium) ? "no" : ""}" data-f="premio:${l}:${+pr}">${r.pezzo ? K.anteprima(r.pezzo) : `<span class="pz gt2">${N.moneta(46)}<b class="n">${r.gettoni}</b></span>`}<span>${r.pezzo ? e(r.pezzo.nome) : "Gettoni"}</span><small>${fatto ? `${icona("ok", "p")}Preso` : ap ? `<span class="et ok">Riscatta</span>` : pr && !p.premium ? icona("lucchetto", "p") : ""}</small></button>`; };
-  const tabs = chips("tabStagione", [{ id: "pass", nome: "Pass" }, { id: "sfide", nome: "Sfide" }], F.stagione), oro = `<a class="saldo" style="background:var(--carta);color:var(--testo);text-decoration:none;box-shadow:var(--ombra),inset 0 0 0 1px var(--filo)" href="#negozio" aria-label="Shop">${N.moneta(22)}<b class="n">${N.migliaia(g.gettoni)}</b></a>`;
-  const viste = {
-    pass: () => `${cartaPass(p, daRiscattare(g), false)}<div class="pass" id="pass">${Array.from({ length: 30 }, (_, i) => i + 1).map((l) => `<div class="lv ${l <= p.livello ? "fatto" : ""}" data-l="${l}">${casella(l, false)}<span class="num n">${l}</span>${casella(l, true)}</div>`).join("")}</div>${p.premium ? `<p class="et oro">${icona("corona", "p")}Pass premium attivo</p>` : `<section class="tic oro">${raggi}<span class="riga"><i class="bollo">${icona("corona")}</i><span class="f1"><small>${e(p.st.nome)}</small><h2>Pass Premium</h2></span></span><p>Tutta la fila dorata, anche per i livelli che hai già fatto.</p>${bt(`Sblocca a ${N.PASS}`, "passPremium", "", "borsa")}</section>`}<div class="carta pila"><h3>Come si sale</h3>${[["Prima partita del giorno", St.PASS.giorno], ["Ogni partita, fino a 3 al giorno", St.PASS.partita], ["Partita vinta", St.PASS.vittoria], ["MVP", St.PASS.mvp]].map(([a, b]) => `<div class="riga tra"><span>${a}</span><b class="n">+${b}</b></div>`).join("")}</div>`,
-    sfide: () => `<p class="m">Quattro sfide nuove ogni lunedì. Contano solo le partite pubblicate della settimana.</p>${St.sfide(car()[g.id]).map((s) => `<div class="carta pila"><div class="riga tra"><b>${e(s.testo)}</b><span class="et oro">${N.moneta(18)}${s.premio}</span></div>${barra(s.v, s.meta, s.testo)}<div class="riga tra"><span class="m">${K.RARITA[s.rarita]}, ${num(s.v, s.v % 1 ? 1 : 0)} su ${s.meta}</span>${preso(g, s.chiave) ? `<span class="et ok">${icona("ok", "p")}Presa</span>` : s.fatta ? bt("Riscatta", `sfida:${s.id}`, "s g") : ""}</div></div>`).join("")}`,
-  };
-  return intesta("Stagione", "home", oro) + `<main>${tabs}${viste[F.stagione]()}</main>`;
-}
 
 // ---------- organizza ----------
 const cartaUscita = (u) => { const m = u.chi.includes(S.mio.io), liberi = 4 - u.chi.length; return `<div class="carta pila"><div class="riga tra"><span><b class="d" style="font-size:18px">${quandoOra(u.quando)}</b>${u.posto ? `<br><span class="m">${e(u.posto)}</span>` : ""}</span><span class="et ${liberi ? "cam" : "ok"}">${liberi ? (liberi === 1 ? "Manca uno" : `Mancano ${liberi}`) : "Siete in quattro"}</span></div><div class="riga">${[0, 1, 2, 3].map((i) => (u.chi[i] ? avatar(gio(u.chi[i])) : `<span class="av" style="background:var(--rialzo);display:grid;place-items:center;color:var(--muto)">${icona("piu")}</span>`)).join("")}</div><p class="m">${u.chi.map((x) => e(gio(x).nome)).join(", ")}</p>${scrive() ? `<div class="riga">${m || liberi ? bt(m ? "Non ci sono più" : "Ci sono", `cisono:${u.id}`, `${m ? "" : "v"} f1`, m ? "" : "ok") : ""}${u.da === S.mio.io ? `<button class="tondo" data-f="togliUscita:${u.id}" aria-label="Annulla la partita">${icona("cestino")}</button>` : ""}</div>` : ""}</div>`; };
@@ -193,7 +181,7 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, classifica: classificaVista, profilo, armadietto, stagione: stagioneVista, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, classifica: classificaVista, profilo, armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -215,7 +203,7 @@ function contaSu() {
   for (const x of document.querySelectorAll("[data-conta]")) { const v = Number(x.dataset.conta), t0 = performance.now(); if (!(v > 1)) continue; const su = (t) => { if (!x.isConnected) return; const k = Math.min(1, (t - t0) / 650); x.textContent = Math.round(v * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(su); }; x.textContent = 0; requestAnimationFrame(su); }
 }
 function disegna() {
-  const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY, px = $("pass")?.scrollLeft;
+  const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY;
   const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
   S.store.guarda?.(v === "gestionale" && S.store.capo === true);
   if (v === "gestionale") { document.title = "PitchEye Padel, gestionale"; return pezzi(Ge.gestionale(id), true); }
@@ -230,12 +218,12 @@ function disegna() {
   h ??= intesta("Non trovata", "home") + `<main><div class="carta vuoto"><p>Questa pagina non c'è più.</p><a class="bt v" href="#home">Torna alla home</a></div></main>`;
   const att = v === "progressi" && !daSolo() ? "profilo" : v === "classifica" && daSolo() ? "progressi" : SOTTO[v] || (VISTE[v] ? v : "home"), pil = U.pillola();
   pezzi(`<div id="pil" style="display:flex;justify-content:center;padding:${pil ? "8px 16px 0" : "0"}">${pil}</div>` + avvertenza() + h, false, att);
-  const p = $("pass"); if (p) p.scrollLeft = px ?? Math.max(0, (passDi(io()).livello - 1) * 122);
+  if (v === "stagione") Ps.dopo();
   const n = daLeggere(); document.title = (n ? `(${n}) ` : "") + "PitchEye Padel";
 }
 const avvertenza = () => (S.store?.modo === "locale" ? `<p class="m" style="padding:10px 16px 0">I dati restano solo su questo dispositivo.</p>` : S.scollegato ? `<p class="et oro" style="margin:8px 16px 0">${icona("attento", "p")}Senza rete. Quello che fai si salva appena torna.</p>` : S.lento ? `<p class="m" style="padding:10px 16px 0">I dati non arrivano ancora. Quello che vedi può essere vecchio.</p>` : "");
 let ritorno = null;
-function foglio(h) { if (!$("sopra").firstChild) ritorno = document.activeElement; $("sopra").innerHTML = `<div class="velo" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); }
+function foglio(h, c = "") { if (!$("sopra").firstChild) ritorno = document.activeElement; $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); }
 function chiudi() { U.chiusoFoglio(); $("sopra").innerHTML = ""; ritorno?.focus?.({ preventScroll: true }); }
 let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTimeout(tn); tn = setTimeout(() => ($("nota").innerHTML = ""), 3200); }
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
@@ -243,13 +231,13 @@ SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillo
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove };
 N.foglioMoneta();
-for (const x of [U, L, M, Ge, Pr, N]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, mpVista(x) { VM.vista = x; disegna(); }, mpStrato(x) { VM.strato = x; disegna(); }, mpChi(x) { VM.chi = Number(x); disegna(); }, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, mpVista(x) { VM.vista = x; disegna(); }, mpStrato(x) { VM.strato = x; disegna(); }, mpChi(x) { VM.chi = Number(x); disegna(); }, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
-  scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); }, parte(x) { F.parte = x; disegna(); }, tabStagione(x) { F.stagione = x; dove() === "stagione" ? disegna() : vai("stagione"); },
+  scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); }, parte(x) { F.parte = x; disegna(); },
   impostazioni() { foglio(`<h2>Impostazioni</h2><label><span class="lab">Come ti chiami</span><span class="riga"><input id="io-nome" type="text" maxlength="24" value="${e(io().nome)}">${bt("Salva", "ioNome", "v")}</span></label><a class="el" href="#lega" data-f="chiudi+">${icona("gente")}<span class="f1"><b>${e(lega().nome)}</b><br><span class="m">La tua lega</span></span>${icona("avanti", "p")}</a>${capo() ? `<a class="el" href="#gestionale" data-f="chiudi+">${icona("pannello")}<span class="f1"><b>Gestionale</b><br><span class="m">Verifiche, modelli e spesa. Lo vedi solo tu</span></span>${icona("avanti", "p")}</a>` : ""}<div><span class="lab">Colori dell'app</span>${chips("tema", TEMI, tema())}</div><div><span class="lab">Avvisi</span>${TIPI.map(([k, n]) => `<button class="el" role="switch" aria-checked="${!S.mio.spenti?.[k]}" data-f="spegni:${k}"><span class="f1">${n}</span><span class="et ${S.mio.spenti?.[k] ? "" : "ok"}">${S.mio.spenti?.[k] ? "Spenti" : "Accesi"}</span></button>`).join("")}<p class="m">Gli avvisi arrivano dentro l'app. Ad app chiusa non arrivano ancora.</p></div>${S.store.cambio ? `<button class="el" data-f="cambiaTelefono">${icona("chiave")}<span class="f1"><b>Passa a un altro telefono</b><br><span class="m">Ti porti dietro tutto</span></span>${icona("avanti", "p")}</button>` : ""}${bt("Esci dalla lega", "esciLega", "r largo", "esci")}`); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
   tema(t) { scegliTema(t); barraScura(buio() || dove() === "negozio"); AZIONI.impostazioni(); },
@@ -269,9 +257,6 @@ const AZIONI = {
   provaNo() { F.prova = null; disegna(); }, provaSi() { F.prova = null; disegna(); },
   async compra(id) { const g = io(), p = K.pezzo(id); if ((g.gettoni || 0) < p.prezzo) return nota("Non hai abbastanza gettoni"); F.prova = null; await salvaGiocatore({ ...g, gettoni: g.gettoni - p.prezzo, pezzi: [...(g.pezzi || []), id], skin: { ...(g.skin || {}), [p.parte]: id } }); disegna(); nota(`${p.nome} è tuo`); AZIONI.saltella(); },
   saltella() { const s = document.querySelector(".scena"); if (!s) return; s.classList.remove("toc"); void s.offsetWidth; s.classList.add("toc"); },
-  async premio(a) { const [l, pr] = a.split(":").map(Number), g = io(), p = passDi(g), r = premi(l)[pr ? "premium" : "base"], k = chiavePremio(p.st, l, !!pr); if (preso(g, k)) return nota("Già preso"); if (l > p.livello) return nota(`Si sblocca al livello ${l}`); if (pr && !p.premium) return nota("Serve il pass premium"); await riscatta(g, k, r); disegna(); nota(r.pezzo ? `${r.pezzo.nome} nell'armadietto` : `${r.gettoni} gettoni in più`); },
-  async premium() { const g = io(), st = passDi(g).st; await salvaGiocatore({ ...g, premium: { ...g.premium, [st.id]: true } }); disegna(); nota("Pass premium attivo"); },
-  async sfida(id) { const g = io(), s = St.sfide(car()[g.id]).find((x) => x.id === id); if (s?.fatta) { await riscatta(g, s.chiave, { gettoni: s.premio }); disegna(); nota(`${s.premio} gettoni in più`); } },
   proponi() { const d = new Date(Date.now() + 864e5); d.setHours(20, 0, 0, 0); const v = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); foglio(`<h2>Quando si gioca?</h2><label><span class="lab">Giorno e ora</span><input id="u-q" type="datetime-local" value="${v}"></label><label><span class="lab">Dove</span><input id="u-p" type="text" placeholder="Circolo e campo" maxlength="60"></label>${bt("Proponi", "proponiSi", "v largo", "calendario")}`); },
   async proponiSi() { const q = new Date($("u-q").value).getTime(); if (!(q > Date.now())) return nota("Scegli un giorno futuro"); const u = { id: nuovoId(), quando: q, posto: $("u-p").value.trim(), chi: [S.mio.io], da: S.mio.io }; await salvaUscita(u); await avvisa({ tipo: "uscita", titolo: `${io().nome} vuole giocare`, testo: `${quandoOra(q)}${u.posto ? `, ${u.posto}` : ""}. Ci sei?`, va: "organizza" }); chiudi(); vai("organizza"); disegna(); },
   async cisono(id) { const u = structuredClone(S.uscite.find((x) => x.id === id)), i = u.chi.indexOf(S.mio.io); if (i >= 0) u.chi.splice(i, 1); else if (u.chi.length < 4) u.chi.push(S.mio.io); await salvaUscita(u); if (i < 0 && u.chi.length === 4) await avvisa({ tipo: "uscita", titolo: "Siete in quattro", testo: `${quandoOra(u.quando)}. ${u.chi.map((x) => gio(x).nome).join(", ")}`, va: "organizza" }); disegna(); },

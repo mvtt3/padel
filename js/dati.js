@@ -137,22 +137,38 @@ export function passDi(g) {
   const st = St.stagione(), punti = St.puntiPass(car()[g.id], st);
   return { st, punti, ...St.livelloPass(punti), premium: !!g.premium?.[st.id] };
 }
+// Ogni livello da' qualcosa in tutte e due le file: un pezzo, un pezzo a sorpresa o gettoni
+const SORPRESE = PEZZI.filter((p) => p.prezzo && (p.rarita === "comune" || p.rarita === "raro"));
 export function premi(livello) {
-  const cerca = (pr) => PEZZI.find((p) => p.livello === livello && !!p.premium === pr);
-  const a = cerca(false), b = cerca(true);
-  return { base: a ? { pezzo: a } : { gettoni: livello % 5 ? 10 : 30 }, premium: b ? { pezzo: b } : livello % 2 === 0 ? { gettoni: 25 } : null };
+  const cerca = (pr) => PEZZI.find((p) => p.livello === livello && !!p.premium === pr), a = cerca(false), b = cerca(true), n = Math.floor(livello / 10);
+  const sorpresa = (k) => ({ sorpresa: SORPRESE[(livello * 5 + k) % SORPRESE.length] });
+  return { base: a ? { pezzo: a } : livello % 5 === 0 ? sorpresa(0) : { gettoni: 20 + n * 5 }, premium: b ? { pezzo: b } : livello % 3 === 0 ? sorpresa(3) : { gettoni: 40 + n * 10 } };
 }
+export const DOPPIONE = 25;
+// Cosa si vede in una casella: se la sorpresa e' gia' stata aperta, quello che e' uscito
+export function premioVisto(g, st, l, pr) { const r = premi(l)[pr ? "premium" : "base"], x = r.sorpresa && g.usciti?.[chiavePremio(st, l, pr)]; return !x ? r : x === "gettoni" ? { gettoni: DOPPIONE, uscito: true } : { pezzo: PEZZI.find((p) => p.id === x), uscito: true }; }
 export const chiavePremio = (st, l, pr) => `${st.id}-${l}${pr ? "p" : ""}`;
 export const preso = (g, k) => (g.riscattati || []).includes(k);
-export function riscatta(g, k, premio) {
-  if (preso(g, k)) return;
-  const n = { ...g, riscattati: [...(g.riscattati || []), k] };
-  if (premio.gettoni) n.gettoni = (g.gettoni || 0) + premio.gettoni;
-  if (premio.pezzo && !(g.pezzi || []).includes(premio.pezzo.id)) n.pezzi = [...(g.pezzi || []), premio.pezzo.id];
-  return salvaGiocatore(n);
+// Riscatta uno o piu' premi con un salvataggio solo. Dice cosa e' uscito
+export function riscatta(g, lista) {
+  const n = { ...g, riscattati: [...(g.riscattati || [])], pezzi: [...(g.pezzi || [])], gettoni: g.gettoni || 0, usciti: { ...g.usciti } }, presi = [];
+  for (const { k, premio } of lista) {
+    if (n.riscattati.includes(k)) continue; n.riscattati.push(k);
+    let { pezzo: p, gettoni } = premio, sorpresa = false;
+    if (premio.sorpresa) { const liberi = SORPRESE.filter((x) => !n.pezzi.includes(x.id)); p = liberi[Math.floor(Math.random() * liberi.length)]; if (!p) gettoni = DOPPIONE; n.usciti[k] = p?.id || "gettoni"; sorpresa = true; }
+    if (p) { if (!n.pezzi.includes(p.id)) n.pezzi.push(p.id); presi.push({ pezzo: p, sorpresa }); } else { n.gettoni += gettoni; presi.push({ gettoni }); }
+  }
+  return presi.length ? Promise.resolve(salvaGiocatore(n)).then(() => presi) : Promise.resolve([]);
 }
-export function daRiscattare(g) {
-  const p = passDi(g); let n = 0;
-  for (let l = 1; l <= p.livello; l++) { const r = premi(l); if (r.base && !preso(g, chiavePremio(p.st, l, false))) n++; if (p.premium && r.premium && !preso(g, chiavePremio(p.st, l, true))) n++; }
-  return n + St.sfide(car()[g.id]).filter((s) => s.fatta && !preso(g, s.chiave)).length;
+export function passPronti(g) {
+  const p = passDi(g), l = [];
+  for (let i = 1; i <= p.livello; i++) for (const pr of p.premium ? [false, true] : [false]) { const k = chiavePremio(p.st, i, pr); if (!preso(g, k)) l.push({ k, premio: premi(i)[pr ? "premium" : "base"] }); }
+  return l;
+}
+export function sfidePronte(g) { const c = car()[g.id], f = St.fisse(c); return [f.gioca, f.vinci, ...St.sfide(c)].filter((s) => s.fatta && !preso(g, s.chiave)).map((s) => ({ k: s.chiave, premio: { gettoni: s.premio } })); }
+export const daRiscattare = (g) => passPronti(g).length + sfidePronte(g).length;
+// ---------- lo shop: una parte gira ogni lunedi' ----------
+export function vendita(ora = Date.now()) {
+  const da = St.lunedi(ora), w = Math.round(da / 6048e5), fino = St.lunedi(da + 6048e5 + 432e5), conto = {};
+  return PEZZI.filter((p) => p.prezzo).filter((p) => { if (p.rarita === "comune" || p.rarita === "raro") return true; const i = (conto[p.rarita] = (conto[p.rarita] ?? -1) + 1); return (i + w) % 2 === 0; }).map((p) => ({ ...p, fino: p.rarita === "comune" || p.rarita === "raro" ? null : fino }));
 }

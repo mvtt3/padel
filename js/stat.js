@@ -175,7 +175,7 @@ export const MEDAGLIE = [
 export const medaglie = (c) => MEDAGLIE.map((d) => { const v = d.vale(c); const l = d.passi.filter((p) => v >= p).length; return { ...d, v, livello: l, prossimo: d.passi[l] ?? null }; });
 
 // ---------- pass ----------
-export const PASS = { livelli: 30, partita: 60, vittoria: 20, mvp: 15, giorno: 40, tetto: 3, costo: (l) => Math.round((45 + ((l - 1) * 45) / 29) / 5) * 5 };
+export const PASS = { livelli: 30, giorno: 100, partita: 20, prima: 50, tetto: 4, giorni: 4, costo: (l) => Math.round((25 + ((l - 1) * 30) / 29) / 5) * 5 };
 export const puntiPer = (l) => { let s = 0; for (let i = 1; i <= l; i++) s += PASS.costo(i); return s; };
 export function livelloPass(punti) {
   let l = 0;
@@ -183,15 +183,15 @@ export function livelloPass(punti) {
   return { livello: l, dentro: punti - puntiPer(l), costo: l < PASS.livelli ? PASS.costo(l + 1) : 0 };
 }
 const giornoDi = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+// Come su PitchEye il pass conta quanto ci sei, non quanto vinci: chi gioca lo stesso giorno prende gli stessi punti
 export function puntiPass(c, stagione) {
-  const giorni = {};
+  const giorni = {}, settimane = {};
   let tot = 0;
   for (const x of c?.partite || []) {
     if (x.m.quando < stagione.da || x.m.quando > stagione.a) continue;
-    const g = giornoDi(x.m.quando);
-    giorni[g] = (giorni[g] || 0) + 1;
-    if (giorni[g] === 1) tot += PASS.giorno;
-    if (giorni[g] <= PASS.tetto) tot += PASS.partita + (x.vinta ? PASS.vittoria : 0) + (x.r.mvp ? PASS.mvp : 0);
+    const g = giornoDi(x.m.quando), w = lunedi(x.m.quando);
+    if (!(g in giorni)) { settimane[w] = (settimane[w] || 0) + 1; giorni[g] = settimane[w] > PASS.giorni ? PASS.tetto : 0; if (settimane[w] <= PASS.giorni) tot += PASS.giorno + (settimane[w] === 1 ? PASS.prima : 0); }
+    if (++giorni[g] <= PASS.tetto) tot += PASS.partita;
   }
   return tot;
 }
@@ -206,20 +206,20 @@ export const lunedi = (ora = Date.now()) => { const d = new Date(ora); d.setHour
 const S = (id, testo, meta, conta, premio, rarita) => ({ id, testo, meta, conta, premio, rarita });
 const tot = (k) => (xs) => xs.reduce((n, x) => n + x.r[k], 0);
 const CATALOGO = [
-  S("due", "Gioca 2 partite", 2, (xs) => xs.length, 10, "comune"),
-  S("vinci", "Vinci una partita", 1, (xs) => xs.filter((x) => x.vinta).length, 10, "comune"),
-  S("vinc8", "Fai 8 vincenti in settimana", 8, tot("vincenti"), 10, "comune"),
-  S("tieni3", "Tieni 3 turni di servizio", 3, tot("gameTenuti"), 10, "comune"),
-  S("smash3", "Chiudi 3 punti di smash", 3, (xs) => xs.reduce((n, x) => n + (x.r.colpi.smash || 0), 0), 20, "raro"),
-  S("break3", "Vinci 3 game in risposta", 3, tot("break"), 20, "raro"),
-  S("rete6", "Fai 6 vincenti a rete", 6, (xs) => xs.reduce((n, x) => n + ["volee", "bandeja", "vibora"].reduce((a, k) => a + (x.r.colpi[k] || 0), 0), 0), 20, "raro"),
-  S("salva3", "Salva 3 palle break", 3, tot("breakSalvate"), 20, "raro"),
-  S("saldo4", "Chiudi una partita con saldo +4", 4, (xs) => Math.max(0, ...xs.map((x) => x.r.vincenti - x.r.errori)), 30, "epico"),
-  S("mvp1", "Diventa MVP di una partita", 1, tot("mvp"), 30, "epico"),
-  S("fila7", "Vinci 7 punti di fila", 7, (xs) => Math.max(0, ...xs.map((x) => x.r.serie)), 30, "epico"),
-  S("voto8", "Prendi un voto da 8 in su", 8, (xs) => Math.max(0, ...xs.map((x) => x.r.voto)), 50, "leggendario"),
-  S("vetro2", "Fai 2 vincenti in uscita di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 50, "leggendario"),
-  S("tre", "Vinci 3 partite di fila", 3, (xs) => { let a = 0, b = 0; for (const x of xs) { a = x.vinta ? a + 1 : 0; b = Math.max(a, b); } return b; }, 50, "leggendario"),
+  S("due", "Gioca 2 partite", 2, (xs) => xs.length, 5, "comune"),
+  S("vinci", "Vinci una partita", 1, (xs) => xs.filter((x) => x.vinta).length, 5, "comune"),
+  S("vinc8", "Fai 8 vincenti in settimana", 8, tot("vincenti"), 5, "comune"),
+  S("tieni3", "Tieni 3 turni di servizio", 3, tot("gameTenuti"), 5, "comune"),
+  S("smash3", "Chiudi 3 punti di smash", 3, (xs) => xs.reduce((n, x) => n + (x.r.colpi.smash || 0), 0), 10, "raro"),
+  S("break3", "Vinci 3 game in risposta", 3, tot("break"), 10, "raro"),
+  S("rete6", "Fai 6 vincenti a rete", 6, (xs) => xs.reduce((n, x) => n + ["volee", "bandeja", "vibora"].reduce((a, k) => a + (x.r.colpi[k] || 0), 0), 0), 10, "raro"),
+  S("salva3", "Salva 3 palle break", 3, tot("breakSalvate"), 10, "raro"),
+  S("saldo4", "Chiudi una partita con saldo +4", 4, (xs) => Math.max(0, ...xs.map((x) => x.r.vincenti - x.r.errori)), 20, "epico"),
+  S("mvp1", "Diventa MVP di una partita", 1, tot("mvp"), 20, "epico"),
+  S("fila7", "Vinci 7 punti di fila", 7, (xs) => Math.max(0, ...xs.map((x) => x.r.serie)), 20, "epico"),
+  S("voto8", "Prendi un voto da 8 in su", 8, (xs) => Math.max(0, ...xs.map((x) => x.r.voto)), 30, "leggendario"),
+  S("vetro2", "Fai 2 vincenti in uscita di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 30, "leggendario"),
+  S("tre", "Vinci 3 partite di fila", 3, (xs) => { let a = 0, b = 0; for (const x of xs) { a = x.vinta ? a + 1 : 0; b = Math.max(a, b); } return b; }, 30, "leggendario"),
 ];
 export function sfide(c, ora = Date.now()) {
   const da = lunedi(ora), n = Math.round(da / 6048e5);
@@ -228,6 +228,14 @@ export function sfide(c, ora = Date.now()) {
     const l = CATALOGO.filter((s) => s.rarita === r), s = l[(n + i) % l.length], v = xs.length ? s.conta(xs) : 0;
     return { ...s, chiave: `${da}-${s.id}`, v: Math.min(v, s.meta), fatta: v >= s.meta };
   });
+}
+
+// I due premi fissi di ogni settimana, e da quante settimane di fila si gioca
+export function fisse(c, ora = Date.now()) {
+  const da = lunedi(ora), tutte = c?.partite || [], xs = tutte.filter((x) => x.m.quando >= da && x.m.quando < da + 6048e5), sett = new Set(tutte.map((x) => lunedi(x.m.quando)));
+  let w = da, serie = 0; if (!sett.has(w)) w = lunedi(w - 864e5); while (sett.has(w)) { serie++; w = lunedi(w - 864e5); }
+  const una = (id, meta, v, premio) => ({ id, meta, v: Math.min(v, meta), premio, fatta: v >= meta, chiave: `${da}-${id}` });
+  return { da, serie, gioca: una("gioca", 3, xs.length, 20), vinci: una("vinci", 2, xs.filter((x) => x.vinta).length, 30) };
 }
 
 // ---------- confronto dei modelli ----------
