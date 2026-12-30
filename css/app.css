@@ -550,3 +550,6 @@ h1,h2,h3{text-wrap:nowrap}.stretto{overflow:hidden;text-overflow:ellipsis;max-wi
 .forma a.p{background:color-mix(in srgb,var(--no) 16%,var(--carta));color:var(--no)}
 .guida .carta>.regola:first-child{border-top:0}.guida .regola summary{margin-bottom:0}.guida .regola[open] summary{margin-bottom:8px}
 .scorsa{display:block;text-align:center;margin-top:9px;font-size:13px;font-weight:500}
+#app .cambia-f{position:static;background:var(--carta);color:var(--testo);box-shadow:var(--ombra);min-height:44px;font-size:14px;padding:0 15px 0 12px;border-radius:22px;display:inline-flex;align-items:center;gap:7px;font-weight:600;backdrop-filter:none}#app .cambia-f.solo{width:44px;padding:0;justify-content:center}.cer::after{content:"";position:absolute;inset:-9px}
+.cer.io::before{content:"Tu";position:absolute;left:50%;top:-9px;transform:translateX(-50%);background:var(--palla);color:#14171f;font:700 12px/20px var(--d);padding:0 9px;border-radius:10px;box-shadow:0 1px 4px #0006}.cer.io[data-f="tocca:2"]::before,.cer.io[data-f="tocca:3"]::before{top:auto;bottom:-12px}
+.avv-g{background:color-mix(in srgb,var(--oro) 16%,var(--carta))}.avv-g>.ic{color:var(--no)}

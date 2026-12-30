@@ -55,7 +55,9 @@ export function pulisceScheda(r) {
   const x = Array.isArray(r) ? r[0] : r, esito = uno(x?.esito, ["bene", "difetti", "impossibile"]); if (!esito) throw { code: "invalid_json" };
   const difetti = (Array.isArray(x.difetti) ? x.difetti : []).map((d) => String(d).trim().slice(0, 90)).filter(Boolean).slice(0, 4);
   let q = (Array.isArray(x.riquadro) ? x.riquadro : []).map(Number); if (q.every((n) => n <= 1.01)) q = q.map((n) => n * 100); const buono = q.length === 4 && q.every((n) => n >= 0 && n <= 100) && q[1] - q[0] >= 20 && q[3] - q[2] >= 30;
-  return { ...(buono ? { riquadro: { su: Math.max(0, q[0] - 8), giu: Math.min(100, q[1] + 6), sx: Math.max(0, q[2] - 5), dx: Math.min(100, q[3] + 5) } } : {}), esito: esito === "difetti" && !difetti.length ? "bene" : esito, difetti, consiglio: String(x.consiglio || "").trim().slice(0, 140) };
+  // Un campo tagliato non ferma l'analisi: nelle prove i punti si trovano lo stesso. Si avvisa per buio, sfocato, storto, mosso o coperto
+  const detti = ["luce", "fuoco", "dritto", "fermo", "libero"].some((k) => k in x), grave = !detti || ["buio", "bruciata"].includes(x.luce) || ["sfocato", "sgranato"].includes(x.fuoco) || [x.dritto, x.fermo, x.libero].includes(false);
+  return { ...(buono ? { riquadro: { su: Math.max(0, q[0] - 8), giu: Math.min(100, q[1] + 6), sx: Math.max(0, q[2] - 5), dx: Math.min(100, q[3] + 5) } } : {}), esito: esito === "difetti" && (!difetti.length || !grave) ? "bene" : esito, difetti, consiglio: String(x.consiglio || "").trim().slice(0, 140) };
 }
 
 export const domandaPunti = (m, da, a) => `${BASE(m)}
@@ -118,7 +120,19 @@ export const fiducia = (sic) => Math.min(0.95, 0.5 + Math.max(0, sic - 40) * 0.0
 // Prima di chiedere si mettono in ordine i game: si uniscono gli scambi divisi in due, si tolgono le prime palle sbagliate, si rimettono i punti che il video non fa vedere.
 // Quello che si toglie senza una prova chiara si chiede, una domanda sola a game. Le letture dell'AI restano da parte in "letto", cosi' dopo ogni risposta si rifa' il conto da capo
 // Uno scambio letto bene che non torna coi conti e' quasi sempre un punto vero (7 volte su 7 nelle partite di prova): si tiene senza chiedere. Si chiede solo se era incerto gia' in lettura
-export function pareggia(tutti, parita, inizi = [0]) {
+export function pareggia(tutti, parita, inizi = [0], foto = null) { return daChiSiParte(pareggiaGame(tutti, parita, inizi), inizi, foto); }
+// Chi era vicino al telefono all'inizio. La prima coppia e' quella vicina nella foto, ma la foto puo' essere di dopo un cambio campo.
+// Le maglie dicono chi c'era davvero in ogni game: se nel game della foto non tornano, sono state date alla coppia sbagliata e si girano
+function daChiSiParte(r, inizi, foto) {
+  const opposta = (x) => (x === "A" ? "B" : "A"), punti = r.filter((p) => p.t < (inizi[1] ?? 1e9) - 0.5 && !p.sospetto); for (const p of r) delete p.parte;
+  if (!punti.length || !punti.some((p) => p.serve)) return r;
+  const colori = punti.some((p) => p.chiVicino), game = []; for (const p of punti) { if (!game.length || p.nuovo === true) game.push({ da: p.t, a: p.fine, vicina: null }); const g = game.at(-1); g.a = p.fine; g.vicina ??= p.chiVicino ?? null; }
+  if (!colori) game.forEach((g, k) => (g.vicina = Math.ceil(k / 2) % 2 ? "B" : "A")); let gira = false;
+  if (foto != null) { const k = game.findIndex((g) => foto >= g.da - 3 && foto <= g.a + 2), dopo = game.findIndex((g) => g.da > foto), vicini = k >= 0 ? [game[k]] : dopo > 0 ? [game[dopo - 1], game[dopo]] : [game[dopo === 0 ? 0 : game.length - 1]]; gira = !vicini.some((g) => g.vicina === "A"); }
+  if (gira && colori) for (const p of r) if (p.chiVicino) { p.letto ??= { serve: p.serve ?? null, lato: p.lato ?? null, chiVicino: p.chiVicino }; p.chiVicino = opposta(p.chiVicino); }
+  punti[0].parte = gira ? opposta(game[0].vicina || "A") : game[0].vicina || "A"; return r;
+}
+function pareggiaGame(tutti, parita, inizi = [0]) {
   let r = tutti; for (let giro = 0; giro < 8; giro++) { r = metti(r, parita, inizi); const s = r.filter((p) => p.sospetto && !p.forse && p.serve && p.lato && p.fine - p.t >= 3); if (!s.length) break; for (const p of s) { delete p.sospetto; p.confermato = true; } }
   return r;
 }
@@ -165,7 +179,7 @@ export function giudica(quali, m) {
     const cambia = !!prima && p.serve && prima.serve && p.serve !== prima.serve && (i + 1 >= punti.length || punti[i + 1].serve === p.serve);
     return { vicini: p.vince === "lontani" ? 1 - f : f, serve: p.serve, lato: p.lato, nuovo: typeof p.nuovo === "boolean" ? p.nuovo : i === 0 ? null : cambia, deciso: typeof p.nuovo === "boolean", chiVicino: p.chiVicino, finito: p.finito ?? null, set: p.finitoSet ? true : detto[setDi(p)] != null ? false : null, certo: p.certo || (!p.vince && !p.serve && !p.stima && p.v && !p.dubbio ? p.v : null) };
   });
-  const part = partenze({ primo: m.primo, vicini: m.vicini, singolo: m.singolo });
+  const part = partenze({ primo: m.primo, vicini: punti.find((p) => p.parte)?.parte ?? m.vicini, singolo: m.singolo });
   let e = arbitra(oss, m.regole, part), regola = null;
   // Sul 40 pari ogni gruppo gioca a modo suo: se la battuta non cambia quando dovrebbe, la regola e' un'altra. Serve una differenza netta
   if (punti.filter((p) => p.certo || p.sic >= 85 || p.serve).length >= 8) for (const parita of ["oro", "vantaggi", "star"]) {
@@ -177,16 +191,18 @@ export function giudica(quali, m) {
   let da = fine; while (da > 0 && stesso(passi[da - 1], passi[fine])) da--; // dove comincia l'ultimo game
   const ultimo = (i) => (i < fine ? !stesso(passi[i], passi[i + 1]) : i === fine && fine - da >= 1 && punti[i].finito !== false);
   const chiave = punti.map((p, i) => i).filter((i) => i <= fine && ultimo(i)), s = solidita(oss, m.regole, part, e, chiave.filter((i) => !oss[i].certo));
+  // se nessuno ha ancora detto o visto chi vince, i vincitori non si deducono dai cambi campo: si chiede
+  const nessuno = punti.every((p) => !p.vince && !p.certo && !p.finitoSet);
   punti.forEach((p, i) => {
     const q = passi[i], u = !!q && ultimo(i);
     p.v = q ? q.vince : null;
     const letto = p.vince && q ? (p.vince === "vicini" ? q.vicini : altra(q.vicini)) : null;
     p.corretto = !oss[i].certo && letto !== null && letto !== p.v;
     p.solido = oss[i].certo ? 100 : s[i] ?? Math.round(100 * (p.vince && !p.corretto ? fiducia(p.sic) : 0.5));
-    p.dubbio = (!oss[i].certo && u && p.solido < SICURO);
+    p.dubbio = (!oss[i].certo && u && (p.solido < SICURO || nessuno));
     p.ultimo = u; p.ultimissimo = u && i === fine;
     // quanti game ha avuto il set si sa: se e' finito, il punteggio puo' essere uno solo
-    delete p.set; if (u && p.dubbio && !p.setNo && (i === fine || setDi(punti[i + 1]) !== setDi(p))) { const g = m.regole.gameSet || 6, n = chiave.filter((k) => setDi(punti[k]) === setDi(p)).length; if (n >= g - 1) p.set = n >= g && n <= 2 * g - 2 ? `${g}-${n - g}` : n === 2 * g || n === 2 * g + 1 ? `${g + 1}-${n - g - 1}` : "?"; }
+    delete p.set; if (u && p.dubbio && !p.setNo && !p.setBoh && (i === fine || setDi(punti[i + 1]) !== setDi(p))) { const g = m.regole.gameSet || 6, n = chiave.filter((k) => setDi(punti[k]) === setDi(p)).length; if (n >= g - 1) p.set = n >= g && n <= 2 * g - 2 ? `${g}-${n - g}` : n === 2 * g || n === 2 * g + 1 ? `${g + 1}-${n - g - 1}` : "?"; }
     p.stima = !oss[i].certo && !p.dubbio && (p.solido < SICURO || !!p.aggiunto);
     // l'ultimo game, se non e' finito o non si sa, non ha un totale: i suoi punti non si contano finche' nessuno li dice
     if (q && i >= da && !oss[i].certo && !p.dubbio && !p.vince && (fine - da < 1 || punti[fine].finito === false)) p.v = null;

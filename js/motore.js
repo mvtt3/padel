@@ -32,12 +32,12 @@ export const nomeRicetta = (s) => ricettaDi(s)?.nome || (s ? `${A.modello(s.legg
 
 export const durataTot = (m) => videoDi(m).reduce((n, v) => n + v.durata, 0);
 export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: videoDi(m).reduce((r, v) => [...r, r.at(-1) + v.durata], [0]).slice(0, -1) });
-export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "finitoSet", "quanti", "letto"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
+export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
 // L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
 export function sistema(m) {
   if (m.punti.some((p) => p.serve || p.vince)) {
-    m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi);
+    m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null);
     const g = A.giudica(m.punti, configDi(m));
     if (g) { m.ordine = g.ordine; m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } }
   }
