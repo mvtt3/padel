@@ -1,4 +1,5 @@
 // Dal video ai fotogrammi, tutto nel telefono: il video non viene mai caricato da nessuna parte.
+import { Lettore } from "./lettore.js";
 const MAX_PIXEL = 1.15e6; // per i finali
 const LATO = 2576, TESSERE = 4784; // l'immagine piu' grande che Claude guarda senza rimpicciolirla: lato in pixel e quadratini da 28
 export const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -11,27 +12,52 @@ const aspetta = (el, ev, ms, msg) => new Promise((ok, no) => {
   el.addEventListener(ev, bene); el.addEventListener("error", male);
 });
 
+// Il lettore veloce si usa solo se da' le stesse immagini del video vero
+async function stesse(s, l) {
+  const c = Object.assign(document.createElement("canvas"), { width: 48, height: 27 }), g = c.getContext("2d", { willReadFrequently: true }), px = (v) => { g.drawImage(v, 0, 0, 48, 27); return g.getImageData(0, 0, 48, 27).data; };
+  for (const t of [Math.min(4, s.durata * 0.3), s.durata * 0.7]) {
+    let mio = null; const manca = await l.scorri([t], (_, v) => { mio = v.videoWidth === s.w && v.videoHeight === s.h ? px(v) : null; }); if (manca.length || !mio) return false;
+    await s.vaiVideo(t); const suo = px(s.el); let d = 0; for (let i = 0; i < suo.length; i++) d += Math.abs(suo[i] - mio[i]); if (d / suo.length > 12) return false;
+  }
+  return true;
+}
 export class Sorgente {
-  static async apri(file) {
+  // gemello = lo stesso video gia' aperto da un'altra parte: il lettore c'e' gia' e si sa se va bene
+  static async apri(file, gemello) {
     const s = new Sorgente();
     s.file = file; s.url = URL.createObjectURL(file);
-    const v = (s.v = document.createElement("video"));
+    const v = (s.v = s.el = document.createElement("video"));
     v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = s.url;
     const guasto = "Il browser non riesce ad aprire questo video. Se viene da un iPhone, in Impostazioni, Fotocamera, Formati scegli Più compatibile, oppure prova da un altro browser.";
     await aspetta(v, "loadedmetadata", 30000, guasto);
     if (!v.videoWidth) { s.chiudi(); throw new Error(guasto); }
     s.w = v.videoWidth; s.h = v.videoHeight; s.durata = v.duration;
-    await s.vai(Math.min(1, s.durata / 2)).catch(() => { s.chiudi(); throw new Error(guasto); });
+    await s.vaiVideo(Math.min(1, s.durata / 2)).catch(() => { s.chiudi(); throw new Error(guasto); });
+    if (gemello) s.lettore = gemello.lettore; else try { const l = await Lettore.apri(file); if (l && (await stesse(s, l))) s.lettore = l; } catch (x) { console.warn("lettore", x?.message || x); }
     return s;
   }
-  async vai(t) {
-    const v = this.v, x = Math.max(0, Math.min(this.durata - 0.05, t));
+  // Sposta il video all'istante t: poi this.v e' quello da disegnare. largo = quanto si puo' sbagliare per fare prima
+  async vai(t, largo = 0) {
+    const x = Math.max(0, Math.min(this.durata - 0.05, t));
+    if (this.lettore && !this.lettore.guasto) { let f = null; await this.lettore.scorri([x], (_, v) => { f = v.clone ? Object.assign(v.clone(), { videoWidth: v.videoWidth, videoHeight: v.videoHeight }) : v; }, largo); if (f) { if (this.v !== f) this.lascia(); this.v = f; return; } }
+    await this.vaiVideo(t); this.lascia(); this.v = this.el;
+  }
+  lascia() { if (this.v !== this.el) this.v?.close?.(); }
+  // Passa tanti istanti di fila: fai(i, fotogramma) disegna subito
+  async scorri(tempi, fai, largo = 0) {
+    let resta = tempi.map((_, i) => i); if (this.lettore && !this.lettore.guasto) resta = await this.lettore.scorri(tempi, fai, largo);
+    for (const i of resta) { await this.vaiVideo(tempi[i]); fai(i, this.el); }
+  }
+  // Fino a che punto ci si accontenta del fotogramma intero piu' vicino: i telefoni ne mettono uno al secondo
+  get largo() { const p = this.lettore?.passo ?? 9; return p <= 1.05 ? 0.55 : 0.2; }
+  async vaiVideo(t) {
+    const v = this.el, x = Math.max(0, Math.min(this.durata - 0.05, t));
     if (Math.abs(v.currentTime - x) < 0.004 && v.readyState >= 2) return;
     const p = aspetta(v, "seeked", 20000, `Il video si è bloccato al minuto ${mmss(x)}`);
     v.currentTime = x;
     await p;
   }
-  chiudi() { this.v.removeAttribute("src"); this.v.load(); URL.revokeObjectURL(this.url); }
+  chiudi() { this.lascia(); this.v = this.el; this.el.removeAttribute("src"); this.el.load(); URL.revokeObjectURL(this.url); }
 
   // area in percentuale: { su, giu, sx, dx }
   ritaglio(area) {
@@ -45,17 +71,15 @@ export class Sorgente {
     const g = c.getContext("2d");
     g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
     g.imageSmoothingQuality = "high"; g.textBaseline = "top"; const fs = Math.max(17, Math.round(larg / 26)); g.font = `bold ${fs}px sans-serif`;
-    for (let i = 0; i < tempi.length; i++) {
-      const cx = (i % colonne) * larg, cy = Math.floor(i / colonne) * alt, t = tempi[i];
-      if (t < 0 || t > this.durata) continue;
-      if ((await this.vai(t)) === false) continue;
-      if (this.guardo) this.spia?.(t, this.v, this.dove?.(t).i ?? 0);
-      const W = this.v.videoWidth, H = this.v.videoHeight;
-      g.drawImage(this.v, (W * area.sx) / 100, (H * area.su) / 100, (W * (area.dx - area.sx)) / 100, (H * (area.giu - area.su)) / 100, cx, cy, larg, alt);
-      const s = tempi.every((x) => Number.isInteger(x)) ? mmss(t) : `${mmss(t)}.${Math.floor((t % 1) * 10)}`, m = g.measureText(s).width;
+    const interi = tempi.every((x) => Number.isInteger(x)), buoni = tempi.map((_, i) => i).filter((i) => tempi[i] >= 0 && tempi[i] <= this.durata);
+    await this.scorri(buoni.map((i) => tempi[i]), (k, v) => {
+      const i = buoni[k], t = tempi[i], cx = (i % colonne) * larg, cy = Math.floor(i / colonne) * alt, W = v.videoWidth, H = v.videoHeight;
+      if (this.guardo) this.spia?.(t, v, this.dove?.(t).i ?? 0);
+      g.drawImage(v, (W * area.sx) / 100, (H * area.su) / 100, (W * (area.dx - area.sx)) / 100, (H * (area.giu - area.su)) / 100, cx, cy, larg, alt);
+      const s = interi ? mmss(t) : `${mmss(t)}.${Math.floor((t % 1) * 10)}`, m = g.measureText(s).width;
       g.fillStyle = "#000"; g.fillRect(cx, cy, m + 8, fs + 5);
       g.fillStyle = "#ff0"; g.fillText(s, cx + 4, cy + 3);
-    }
+    }, interi ? this.largo : 0);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
     c.width = c.height = 0;
     return { blob, w: larg * colonne, h: alt * righe };
@@ -134,10 +158,15 @@ export class Unita extends Sorgente {
     this.parti = parti; this.durate = durate || parti.map((p) => p.durata);
     this.inizi = this.durate.map((_, i) => this.durate.slice(0, i).reduce((a, b) => a + b, 0));
     this.durata = this.durate.reduce((a, b) => a + b, 0);
-    const p = parti.find(Boolean); this.w = p.w; this.h = p.h; this.v = p.v;
+    const p = parti.find(Boolean); this.w = p.w; this.h = p.h; this.v = p.v; this.prima = p;
   }
   dove(t) { let i = this.inizi.length - 1; while (i > 0 && t < this.inizi[i]) i--; return { i, t: t - this.inizi[i], parte: this.parti[i] }; }
-  async vai(t) { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (!d.parte) return false; this.v = d.parte.v; await d.parte.vai(d.t); return true; }
+  async vai(t, largo = 0) { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (!d.parte) return false; await d.parte.vai(d.t, largo); this.v = d.parte.v; return true; }
+  get largo() { return Math.min(...this.parti.filter(Boolean).map((p) => p.largo)); }
+  async scorri(tempi, fai, largo = 0) {
+    const g = new Map(); tempi.forEach((t, k) => { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (d.parte) (g.get(d.parte) || g.set(d.parte, []).get(d.parte)).push([k, d.t]); });
+    for (const [p, l] of g) await p.scorri(l.map((x) => x[1]), (i, v) => fai(l[i][0], v), largo);
+  }
   chiudi() { for (const p of this.parti) p?.chiudi(); }
   async areaMossa() {
     const a = []; for (const p of this.parti) if (p) a.push(await p.areaMossa());

@@ -22,7 +22,7 @@ export class Occhio {
     const note = []; if (p.h > p.w) note.push(["Il video è in verticale", "Il campo resta piccolo e ai lati si perde. La prossima volta tieni il telefono in orizzontale."]);
     if (Math.min(p.w, p.h) < 700) note.push(["La qualità è bassa", "Se hai il video originale nella galleria usa quello, su WhatsApp perde dettagli."]);
     const o = new Occhio(); let cam = null, s = null; // il video si riapre a parte: quello della schermata resta libero
-    try { s = await Sorgente.apri(p.file); o.apriLavoro(); cam = await o.campo(s, 0, s.durata, 0); if (o.luce != null && o.luce < 38) note.push(["È molto buio", "Con più luce i giocatori si distinguono meglio."]); if (!cam && o.luce != null) note.push(["Non vedo bene le linee del campo", "Controlla che si vedano la rete e la linea del servizio, col telefono fermo dietro il vetro di fondo. Così mancano le mappe e qualche punto può sfuggire."]); }
+    try { s = await Sorgente.apri(p.file, p); o.apriLavoro(); cam = await o.campo(s, 0, s.durata, 0); if (o.luce != null && o.luce < 38) note.push(["È molto buio", "Con più luce i giocatori si distinguono meglio."]); if (!cam && o.luce != null) note.push(["Non vedo bene le linee del campo", "Controlla che si vedano la rete e la linea del servizio, col telefono fermo dietro il vetro di fondo. Così mancano le mappe e qualche punto può sfuggire."]); }
     catch (x) { console.warn("esame", x?.message || x); } finally { o.spegni("fine"); s?.chiudi(); }
     return { note, cam };
   }
@@ -33,7 +33,7 @@ export class Occhio {
     if (this.spento || quale in this.camere) return; this.camere[quale] = null;
     const k = 13, W = 960, fogli = []; let H = 0, c = null, g = null;
     for (let i = 0; i < k; i++) {
-      if ((await sorgente.vai(da + ((i + 0.5) * (a - da)) / k)) === false) return;
+      if ((await sorgente.vai(da + ((i + 0.5) * (a - da)) / k, 1.1)) === false) return;
       const v = sorgente.v; if (!c) { H = Math.round((W * v.videoHeight) / v.videoWidth / 2) * 2; c = Object.assign(document.createElement("canvas"), { width: W, height: H }); g = c.getContext("2d", { willReadFrequently: true }); }
       g.drawImage(v, 0, 0, W, H); fogli.push(g.getImageData(0, 0, W, H).data.buffer);
     }
@@ -41,16 +41,52 @@ export class Occhio {
     const { cam, luce } = await this.chiedi({ op: "campo", fogli, W, H }, fogli, 60000).catch(() => ({}));
     this.luce = luce; if (cam && buona(cam)) this.camere[quale] = { ...cam, voci: undefined, W, H }; return this.camere[quale];
   }
+  // Il fotogramma intero per chi e' vicino, e la meta' lontana ingrandita per gli altri due
+  ritagli(v, cam, quale) {
+    const g = this.ga, VW = v.videoWidth, VH = v.videoHeight; g.fillStyle = "#727272"; g.fillRect(0, 0, N, N);
+    if (!cam) { const kv = Math.min(N / VW, N / VH); g.drawImage(v, 0, 0, VW * kv, VH * kv); return { vicino: g.getImageData(0, 0, N, N).data.buffer, lontano: null, cam: null, W: VW, H: VH, kv }; }
+    const { W, H } = cam, sx = VW / W, sy = VH / H, geo = (this.geo ??= {})[quale] ??= misure(cam);
+    g.drawImage(v, 0, 0, W * geo.kv, H * geo.kv); const vicino = g.getImageData(0, 0, N, N).data.buffer;
+    g.fillRect(0, 0, N, N); for (const [x, y] of [[geo.x0, 0], [geo.x1, geo.meta]]) g.drawImage(v, x * sx, geo.y0 * sy, geo.l * sx, geo.h * sy, 0, y, geo.l * geo.kl, geo.alta); return { vicino, lontano: g.getImageData(0, 0, N, N).data.buffer, geo, cam, W, H };
+  }
+  // Le foto dove si vedono tutti: si guardano una decina di momenti all'inizio e si tengono dalla migliore alla peggiore
+  static async foto(p, cam, vai, entro = 65, ecco = null) {
+    const o = new Occhio(), l = []; let s = null;
+    try {
+      s = await Sorgente.apri(p.file, p); await o.apri(); const fine = Math.min(p.durata - 1, entro), tc = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }), tg = tc.getContext("2d", { willReadFrequently: true });
+      for (const t of [6, 12, 3, 18, 25, 32, 40, 48, 56, 64].filter((x) => x < fine)) {
+        if (vai && !vai()) break; if ((await s.vai(t, 1.1)) === false) break; const d = o.ritagli(s.v, cam, 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino, d.lontano].filter(Boolean)); for (const c of chi) c.c = addosso(tg, s.v, c); const tt = s.v.timestamp != null ? s.v.timestamp / 1e6 : t, img = Object.assign(document.createElement("canvas"), { width: Math.min(1280, s.v.videoWidth) }); img.height = Math.round((img.width * s.v.videoHeight) / s.v.videoWidth); img.getContext("2d").drawImage(s.v, 0, 0, img.width, img.height);
+        const v = chi.filter((c) => !c.dietro), w = chi.filter((c) => c.dietro), intero = (c) => (c.y1 > 0.985 ? 0.6 : 1) * (c.x0 < 0.005 || c.x1 > 0.995 ? 0.5 : 1), lontani = (a) => (a.length < 2 ? 0 : Math.min(1, Math.abs(a[0].x0 + a[0].x1 - a[1].x0 - a[1].x1) / (a[0].x1 - a[0].x0 + a[1].x1 - a[1].x0)));
+        l.push({ t: tt, img, chi, voto: v.length * 2 + w.length * 2 + v.reduce((n, c) => n + c.s * intero(c), 0) + w.reduce((n, c) => n + c.s, 0) + lontani(v) + lontani(w) });
+        ecco?.([...l].sort((a, b) => b.voto - a.voto)); if (l.filter((x) => x.voto > 11.2).length >= 3) break;
+      }
+    } catch (x) { console.warn("foto", x?.message || x); } finally { o.spegni("fine"); s?.chiudi(); }
+    return l.sort((a, b) => b.voto - a.voto);
+  }
   // Chiamato a ogni fotogramma gia' aperto per l'analisi
   spia(t, v, quale) {
     const cam = this.camere[quale]; if (!cam || this.occupato || this.spento) return;
     this.occupato = true;
-    const { W, H } = cam, VW = v.videoWidth, VH = v.videoHeight, sx = VW / W, sy = VH / H, g = this.ga, geo = (this.geo ??= {})[quale] ??= misure(cam);
-    g.fillStyle = "#727272"; g.fillRect(0, 0, N, N); g.drawImage(v, 0, 0, W * geo.kv, H * geo.kv); const vicino = g.getImageData(0, 0, N, N).data.buffer;
-    g.fillRect(0, 0, N, N); for (const [x, y] of [[geo.x0, 0], [geo.x1, geo.meta]]) g.drawImage(v, x * sx, geo.y0 * sy, geo.l * sx, geo.h * sy, 0, y, geo.l * geo.kl, geo.alta); const lontano = g.getImageData(0, 0, N, N).data.buffer;
-    this.chiedi({ op: "guarda", vicino, lontano, geo, cam, W, H }, [vicino, lontano]).then(({ chi }) => { if (chi.length) this.tracce.push([Math.round(t * 10) / 10, ...chi.flat()]); this.guasti = 0; }, () => { if ((this.guasti = (this.guasti || 0) + 1) > 3) this.spegni("guasti"); }).finally(() => { this.occupato = false; });
+    const d = this.ritagli(v, cam, quale); this.chiedi({ op: "guarda", ...d }, [d.vicino, d.lontano]).then(({ chi }) => { if (chi.length) this.tracce.push([Math.round(t * 10) / 10, ...chi.flat()]); this.guasti = 0; }, () => { if ((this.guasti = (this.guasti || 0) + 1) > 3) this.spegni("guasti"); }).finally(() => { this.occupato = false; });
   }
-  async finito() { for (let i = 0; this.occupato && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); }
+  // Mentre si aspetta il risultato si riguarda il video con calma, prima ogni otto secondi e poi sempre piu' fitto: piu' va avanti, piu' le mappe sono precise
+  async ripassa(u, da, a, gia, ogni) {
+    const visti = new Set(gia); for (const p of this.tracce) visti.add(Math.round(p[0]));
+    for (const [passo, parte] of [[8, 0], [8, 4], [4, 2], [2, 1]]) for (let t = Math.ceil(da) + parte; t < a; t += passo) {
+      if (this.chiuso || this.spento) return; if (visti.has(t)) continue; visti.add(t); const q = u.dove(t).i, cam = this.camere[q]; if (!cam) continue;
+      try { if ((await u.vai(t, 0.55)) === false) continue; if (this.chiuso || this.spento) return; this.spia(t, u.v, q); await this.finito(200); } catch { return; } ogni?.();
+    }
+  }
+  async finito(volte = 40) { for (let i = 0; this.occupato && i < volte; i++) await new Promise((ok) => setTimeout(ok, 100)); }
+}
+// Il colore della maglia preso dal video intero: il petto, e tra i colori che ci sono il piu' presente
+function addosso(g, v, q) {
+  const W = v.videoWidth, H = v.videoHeight, w = (q.x1 - q.x0) * W, h = (q.y1 - q.y0) * H, l = Math.min(w, h * 0.42), cx = ((q.x0 + q.x1) / 2) * W;
+  g.drawImage(v, cx - l * 0.24, q.y0 * H + h * 0.2, l * 0.48, h * 0.24, 0, 0, 26, 26); const d = g.getImageData(0, 0, 26, 26).data, m = new Map();
+  for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5); (m.get(k) || m.set(k, []).get(k)).push(i); }
+  const cima = [...m.values()].sort((a, b) => b.length - a.length)[0], c0 = [0, 1, 2].map((j) => cima.reduce((t, i) => t + d[i + j], 0) / cima.length), vicini = []; // i colori quasi uguali al piu' presente contano insieme
+  for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - c0[0]) + Math.abs(d[i + 1] - c0[1]) + Math.abs(d[i + 2] - c0[2]) < 75) vicini.push(i);
+  return [0, 1, 2].map((j) => Math.round(vicini.reduce((t, i) => t + d[i + j], 0) / vicini.length));
 }
 // Le linee si vedono abbastanza da fidarsi dei metri
 export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.voci.nastro > 0.5 && c.voci.sinistra + c.voci.destra > 0.15 && c.voto > 2.9;

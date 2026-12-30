@@ -21,7 +21,17 @@ export async function condividi(testo, url) {
   return navigator.share({ title: "PitchEye Padel", text: testo, url }).then(() => true, (e) => e?.name === "AbortError");
 }
 export const permessoAvvisi = () => chiedi("LocalNotifications", "requestPermissions").catch(() => {});
-export function avvisoTelefono(titolo, testo) { if (guscio && document.hidden) chiedi("LocalNotifications", "schedule", { notifications: [{ id: Date.now() % 2147483647, title: titolo, body: testo, smallIcon: "ic_stat_palla", iconColor: "#8fae0a" }] }).catch(() => {}); }
+// L'app si vede o e' dietro? Da dietro la pagina crede di essere ancora davanti, quindi lo dice il telefono
+let davanti = true; if (guscio) try { cap.addListener("App", "appStateChange", (x) => { davanti = x.isActive; }); } catch {}
+// Il lavoro in sottofondo: su Android l'app installata va avanti anche da dietro, con l'avanzamento nella tendina
+export const sfondo = guscio && !!cap.isPluginAvailable?.("Sottofondo");
+let acceso_ = "", ultima = 0;
+export function lavoroSfondo(titolo, testo = "", perc = -1) {
+  if (!sfondo) return; const k = `${titolo}|${testo}|${perc}`; if (k === acceso_ || (acceso_ && Date.now() - ultima < 900 && perc >= 0 && perc < 100 && acceso_.startsWith(titolo))) return;
+  ultima = Date.now(); chiedi("Sottofondo", acceso_ ? "avanza" : "inizia", { titolo, testo, perc: Math.round(perc) }).catch(() => {}); acceso_ = k;
+}
+export function fineSfondo() { if (!sfondo || !acceso_) return; acceso_ = ""; chiedi("Sottofondo", "finisci").catch(() => {}); }
+export function avvisoTelefono(titolo, testo) { if (guscio && (document.hidden || !davanti)) chiedi("LocalNotifications", "schedule", { notifications: [{ id: Date.now() % 2147483647, title: titolo, body: testo, smallIcon: "ic_stat_palla", iconColor: "#8fae0a" }] }).catch(() => {}); }
 
 // Android proporrebbe la pagina web: l'app da scaricare e' un'altra, quindi il suggerimento si spegne
 globalThis.addEventListener?.("beforeinstallprompt", (e) => e.preventDefault());

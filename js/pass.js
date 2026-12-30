@@ -1,5 +1,6 @@
 // La stagione: pass e sfide. Stesse schermate di PitchEye, col colore della pallina da padel.
 import * as St from "./stat.js";
+import { volaMonete } from "./moto.js";
 import * as K from "./skin.js";
 import * as N from "./negozio.js";
 import { io, car, passDi, premi, premioVisto, chiavePremio, preso, riscatta, passPronti, sfidePronte, daRiscattare, salvaGiocatore } from "./dati.js";
@@ -44,7 +45,7 @@ function sfide(g) {
 
 export function stagione() {
   const g = io(), p = passDi(g), n = sfidePronte(g).length;
-  return `<header class="testa stag"><a class="tondo" href="#home" aria-label="Indietro">${icona("indietro")}</a><h1 class="nasc">Stagione</h1><a class="saldo chiaro-s" href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(26)}<b class="n" data-monete>${N.migliaia(g.gettoni)}</b></a></header><main class="stagione"><div class="segm" role="tablist">${[["pass", "Pass"], ["sfide", `Sfide${n ? `<i class="punto">${n}</i>` : ""}`]].map(([k, t]) => `<button role="tab" aria-selected="${P.vista === k}" class="${P.vista === k ? "on" : ""}" aria-pressed="${P.vista === k}" data-f="tabStagione:${k}">${t}</button>`).join("")}</div>${P.vista === "sfide" ? sfide(g) : pass(g, p)}</main>`;
+  return `<header class="testa stag"><a class="tondo" href="#home" aria-label="Indietro">${icona("indietro")}</a><h1 class="nasc">Stagione</h1><a class="saldo chiaro-s" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(26)}<b class="n" data-monete>${N.migliaia(g.gettoni)}</b></a></header><main class="stagione"><div class="segm" role="tablist">${[["pass", "Pass"], ["sfide", `Sfide${n ? `<i class="punto">${n}</i>` : ""}`]].map(([k, t]) => `<button role="tab" aria-selected="${P.vista === k}" class="${P.vista === k ? "on" : ""}" aria-pressed="${P.vista === k}" data-f="tabStagione:${k}">${t}</button>`).join("")}</div>${P.vista === "sfide" ? sfide(g) : pass(g, p)}</main>`;
 }
 // Il pulsante "Livello N" compare quando il mio livello non si vede
 let occhio = null;
@@ -69,7 +70,9 @@ function uscito(presi, titolo = "Pass") {
   app.foglio(`<div class="pop"><div class="arte ${pezzi.length > 1 || (pezzi.length && oro) ? "tanti" : ""}" style="${luce(uno ? { pezzo: uno } : pezzi.length ? { sorpresa: 1 } : {})}">${raggi}<span class="alone-b"></span>${coriandoli}${uno ? `<span class="ogg arriva">${K.anteprima(uno)}</span>` : `<span class="ogg-l arriva ${pezzi.length > 6 ? "molti" : ""}">${pezzi.slice(0, 15).map((x) => `<span>${K.anteprima(x.pezzo)}</span>`).join("")}${oro ? `<span class="m1">${N.moneta(pezzi.length > 6 ? 58 : pezzi.length ? 74 : 132, "via")}</span>` : ""}</span>`}</div><div class="cor"><small class="et-p">${titolo}</small><h2>${uno ? e(uno.nome) : oro ? `+${oro}` : `${pezzi.length} pezzi nuovi`}</h2>${uno ? N.fascia(uno.rarita) : ""}<p>${uno ? "Lo trovi nell'armadietto" : pezzi.length ? `${pezzi.map((x) => e(x.pezzo.nome)).join(", ")}${oro ? ` e ${oro} gettoni` : ""}` : "Gettoni da spendere nello shop"}</p>${uno ? `<div class="riga">${bt("Dopo", "chiudi", "f1")}${bt("Indossalo", `indossaPremio:${uno.id}`, "v f1", "gruccia")}</div>` : bt("Bene", "chiudi", "v largo")}</div></div>`, "notte-f");
 }
 const scoppia = (l) => { P.scoppia = new Set(l); setTimeout(() => { P.scoppia = null; }, 900); };
-async function prendi(lista, titolo, segni = []) { const x = riscatta(io(), lista); scoppia(segni); const presi = await x; app.disegna(); if (presi.length) uscito(presi, titolo); }
+async function prendi(lista, titolo, segni = []) { const prima = io().gettoni || 0, x = riscatta(io(), lista); scoppia(segni); const presi = await x; app.disegna(); const n = presi.reduce((t, q) => t + (q.gettoni || 0), 0); if (n) { P.volo = { n, prima }; document.querySelectorAll("[data-monete]").forEach((c) => (c.textContent = N.migliaia(prima))); } if (presi.length) uscito(presi, titolo); }
+// Chiudendo il riquadro le monete volano nel conto
+export function chiudendo() { const v = P.volo; if (!v) return null; P.volo = null; const da = document.querySelector("#sopra .mon")?.getBoundingClientRect(); return () => volaMonete(v.n, da, v.prima); }
 
 export const azioni = {
   tabStagione(x) { P.vista = x; app.disegna(); },

@@ -5,7 +5,7 @@ export { icona };
 export const e = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const num = (v, d = 0) => (v == null ? "-" : Number(v).toFixed(d).replace(".", ","));
 export const quando = (ms) => new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short" }).format(ms);
-export const quandoOra = (ms) => new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(ms);
+export const quandoOra = (ms) => `${quando(ms)}, ${new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" }).format(ms)}`;
 export const durata = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} secondi` : `${Math.round(s / 60)} minuti`);
 export const dollari = (x) => (x < 0.01 ? "meno di 1 centesimo" : `${x.toFixed(2).replace(".", ",")} $`);
 

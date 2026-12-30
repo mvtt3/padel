@@ -115,7 +115,7 @@ export async function pubblica(m) {
   const st = St.stagione(m.quando), prima = St.carriera(S.partite, S.giocatori);
   m.stato = "pubblicata"; m.pubblicata = Date.now(); delete m.lavoro;
   for (const p of m.punti) { if (p.v) p.certo ??= p.v; delete p.dubbio; } // pubblicare vuol dire che i punti vanno bene
-  if (m.tracce) { const q = mappa(m); if (q) m.mappa = q; delete m.tracce; delete m.camere; } // si tengono le mappe gia' fatte, non ogni posizione
+  if (m.tracce) { if (!mappa(m)) { delete m.tracce; delete m.camere; } else if (m.tracce.length > 320) { const l = m.tracce, k = l.length / 320; m.tracce = Array.from({ length: 320 }, (_, i) => l[Math.floor(i * k)]); } } // le posizioni restano, servono a scegliere cosa guardare
   m = await salvaPartita(m);
   const dopo = car(), t = tab(m), esito = (g) => (t.vinta ? (t.vinta === (g < 2 ? "A" : "B") ? "Vinta" : "Persa") : "Pari");
   const testi = {}, novita = {};

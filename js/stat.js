@@ -96,6 +96,30 @@ export function somma(lista) {
 }
 export const perc = (a, b) => (b ? Math.round((100 * a) / b) : null);
 
+// ---------- l'overall ----------
+// Come in PitchEye: ogni voce va da 60 a 99 su una scala fissa, sulle proprie partite. Con pochi punti si resta vicini a una media prudente
+const SCALA = {
+  vincere: [[0, 60], [25, 70], [40, 76], [50, 81], [60, 86], [70, 90], [80, 94], [90, 97], [100, 99]],
+  punti: [[38, 60], [44, 70], [47, 76], [50, 81], [53, 86], [56, 90], [59, 94], [62, 97], [66, 99]],
+  servizio: [[40, 60], [48, 70], [53, 76], [57, 81], [61, 86], [66, 90], [71, 94], [76, 97], [82, 99]],
+  risposta: [[28, 60], [35, 70], [40, 76], [44, 81], [48, 86], [52, 90], [57, 94], [62, 97], [68, 99]],
+  chiusura: [[15, 60], [25, 70], [33, 76], [40, 82], [47, 86], [54, 91], [60, 94], [66, 97], [75, 99]],
+};
+const inScala = (v, s) => { if (v <= s[0][0]) return s[0][1]; for (let i = 1; i < s.length; i++) if (v <= s[i][0]) { const [x0, y0] = s[i - 1], [x1, y1] = s[i]; return Math.round(y0 + ((v - x0) / (x1 - x0)) * (y1 - y0)); } return 99; };
+const prudente = (a, b, base, peso) => (100 * (a + base * peso)) / (b + peso);
+export const VOCI = [
+  { id: "vincere", nome: "Vittorie", dice: "Quante partite vinci" }, { id: "punti", nome: "Punti", dice: "Quanti punti vince la tua coppia" },
+  { id: "servizio", nome: "Servizio", dice: "I punti vinti quando batti tu" }, { id: "risposta", nome: "Risposta", dice: "I punti vinti quando battono gli altri" },
+  { id: "chiusura", nome: "Chiusura", dice: "Più vincenti che errori" },
+];
+export function voci(t) {
+  const v = { vincere: inScala(prudente(t.vinte, t.partite, 0.5, 6), SCALA.vincere), punti: inScala(prudente(t.puntiVinti, t.punti, 0.5, 60), SCALA.punti), servizio: t.serviti >= 4 ? inScala(prudente(t.servitiVinti, t.serviti, 0.55, 40), SCALA.servizio) : null, risposta: t.risposti >= 8 ? inScala(prudente(t.rispostiVinti, t.risposti, 0.45, 60), SCALA.risposta) : null, chiusura: t.vincenti + t.errori >= 5 ? inScala(prudente(t.vincenti, t.vincenti + t.errori, 0.4, 20), SCALA.chiusura) : null };
+  return VOCI.map((x) => ({ ...x, v: v[x.id] }));
+}
+// Le tre voci migliori contano il doppio: chi e' forte in qualcosa non viene tirato giu' dalla voce piu' debole
+export function overall(t) { if (!t.partite) return null; const l = voci(t).map((x) => x.v).filter((x) => x != null).sort((a, b) => b - a); let s = 0, p = 0; l.forEach((x, i) => { const w = i < 3 ? 2 : 1; s += x * w; p += w; }); return Math.round(s / p); }
+export const overallNelTempo = (c) => c.partite.map((_, i) => overall(somma(c.partite.slice(0, i + 1).map((x) => x.r))));
+
 // ---------- carriera ----------
 export const pubblicate = (partite) => partite.filter((m) => m.stato === "pubblicata").sort((a, b) => a.quando - b.quando);
 
@@ -125,12 +149,12 @@ export function carriera(partite, giocatori) {
       for (const k of g < 2 ? [2, 3] : [0, 1]) conta(x.contro, ids[k]);
     });
   }
-  for (const id in per) per[id].tot = somma(per[id].partite.map((x) => x.r));
+  for (const id in per) { per[id].tot = somma(per[id].partite.map((x) => x.r)); per[id].ovr = overall(per[id].tot); }
   return per;
 }
 
 export const CLASSIFICHE = [
-  { id: "forza", nome: "Forza", vale: (c) => (c.partite.length ? c.forza : null), testo: (v) => String(v), spiega: "Sale battendo coppie più forti, scende perdendo con le più deboli" },
+  { id: "overall", nome: "Overall", vale: (c) => c.ovr, testo: (v) => String(v), spiega: "Quanto sei forte, da 60 a 99" },
   { id: "vittorie", nome: "Vittorie", vale: (c) => c.tot.vinte || null, testo: (v) => String(v), spiega: "Partite vinte" },
   { id: "voto", nome: "Voto", vale: (c) => (c.partite.length ? c.tot.voto / c.partite.length : null), testo: (v) => v.toFixed(1).replace(".", ","), spiega: "Media dei voti partita" },
   { id: "vincenti", nome: "Vincenti", vale: (c) => c.tot.vincenti || null, testo: (v) => String(v), spiega: "Colpi che gli avversari non hanno rimandato" },
@@ -255,7 +279,7 @@ export function confronta(veri, letti) {
 
 // ---------- quello che un appassionato vuole sapere ----------
 // Gli scambi per durata, chi parte bene nel game, come va quando scotta. l = [{ tab, g }]
-export const DURATE = [{ nome: "Scambi corti", testo: "fino a 6 secondi", fino: 6 }, { nome: "Scambi medi", testo: "da 6 a 12 secondi", fino: 12 }, { nome: "Scambi lunghi", testo: "oltre 12 secondi", fino: 1e9 }];
+export const DURATE = [{ nome: "Corti", testo: "fino a 6 s", fino: 6 }, { nome: "Medi", testo: "da 6 a 12 s", fino: 12 }, { nome: "Lunghi", testo: "oltre 12 s", fino: 1e9 }];
 export function momenti(l) {
   const o = { durate: DURATE.map(() => [0, 0]), primo: [0, 0], sotto: [0, 0], sopra: [0, 0], pesanti: [0, 0], set: [[0, 0], [0, 0], [0, 0]] }, su = (k, v) => { k[0]++; k[1] += v; };
   for (const { tab, g } of l) {

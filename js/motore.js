@@ -3,7 +3,7 @@ import { Occhio } from "./occhio.js";
 import * as A from "./ai.js";
 import { Sorgente, Unita } from "./video.js";
 import { usa } from "./store.js";
-import { acceso, permessoAvvisi, avvisoTelefono } from "./telefono.js";
+import { acceso, permessoAvvisi, avvisoTelefono, lavoroSfondo, fineSfondo } from "./telefono.js";
 import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf } from "./dati.js";
 
 export const V = { sorgente: null, partita: null }; // i video aperti adesso
@@ -78,7 +78,7 @@ export async function lavora(m, lavoro, prova = false) {
   Object.assign(J, { attivo: true, id: m.id, prova, lavoro, errore: null, stato: null, ctl: new AbortController(), via: Date.now(), viaPerc: null });
   SVEGLIA.cambia(true);
   let ultimo = Date.now();
-  acceso(true); if (!prova) permessoAvvisi();
+  acceso(true); if (!prova) { permessoAvvisi(); lavoroSfondo("Preparo il video", "Puoi usare il telefono", 0); }
   const conserva = async () => { if (!prova) { m = { ...(partita(m.id) || m), lavoro }; await salvaPartita(m).catch(() => {}); } };
   try {
     const sample = await usa("sample");
@@ -87,12 +87,12 @@ export async function lavora(m, lavoro, prova = false) {
     const cfg = configDi(m), pezzo = lavoro.pezzo || { da: 0, a: durataTot(m) };
     if (!m.config?.area) { cfg.area = await V.sorgente.areaMossa().catch(() => cfg.area); m = { ...m, config: { ...m.config, area: cfg.area } }; if (!prova) await salvaPartita(m); }
     const occhio = !prova && V.partita === m.id && V.sorgente && !inFila(lavoro) ? await guardaCampo(V.sorgente, pezzo, lavoro) : null;
-    const raccogli = () => { if (!occhio) return; const visti = new Set((lavoro.tracce || []).map((x) => x[0])); lavoro.tracce = [...(lavoro.tracce || []), ...occhio.tracce.filter((x) => !visti.has(x[0]))].sort((x, y) => x[0] - y[0]); lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(occhio.camere).filter(([, c]) => c)) }; occhio.tracce = []; };
-    const r = await A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo }, lavoro, sample, guarda: !prova, segnale: J.ctl.signal, avanza: (x) => { if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso) { occhio.chiuso = true; V.sorgente && (V.sorgente.spia = null); occhio.finito().then(() => { raccogli(); occhio.spegni("fine"); conserva(); }); } } J.stato = x; const p = A.percento(x); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } });
+    J.occhio = occhio; const raccogli = () => { if (!occhio) return; const visti = new Set((lavoro.tracce || []).map((x) => x[0])); lavoro.tracce = [...(lavoro.tracce || []), ...occhio.tracce.filter((x) => !visti.has(x[0]))].sort((x, y) => x[0] - y[0]); lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(occhio.camere).filter(([, c]) => c)) }; occhio.tracce = []; };
+    const r = await A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo }, lavoro, sample, guarda: !prova, segnale: J.ctl.signal, avanza: (x) => { if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso && !occhio.ripasso) { V.sorgente && (V.sorgente.spia = null); let u = Date.now(); const metti = () => { raccogli(); return conserva(); }; occhio.ripasso = occhio.finito().then(metti).then(() => occhio.ripassa(V.sorgente, pezzo.da, pezzo.a, (lavoro.tracce || []).map((x) => Math.round(x[0])), () => { if (Date.now() - u > 45000) { u = Date.now(); metti(); } })).catch(() => {}); } } J.stato = x; const p = A.percento(x); if (!prova) lavoroSfondo(x.fase === "attesa" ? "Aspetto il risultato" : "Preparo il video", x.fase === "attesa" ? "Ti avviso appena è pronto" : "Puoi usare il telefono", x.fase === "attesa" ? -1 : p); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } });
     await salvaLettura({ id: nuovoId(), lega: m.lega ?? S.mio.lega, partita: m.id, quando: Date.now(), scelta: lavoro.scelta, prova: !!prova, pezzo, costo: lavoro.costo, letti: lavoro.letti, scritti: lavoro.scritti, ms: lavoro.ms, vero: !!lavoro.vero, chiamate: lavoro.chiamate, altri: lavoro.altri, punti: r.punti.map((p) => ({ t: p.t, fine: p.fine, v: p.v, come: p.come || null, chi: p.chi ?? null, dubbio: p.dubbio || undefined })) });
     // aperta su due telefoni: se l'altro ha gia' finito, qui non si tocca niente
-    if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); return SVEGLIA.cambia(true); }
-    if (occhio && !occhio.chiuso) { occhio.chiuso = true; if (V.sorgente) V.sorgente.spia = null; await occhio.finito(); raccogli(); occhio.spegni("fine"); }
+    if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); fineSfondo(); if (occhio) { occhio.chiuso = true; occhio.spegni("fine"); } return SVEGLIA.cambia(true); }
+    if (occhio && !occhio.chiuso) { occhio.chiuso = true; if (V.sorgente) V.sorgente.spia = null; await occhio.ripasso; await occhio.finito(); raccogli(); occhio.spegni("fine"); }
     if (!prova) {
       const x = structuredClone(partita(m.id) || m);
       x.punti = [...(x.punti || []).filter((p) => p.t < pezzo.da - 1 || p.t > pezzo.a), ...r.punti].sort((a, b) => a.t - b.t);
@@ -107,12 +107,12 @@ export async function lavora(m, lavoro, prova = false) {
     avvisoTelefono("Analisi finita", "Rispondi a qualche domanda e la partita è pronta");
     SVEGLIA.fatto(m.id, prova);
   } catch (err) {
-    if (err?.code !== "cancelled") console.warn("analisi", err);
+    if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
     if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");
     J.attivo = false; J.errore = err?.code === "cancelled" ? "Analisi in pausa. Tocca Riprendi quando vuoi, si riparte da qui." : A.messaggio(err);
     await conserva();
   }
-  acceso(false);
+  acceso(false); if (!prova) fineSfondo(); if (J.occhio) { J.occhio.chiuso = true; J.occhio.spegni("fine"); J.occhio = null; }
   SVEGLIA.cambia(true);
 }
 // Tutto mandato: per finire non serve piu' il video, basta aspettare le risposte

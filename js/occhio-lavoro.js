@@ -45,6 +45,19 @@ async function guarda({ vicino, lontano, geo, cam, W, H }) {
   const due = (l) => l.sort((a, b) => b.s - a.s).slice(0, 2);
   return [...due(trovati.filter((p) => p.y < 10)), ...due(trovati.filter((p) => p.y >= 10))].map((p) => [Math.round(Math.max(0, Math.min(10, p.x)) * 10), Math.round(Math.max(0, Math.min(20, p.y)) * 10), (p.c[0] >> 4) * 256 + (p.c[1] >> 4) * 16 + (p.c[2] >> 4)]);
 }
+// La foto per dire chi gioca: dove sono i quattro giocatori e che colore hanno addosso. In percento, cosi' vale a ogni misura
+async function foto({ vicino, lontano, geo, cam, W, H, kv }) {
+  const T = [], metti = (q, px, b, dietro) => T.push({ x0: q[0] / W, y0: q[1] / H, x1: q[2] / W, y1: q[3] / H, dietro, s: b[4], c: petto(px, b) });
+  if (!cam) { // senza le righe si prendono i due piu' grandi, che sono dalla parte del telefono
+    const l = (await persone(vicino, 0.35)).map((b) => [[b[0] / kv, b[1] / kv, b[2] / kv, b[3] / kv], b]).sort((a, b) => b[0][3] - b[0][1] - (a[0][3] - a[0][1])), alto = l[0] ? l[0][0][3] - l[0][0][1] : 0;
+    for (const [q, b] of l.slice(0, 2)) if (alto > H * 0.16 && q[3] - q[1] > alto * 0.45) metti(q, vicino, b, false);
+    return T;
+  }
+  const y = (q) => aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H), dentro = (p, a, b) => p && p[0] > -0.5 && p[0] < 10.5 && p[1] >= a && p[1] < b;
+  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k]; if (q[3] > H - 4 || dentro(y(q), -1, 10)) metti(q, vicino, b, false); }
+  const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0, q = [b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0]; if (L.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0])) || !dentro(y(q), 10, 20.6)) continue; L.push(q); metti(q, lontano, b, true); }
+  return [false, true].flatMap((d) => T.filter((t) => t.dietro === d).sort((a, b) => b.s - a.s).slice(0, 2).sort((a, b) => a.x0 - b.x0));
+}
 self.onmessage = async ({ data: d }) => {
   try {
     if (d.op === "campo") { const v = mediana(d.fogli.map((x) => new Uint8ClampedArray(x)), d.W, d.H), cam = trovaCampo(v, d.W, d.H);
@@ -52,6 +65,7 @@ self.onmessage = async ({ data: d }) => {
       let luce = 0, n = 0; for (let i = Math.floor(d.W * d.H * 0.4) * 3; i < v.length; i += 97) { luce += v[i]; n++; }
       return self.postMessage({ id: d.id, cam, luce: Math.round(luce / n) }); }
     if (d.op === "accendi") { await accendi(d.base); return self.postMessage({ id: d.id, ok: true }); }
+    if (d.op === "foto") return self.postMessage({ id: d.id, chi: await foto({ ...d, vicino: new Uint8ClampedArray(d.vicino), lontano: d.lontano && new Uint8ClampedArray(d.lontano) }) });
     if (d.op === "guarda") return self.postMessage({ id: d.id, chi: await guarda({ ...d, vicino: new Uint8ClampedArray(d.vicino), lontano: new Uint8ClampedArray(d.lontano) }) });
   } catch (x) { self.postMessage({ id: d.id, errore: String(x?.message || x) }); }
 };

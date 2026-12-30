@@ -1,0 +1,2 @@
+// Le misure vere, aggiornate dopo ogni giro di prove su partite di cui si conosce il risultato
+export const minuti = ["Lo misuriamo su partite di cui sappiamo il risultato vero.", ["Gli scambi si trovano quasi tutti, se il campo si vede intero.", "Chi ha vinto un punto dal video si capisce male: per questo lo chiediamo a te invece di inventarlo.", "Col telefono in orizzontale, fermo e alto, viene meglio."]];
