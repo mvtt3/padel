@@ -279,9 +279,9 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
   m = { ...m, figure: !!figure };
   if (lavoro.fase === "cerca") {
     // pezzi tutti lunghi uguali: in un avanzo corto alla fine il modello non capisce dove si trova
-    if (!lavoro.giro) { if (!sorgente) throw { code: "senza_video" }; const passo = sorgente.passoPanoramica(vista).secondi, blocco = passo * Math.min(maxImg, 2), n = Math.max(1, Math.ceil((a - da - 25) / (blocco - 25))), salto = n > 1 ? (a - da - blocco) / (n - 1) : 0; lavoro.passo = passo; lavoro.giro = Array.from({ length: n }, (_, i) => { const t = Math.round(da + i * salto); return [t, Math.min(a, t + blocco)]; }); }
+    if (!lavoro.giro) { if (!sorgente) throw { code: "senza_video" }; const p = sorgente.passoPanoramica(vista); lavoro.passo = p.secondi; lavoro.largo = p.colonne; lavoro.giro = giri(da, a, p, maxImg); }
     const finestre = lavoro.giro, passo = lavoro.passo, compito = (t, fin) => ({ passo: "trova", tipo: "punti", da: t, a: fin });
-    const guarda1 = async (t, fin) => { const img = []; for (let x = t; x < fin; x += passo) img.push(await dalVideo(() => sorgente.panoramica(x, vista))); return img; };
+    const guarda1 = async (t, fin) => { const img = [], n = Math.max(1, Math.ceil((fin - t - 0.5) / passo)), q = lavoro.largo ? Math.ceil((fin - t) / n / lavoro.largo) * lavoro.largo : passo; for (let k = 0; k < n; k++) img.push(await dalVideo(() => sorgente.panoramica(t + k * q, vista, q))); return img; };
     const fatte = () => finestre.filter(([t]) => lavoro.finestre[t]).length;
     // A meta' prezzo: i pezzi si lasciano in fila e le risposte si ritirano dopo, anche se nel frattempo l'app si chiude
     if (s.fila && sample.ritira) {
@@ -361,6 +361,12 @@ export const maglieUguali = (l) => l.map((x, i) => !!x && l.some((y, k) => k !==
 // Le tre fasi in una percentuale sola
 export const percento = (x) => { if (!x) return 0; const [da, a] = { guarda: [0, 1], invia: [1, 40], attesa: [40, 65], cerca: [1, 70], finali: [70, 92], dubbi: [92, 99] }[x.fase]; return Math.round(da + ((a - da) * x.n) / Math.max(1, x.di)); };
 
+// Il video diviso in pezzi che si sovrappongono di 25 secondi, tre fogli per pezzo e mai piu' lunghi del necessario: i secondi guardati due volte si pagano due volte
+export function giri(da, a, p, maxImg = 3) {
+  const T = a - da, O = 25, pieno = p.secondi * Math.min(maxImg, 3), n = Math.max(1, Math.ceil((T - O) / (pieno - O)));
+  let lungo = Math.ceil((T + O * (n - 1)) / n / p.colonne) * p.colonne; if (lungo > pieno) lungo = pieno;
+  const salto = n > 1 ? (T - lungo) / (n - 1) : 0; return Array.from({ length: n }, (_, i) => { const t = Math.round(da + i * salto); return [t, Math.min(a, t + lungo)]; });
+}
 // Quanto lavoro sara', prima di partire
 export function preventivo({ sorgente, m, scelta }) {
   const sec = m.pezzo.a - m.pezzo.da, area = m.area, pp = sorgente.passoPanoramica(vistaCampo(m)), h = (l) => { const [, , w, y] = sorgente.ritaglio(area); return (l * y) / w; };
