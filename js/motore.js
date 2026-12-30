@@ -1,0 +1,126 @@
+// Il lavoro dietro le quinte: apre i video, fa partire l'analisi, tiene il punteggio in ordine.
+import { Occhio } from "./occhio.js";
+import * as A from "./ai.js";
+import { Sorgente, Unita } from "./video.js";
+import { usa } from "./store.js";
+import { acceso, permessoAvvisi, avvisoTelefono } from "./telefono.js";
+import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf } from "./dati.js";
+
+export const V = { sorgente: null, partita: null }; // i video aperti adesso
+export const J = { attivo: false, id: null }; // l'analisi in corso
+export const SVEGLIA = { cambia: () => {}, fatto: () => {} }; // chi disegna si aggancia qui
+
+const TUTTE = [
+  { id: "opus-chiedi", nome: "Opus trova, chi vince lo chiede", testo: "Taglia gli scambi e chi carica tocca chi ha vinto", s: { trova: "claude-opus-5-6", legge: "", dubbi: "" } },
+  { id: "fable-chiedi", nome: "Fable trova, chi vince lo chiede", testo: "Costa il doppio di Opus", s: { trova: "claude-fable-5-2", legge: "", dubbi: "" } },
+  { id: "chiedi", nome: "Sonnet trova, chi vince lo chiede", testo: "Taglia gli scambi e chi carica tocca chi ha vinto", s: { trova: "claude-sonnet-5-6", legge: "", dubbi: "" } },
+  { id: "sonnet", nome: "Sonnet", testo: "Trova e legge da solo", s: { trova: "claude-sonnet-5-6", legge: "claude-sonnet-5-6", dubbi: "" } },
+  { id: "sonnet-haiku", nome: "Sonnet trova, Haiku legge", testo: "Legge spendendo poco", s: { trova: "claude-sonnet-5-6", legge: "claude-haiku-5-5", dubbi: "" } },
+  { id: "sonnet-opus", nome: "Sonnet, dubbi a Opus", testo: "Più attenta sui punti difficili", s: { trova: "claude-sonnet-5-6", legge: "claude-sonnet-5-6", dubbi: "claude-opus-5-6" } },
+  { id: "opus", nome: "Sonnet trova, Opus legge", testo: "La più attenta tra i Claude", s: { trova: "claude-sonnet-5-6", legge: "claude-opus-5-6", dubbi: "" } },
+  { id: "haiku", nome: "Haiku", testo: "La più economica, inventa molti scambi", s: { trova: "claude-haiku-5-5", legge: "claude-haiku-5-5", dubbi: "" } },
+  { id: "luna", nome: "GPT Luna", testo: "La più economica di OpenAI", s: { trova: "gpt-6-luna", legge: "gpt-6-luna", dubbi: "" } },
+  { id: "gemini", nome: "Gemini Flash", testo: "Veloce, di Google", s: { trova: "gemini-3-8-flash", legge: "gemini-3-8-flash", dubbi: "" } },
+  { id: "gemini-sonnet", nome: "Gemini Flash e Sonnet", testo: "Flash trova i punti, Sonnet li legge", s: { trova: "gemini-3-8-flash", legge: "claude-sonnet-5-6", dubbi: "" } },
+  { id: "astra", nome: "GPT Astra", testo: "La più cara", s: { trova: "gemini-3-8-flash", legge: "gpt-6-3-astra", dubbi: "" } },
+];
+// Solo quelle che da qui si possono usare davvero
+export const ricette = () => { const vie = S.store?.motori ? S.store.motori : ["claude"], ok = (id) => !id || A.modello(id).via.some((v) => vie.includes(v)); const l = TUTTE.filter((r) => Object.values(r.s).every(ok)); return l.length ? l : TUTTE.slice(0, 6); };
+export const ricetta = (id) => TUTTE.find((r) => r.id === id);
+export const ricettaDi = (s) => TUTTE.find((r) => ["trova", "legge", "dubbi"].every((k) => (r.s[k] || "") === (s?.[k] || "")));
+export const nomeRicetta = (s) => ricettaDi(s)?.nome || (s ? `${A.modello(s.legge)?.nome || s.legge}${s.dubbi ? `, dubbi a ${A.modello(s.dubbi)?.nome || s.dubbi}` : ""}` : "A mano");
+
+export const durataTot = (m) => videoDi(m).reduce((n, v) => n + v.durata, 0);
+export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: videoDi(m).reduce((r, v) => [...r, r.at(-1) + v.durata], [0]).slice(0, -1) });
+export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "finitoSet", "quanti", "letto"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
+
+// L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
+export function sistema(m) {
+  if (m.punti.some((p) => p.serve || p.vince)) {
+    m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi);
+    const g = A.giudica(m.punti, configDi(m));
+    if (g) { m.ordine = g.ordine; m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } }
+  }
+  m.punti = m.punti.map(asciutto);
+  return m;
+}
+export const rigiudica = (m) => salvaPartita(sistema(m));
+
+// ---------- i file ----------
+export async function apriFile(files) {
+  const parti = [];
+  try { for (const f of files) { const s = await Sorgente.apri(f); s.nome = f.name; s.data = f.lastModified; parti.push(s); } } catch (x) { parti.forEach((p) => p.chiudi()); throw x; }
+  return parti;
+}
+// I video giusti sono aperti? Senza tempo li vuole tutti, con un tempo solo quello del suo set
+export const haVideo = (id, t) => V.partita === id && !!V.sorgente && (t == null ? V.sorgente.parti.every(Boolean) : !!V.sorgente.dove(t).parte);
+export const tieni = (id, u) => { if (V.sorgente && V.sorgente !== u && !J.attivo) V.sorgente.chiudi(); V.sorgente = u; V.partita = id; };
+// Riaprire i video di una partita: ogni file va al suo set guardando la durata
+export async function riapri(m, files) {
+  const parti = await apriFile(files), v = videoDi(m), miei = V.partita === m.id && !J.attivo ? V.sorgente?.parti : null, posti = v.map((_, i) => miei?.[i] || null), prima = posti.filter(Boolean).length;
+  for (const p of parti) { const i = v.findIndex((x, k) => !posti[k] && Math.abs(x.durata - p.durata) <= 3); if (i < 0) p.chiudi(); else posti[i] = p; }
+  if (posti.filter(Boolean).length === prima) throw new Error("Non è lo stesso video, la durata è diversa");
+  const u = new Unita(posti, v.map((x) => x.durata)); if (miei) V.sorgente = null; tieni(m.id, u); return u;
+}
+
+// ---------- l'analisi ----------
+// prova = true: la lettura serve solo al gestionale e non tocca la partita
+// Le posizioni in campo le trova il telefono, mentre prepara il video. Se non ce la fa, pazienza: la partita esce senza mappe
+async function guardaCampo(u, pezzo, lavoro) {
+  if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" && !document.createElement) return null;
+  const o = new Occhio(); Object.assign(o.camere, lavoro.camere);
+  try { await o.apri(); } catch (x) { console.warn("mappe", x?.message || x); o.spegni("apri"); return null; }
+  for (let i = 0; i < u.inizi.length; i++) { const da = Math.max(pezzo.da, u.inizi[i]), a = Math.min(pezzo.a, u.inizi[i] + u.durate[i]); if (a - da > 30 && u.parti[i]) await o.campo(u, da, a, i).catch((x) => console.warn("campo", x?.message || x)); }
+  if (!Object.values(o.camere).some(Boolean)) { o.spegni("campo"); return null; }
+  u.spia = (t, v, i) => o.spia(t, v, i); return o;
+}
+export async function lavora(m, lavoro, prova = false) {
+  Object.assign(J, { attivo: true, id: m.id, prova, lavoro, errore: null, stato: null, ctl: new AbortController(), via: Date.now(), viaPerc: null });
+  SVEGLIA.cambia(true);
+  let ultimo = Date.now();
+  acceso(true); if (!prova) permessoAvvisi();
+  const conserva = async () => { if (!prova) { m = { ...(partita(m.id) || m), lavoro }; await salvaPartita(m).catch(() => {}); } };
+  try {
+    const sample = await usa("sample");
+    if (!sample) throw { code: "sampling_disabled" };
+    if (sample.compiti) { sample.partita = m.id; sample.prova = !!prova; }
+    const cfg = configDi(m), pezzo = lavoro.pezzo || { da: 0, a: durataTot(m) };
+    if (!m.config?.area) { cfg.area = await V.sorgente.areaMossa().catch(() => cfg.area); m = { ...m, config: { ...m.config, area: cfg.area } }; if (!prova) await salvaPartita(m); }
+    const occhio = !prova && V.partita === m.id && V.sorgente && !inFila(lavoro) ? await guardaCampo(V.sorgente, pezzo, lavoro) : null;
+    const raccogli = () => { if (!occhio) return; const visti = new Set((lavoro.tracce || []).map((x) => x[0])); lavoro.tracce = [...(lavoro.tracce || []), ...occhio.tracce.filter((x) => !visti.has(x[0]))].sort((x, y) => x[0] - y[0]); lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(occhio.camere).filter(([, c]) => c)) }; occhio.tracce = []; };
+    const r = await A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo }, lavoro, sample, guarda: !prova, segnale: J.ctl.signal, avanza: (x) => { if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso) { occhio.chiuso = true; V.sorgente && (V.sorgente.spia = null); occhio.finito().then(() => { raccogli(); occhio.spegni("fine"); conserva(); }); } } J.stato = x; const p = A.percento(x); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } });
+    await salvaLettura({ id: nuovoId(), lega: m.lega ?? S.mio.lega, partita: m.id, quando: Date.now(), scelta: lavoro.scelta, prova: !!prova, pezzo, costo: lavoro.costo, letti: lavoro.letti, scritti: lavoro.scritti, ms: lavoro.ms, vero: !!lavoro.vero, chiamate: lavoro.chiamate, altri: lavoro.altri, punti: r.punti.map((p) => ({ t: p.t, fine: p.fine, v: p.v, come: p.come || null, chi: p.chi ?? null, dubbio: p.dubbio || undefined })) });
+    // aperta su due telefoni: se l'altro ha gia' finito, qui non si tocca niente
+    if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); return SVEGLIA.cambia(true); }
+    if (occhio && !occhio.chiuso) { occhio.chiuso = true; if (V.sorgente) V.sorgente.spia = null; await occhio.finito(); raccogli(); occhio.spegni("fine"); }
+    if (!prova) {
+      const x = structuredClone(partita(m.id) || m);
+      x.punti = [...(x.punti || []).filter((p) => p.t < pezzo.da - 1 || p.t > pezzo.a), ...r.punti].sort((a, b) => a.t - b.t);
+      // delle posizioni si tengono solo quelle durante gli scambi
+      if (lavoro.tracce?.length) { const dentro = (t) => r.punti.some((p) => t >= p.t - 1.5 && t <= p.fine + 0.5); x.tracce = [...(x.tracce || []).filter((q) => q[0] < pezzo.da - 1 || q[0] > pezzo.a), ...lavoro.tracce.filter((q) => dentro(q[0]))].sort((a, b) => a[0] - b[0]); x.camere = { ...x.camere, ...lavoro.camere }; }
+      sistema(x); x.stato = "domande"; delete x.lavoro;
+      await salvaPartita(x);
+      const n = x.punti.filter((p) => p.dubbio).length;
+      await avvisa({ tipo: "analisi", titolo: "Analisi finita", testo: n ? `Rispondi a ${n === 1 ? "una domanda" : `${n} domande`} e la partita è pronta` : "La partita è pronta, pubblicala per la lega", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });
+    }
+    J.attivo = false; J.id = null;
+    avvisoTelefono("Analisi finita", "Rispondi a qualche domanda e la partita è pronta");
+    SVEGLIA.fatto(m.id, prova);
+  } catch (err) {
+    if (err?.code !== "cancelled") console.warn("analisi", err);
+    if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");
+    J.attivo = false; J.errore = err?.code === "cancelled" ? "Analisi in pausa. Tocca Riprendi quando vuoi, si riparte da qui." : A.messaggio(err);
+    await conserva();
+  }
+  acceso(false);
+  SVEGLIA.cambia(true);
+}
+// Tutto mandato: per finire non serve piu' il video, basta aspettare le risposte
+export const inFila = (l) => !!l?.giro && l.fase === "cerca" && l.giro.every(([t]) => l.finestre[t] || l.fila?.[t]);
+// Le analisi lasciate in fila si riprendono da sole quando si riapre l'app
+export function ritira() { if (J.attivo || J.errore) return; const m = S.partite.find((x) => x.stato === "analisi" && x.da === S.mio.io && inFila(x.lavoro)); if (m) lavora(m, structuredClone(m.lavoro)); }
+// Quali set mancano per continuare
+export function mancano(m) { const l = (J.id === m.id && J.lavoro) || m.lavoro; if (inFila(l) && !l.scelta.legge) return []; const z = l?.pezzo || { da: 0, a: durataTot(m) }; let t = 0; return videoDi(m).map((v, i) => { const da = t; t += v.durata; return t > z.da + 1 && da < z.a - 1 && !haVideo(m.id, da + v.durata / 2) ? i + 1 : 0; }).filter(Boolean); }
+export function riprendi(m) { const mia = J.id === m.id && J.lavoro; return lavora(m, mia ? J.lavoro : m.lavoro || A.nuovoLavoro(conf().scelta), mia ? J.prova : false); }
+// Quanto manca, dal passo tenuto finora
+export function manca() { const p = A.percento(J.stato), v = J.viaPerc; if (!J.attivo || !v || p - v[1] < 3) return null; return ((Date.now() - v[0]) / (p - v[1])) * (100 - p) / 1000; }

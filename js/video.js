@@ -1,0 +1,157 @@
+// Dal video ai fotogrammi, tutto nel telefono: il video non viene mai caricato da nessuna parte.
+const MAX_PIXEL = 1.15e6; // per i finali
+const LATO = 2576, TESSERE = 4784; // l'immagine piu' grande che Claude guarda senza rimpicciolirla: lato in pixel e quadratini da 28
+export const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+export const secondi = (t) => String(t).trim().split(":").reduce((n, x) => n * 60 + Number(x), 0);
+
+const aspetta = (el, ev, ms, msg) => new Promise((ok, no) => {
+  const fine = (f) => (x) => { clearTimeout(t); el.removeEventListener(ev, bene); el.removeEventListener("error", male); f(x); };
+  const bene = fine(ok), male = fine(() => no(new Error(msg)));
+  const t = setTimeout(() => male(), ms);
+  el.addEventListener(ev, bene); el.addEventListener("error", male);
+});
+
+export class Sorgente {
+  static async apri(file) {
+    const s = new Sorgente();
+    s.file = file; s.url = URL.createObjectURL(file);
+    const v = (s.v = document.createElement("video"));
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = s.url;
+    const guasto = "Il browser non riesce ad aprire questo video. Se viene da un iPhone, in Impostazioni, Fotocamera, Formati scegli Più compatibile, oppure prova da un altro browser.";
+    await aspetta(v, "loadedmetadata", 30000, guasto);
+    if (!v.videoWidth) { s.chiudi(); throw new Error(guasto); }
+    s.w = v.videoWidth; s.h = v.videoHeight; s.durata = v.duration;
+    await s.vai(Math.min(1, s.durata / 2)).catch(() => { s.chiudi(); throw new Error(guasto); });
+    return s;
+  }
+  async vai(t) {
+    const v = this.v, x = Math.max(0, Math.min(this.durata - 0.05, t));
+    if (Math.abs(v.currentTime - x) < 0.004 && v.readyState >= 2) return;
+    const p = aspetta(v, "seeked", 20000, `Il video si è bloccato al minuto ${mmss(x)}`);
+    v.currentTime = x;
+    await p;
+  }
+  chiudi() { this.v.removeAttribute("src"); this.v.load(); URL.revokeObjectURL(this.url); }
+
+  // area in percentuale: { su, giu, sx, dx }
+  ritaglio(area) {
+    const x = (this.w * area.sx) / 100, y = (this.h * area.su) / 100;
+    return [x, y, (this.w * area.dx) / 100 - x, (this.h * area.giu) / 100 - y];
+  }
+  async foglio(tempi, area, colonne, larg, righe) {
+    const [, , w0, h0] = this.ritaglio(area), alt = Math.round((larg * h0) / w0);
+    const c = document.createElement("canvas");
+    c.width = larg * colonne; c.height = alt * righe;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = "high"; g.textBaseline = "top"; const fs = Math.max(17, Math.round(larg / 26)); g.font = `bold ${fs}px sans-serif`;
+    for (let i = 0; i < tempi.length; i++) {
+      const cx = (i % colonne) * larg, cy = Math.floor(i / colonne) * alt, t = tempi[i];
+      if (t < 0 || t > this.durata) continue;
+      if ((await this.vai(t)) === false) continue;
+      if (this.guardo) this.spia?.(t, this.v, this.dove?.(t).i ?? 0);
+      const W = this.v.videoWidth, H = this.v.videoHeight;
+      g.drawImage(this.v, (W * area.sx) / 100, (H * area.su) / 100, (W * (area.dx - area.sx)) / 100, (H * (area.giu - area.su)) / 100, cx, cy, larg, alt);
+      const s = tempi.every((x) => Number.isInteger(x)) ? mmss(t) : `${mmss(t)}.${Math.floor((t % 1) * 10)}`, m = g.measureText(s).width;
+      g.fillStyle = "#000"; g.fillRect(cx, cy, m + 8, fs + 5);
+      g.fillStyle = "#ff0"; g.fillText(s, cx + 4, cy + 3);
+    }
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
+    c.width = c.height = 0;
+    return { blob, w: larg * colonne, h: alt * righe };
+  }
+  passoPanoramica(area) {
+    const [, , w, h] = this.ritaglio(area), lontano = w / this.w < 0.85; // un campo piccolo nel quadro si manda grande come gli altri, o i giocatori diventano puntini
+    const larg = Math.max(140, Math.round(Math.min(lontano ? 322 : Math.max(290, 336 * (w / this.w)), w, Math.sqrt((58000 * w) / h)))), colonne = Math.max(3, Math.min(8, Math.floor(LATO / larg))), alt = Math.round((larg * h) / w);
+    const righe = Math.max(2, Math.min(Math.floor(LATO / alt), Math.floor((Math.floor(TESSERE / Math.ceil((colonne * larg) / 28)) * 28) / alt), Math.floor(210 / colonne)));
+    return { larg, alt, colonne, righe, secondi: righe * colonne };
+  }
+  // un fotogramma al secondo, piccolo: serve a trovare i punti
+  async panoramica(da, area) {
+    const p = this.passoPanoramica(area); this.guardo = true;
+    try { return await this.foglio(Array.from({ length: p.secondi }, (_, i) => da + i), area, p.colonne, p.larg, p.righe); } finally { this.guardo = false; }
+  }
+  // nove istanti sparsi, fotogramma intero: solo per capire se il video si vede
+  sguardo(da, a) { return this.foglio(Array.from({ length: 9 }, (_, i) => da + ((i + 0.5) * (a - da)) / 9), { su: 0, giu: 100, sx: 0, dx: 100 }, 3, Math.min(640, this.w), 3); }
+  misuraFinale(area) {
+    const [, , w, h] = this.ritaglio(area);
+    return Math.round(Math.min(w, Math.sqrt(MAX_PIXEL / 8 / (h / w))));
+  }
+  // il finale: 12 fotogrammi, 4 al secondo, attorno alla fine, poi 4 di reazioni
+  async finale(fine, area) {
+    const t = [...Array.from({ length: 12 }, (_, i) => fine - 2 + i * 0.25), fine + 1.5, fine + 2.5, fine + 3.5, fine + 4.5], l = this.misuraFinale(area);
+    return [await this.foglio(t.slice(0, 8), area, 2, l, 4), await this.foglio(t.slice(8), area, 2, l, 4)];
+  }
+  // per i dubbi: gli ultimi 2 secondi, 8 fotogrammi al secondo
+  async fitto(fine, area) {
+    const t = Array.from({ length: 16 }, (_, i) => fine - 1.5 + i * 0.125), l = this.misuraFinale(area);
+    return [await this.foglio(t.slice(0, 8), area, 2, l, 4), await this.foglio(t.slice(8), area, 2, l, 4)];
+  }
+  // Le figure dei giocatori, ritagliate dove sono stati toccati: servono quando le maglie sono uguali
+  async figure({ punti }, nomi) {
+    const L = 220, A = 440, c = document.createElement("canvas"), chi = punti.map((p, i) => [p, i]).filter(([p]) => p);
+    if (!chi.length || (await this.vai(chi[0][0][2])) === false) return null;
+    c.width = L * chi.length; c.height = A;
+    const g = c.getContext("2d"), W = this.v.videoWidth, H = this.v.videoHeight;
+    g.fillStyle = "#000"; g.fillRect(0, 0, c.width, A); g.imageSmoothingQuality = "high"; g.textBaseline = "top"; g.font = "bold 24px sans-serif";
+    for (const [k, [[x, y, t], i]] of chi.entries()) { // ognuno puo' essere stato toccato in un momento diverso
+      if (k && (await this.vai(t)) === false) return null;
+      const h = H * (i < 2 ? 0.44 : 0.2), w = h / 2; // chi e' dalla parte del telefono e' piu' grande
+      const sx = Math.max(0, Math.min(W - w, (W * x) / 100 - w / 2)), sy = Math.max(0, Math.min(H - h, (H * y) / 100 - h / 2));
+      g.drawImage(this.v, sx, sy, w, h, k * L, 0, L - 4, A);
+      const s = `${i + 1} ${nomi[i]}`.slice(0, 15); g.fillStyle = "#000"; g.fillRect(k * L, 0, g.measureText(s).width + 12, 32); g.fillStyle = "#ff0"; g.fillText(s, k * L + 6, 4);
+    }
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.88)); const r = { blob, w: c.width, h: A }; c.width = c.height = 0; return r;
+  }
+  // Propone il ritaglio guardando dove si muove qualcosa
+  async areaMossa() {
+    const W = 64, H = 36, c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true }), mosso = new Float32Array(W * H);
+    const n = 10, da = this.durata * 0.08, passo = (this.durata * 0.84) / n;
+    for (let i = 0; i < n; i++) {
+      let prima = null;
+      for (let k = 0; k < 3; k++) {
+        await this.vai(da + i * passo + k * 0.5);
+        g.drawImage(this.v, 0, 0, W, H);
+        const d = g.getImageData(0, 0, W, H).data, l = new Float32Array(W * H);
+        for (let j = 0; j < l.length; j++) l[j] = d[j * 4] * 0.3 + d[j * 4 + 1] * 0.6 + d[j * 4 + 2] * 0.1;
+        if (prima) {
+          const qui = l.map((x, j) => (Math.abs(x - prima[j]) > 14 ? 1 : 0)), n = qui.reduce((a, b) => a + b, 0);
+          if (n < l.length * 0.3) for (let j = 0; j < l.length; j++) mosso[j] += qui[j]; // se si muove tutto e' il telefono, non il gioco
+        }
+        prima = l;
+      }
+    }
+    return riquadro(mosso, W, H);
+  }
+}
+
+// I video di una partita, uno per set, visti come un tempo solo. Un pezzo puo' mancare (il set di ieri, gia' letto).
+export class Unita extends Sorgente {
+  constructor(parti, durate) {
+    super();
+    this.parti = parti; this.durate = durate || parti.map((p) => p.durata);
+    this.inizi = this.durate.map((_, i) => this.durate.slice(0, i).reduce((a, b) => a + b, 0));
+    this.durata = this.durate.reduce((a, b) => a + b, 0);
+    const p = parti.find(Boolean); this.w = p.w; this.h = p.h; this.v = p.v;
+  }
+  dove(t) { let i = this.inizi.length - 1; while (i > 0 && t < this.inizi[i]) i--; return { i, t: t - this.inizi[i], parte: this.parti[i] }; }
+  async vai(t) { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (!d.parte) return false; this.v = d.parte.v; await d.parte.vai(d.t); return true; }
+  chiudi() { for (const p of this.parti) p?.chiudi(); }
+  async areaMossa() {
+    const a = []; for (const p of this.parti) if (p) a.push(await p.areaMossa());
+    return { su: Math.min(...a.map((x) => x.su)), giu: Math.max(...a.map((x) => x.giu)), sx: Math.min(...a.map((x) => x.sx)), dx: Math.max(...a.map((x) => x.dx)) };
+  }
+}
+
+export function riquadro(mosso, W, H) {
+  const righe = Array(H).fill(0), col = Array(W).fill(0);
+  mosso.forEach((v, j) => { righe[Math.floor(j / W)] += v; col[j % W] += v; });
+  const tot = righe.reduce((a, b) => a + b, 0);
+  if (tot < 20) return { su: 0, giu: 100, sx: 0, dx: 100 };
+  const estremi = (a, q) => { let s = 0, i = 0; while (s + a[i] < tot * q) s += a[i++]; let e = 0, j = a.length - 1; while (e + a[j] < tot * q) e += a[j--]; return [i, j + 1]; };
+  const [r0, r1] = estremi(righe, 0.02), [c0, c1] = estremi(col, 0.004);
+  const P = (v, n) => Math.round((100 * v) / n);
+  return { su: Math.max(0, P(r0, H) - 5), giu: Math.min(100, P(r1, H) + 5), sx: Math.max(0, P(c0, W) - 3), dx: Math.min(100, P(c1, W) + 3) };
+}

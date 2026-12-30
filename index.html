@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>PitchEye Padel</title>
+<meta name="description" content="Registri il set, carichi il video e trovi punteggio e statistiche di tutti e quattro.">
+<meta name="padel-server" content="https://mhndlcqzxsfecxdducbn.supabase.co/functions/v1/padel">
+<meta name="padel-casa" content="./">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<meta name="apple-mobile-web-app-title" content="PitchEye Padel">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2e8d5">
+<meta name="versione" content="202612301609">
+<meta name="guscio" content="2">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="css/caratteri.css">
+<link rel="stylesheet" href="css/app.css">
+<script>try{var t=localStorage.getItem("padel-tema");if(t==="scuro"||t==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}if(navigator.deviceMemory<=4||navigator.connection&&navigator.connection.saveData)document.documentElement.classList.add("lento")</script>
+</head>
+<body>
+<div id="app"><main style="padding-top:38vh;justify-items:center"><div class="rimb" style="filter:none"></div><p class="m">Entro in campo</p></main></div>
+<div id="menu"></div>
+<div id="sopra"></div>
+<div id="nota" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>
