@@ -9,8 +9,8 @@ export const zona = (d) => (d < 40 ? 0 : d < 70 ? 1 : 2);
 const RGB = { bianca: [235, 235, 235], nera: [38, 38, 42], grigia: [140, 144, 150], blu: [35, 65, 165], azzurra: [105, 185, 230], verde: [35, 145, 80], lime: [190, 220, 55], gialla: [240, 205, 60], arancione: [235, 125, 45], rossa: [195, 50, 45], bordeaux: [110, 30, 50], rosa: [235, 150, 185], viola: [120, 65, 180], marrone: [115, 80, 55] };
 // luce e tinta separate: la stessa maglia lontana e' piu' scura, ma la tinta resta
 const lab = ([r, g, b]) => { const l = (r + g + b) / 3 + 1; return [l * 0.45, (r - g) * (1.2 * 100) / (l + 60), ((r + g) / 2 - b) * (1.2 * 100) / (l + 60)]; };
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const colore = (c) => lab([((c >> 8) & 15) * 17, ((c >> 4) & 15) * 17, (c & 15) * 17]);
+const dist = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); };
+const TINTE = []; const colore = (c) => (TINTE[c] ??= lab([((c >> 8) & 15) * 17, ((c >> 4) & 15) * 17, (c & 15) * 17]));
 
 // Chi e' chi dentro una coppia: prima dal colore della maglia, se e' uguale da che parte sta di solito
 function riconosci(m, coppia, visti) {

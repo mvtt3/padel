@@ -14,9 +14,9 @@ const F = { entra: null };
 const $ = (id) => document.getElementById(id);
 
 export const PARITA = [{ id: "oro", nome: "Punto de oro", testo: "Un punto secco" }, { id: "vantaggi", nome: "Vantaggi", testo: "Due punti di fila" }, { id: "star", nome: "Star point", testo: "Due vantaggi, poi secco" }];
-export const regoleInBreve = (r) => `${PARITA.find((p) => p.id === (r.parita || "oro")).nome}, ${r.setVinti == 1 ? "un set solo" : "al meglio dei 3 set"}${r.gameSet == 4 ? " a 4 game" : ""}${r.setVinti != 1 && r.terzo === "super10" ? ", super tie-break al terzo" : r.setVinti != 1 && r.terzo === "tb7" ? ", tie-break al terzo" : ""}`;
+export const regoleInBreve = (r) => `${PARITA.find((p) => p.id === (r.parita || "oro")).nome}, ${r.setVinti == 1 ? "un set solo" : "due set su tre"}${r.gameSet == 4 ? " a 4 game" : ""}${r.setVinti != 1 && r.terzo === "super10" ? ", super tie-break al terzo" : r.setVinti != 1 && r.terzo === "tb7" ? ", tie-break al terzo" : ""}`;
 export const sceglieRegole = (nome, r) => `<div><span class="lab">Sul 40 pari</span>${scelte(`${nome}:parita`, PARITA, r.parita)}</div>
-  <div><span class="lab">La partita</span>${scelte(`${nome}:setVinti`, [{ id: 2, nome: "Al meglio dei 3 set" }, { id: 1, nome: "Un set solo" }], r.setVinti, "c2")}</div>
+  <div><span class="lab">La partita</span>${scelte(`${nome}:setVinti`, [{ id: 2, nome: "Due set su tre" }, { id: 1, nome: "Un set solo" }], r.setVinti, "c2")}</div>
   <div><span class="lab">Il set</span>${scelte(`${nome}:gameSet`, [{ id: 6, nome: "A 6 game" }, { id: 4, nome: "Mini set a 4" }], r.gameSet, "c2")}</div>
   ${r.setVinti == 2 ? `<div><span class="lab">Sull'uno pari</span>${scelte(`${nome}:terzo`, [{ id: "normale", nome: "Terzo set intero" }, { id: "super10", nome: "Super tie-break a 10" }, { id: "tb7", nome: "Tie-break a 7" }], r.terzo)}</div>` : ""}
   <div><span class="lab">Cambiate campo?</span>${scelte(`${nome}:cambio`, [{ id: "auto", nome: "A volte" }, { id: "regola", nome: "Sì, dopo i game dispari" }, { id: "mai", nome: "Mai" }], r.cambio)}</div>`;
@@ -36,7 +36,7 @@ export function cartaInstalla(sempre) {
 const via = (ic, t, s, f, pri = "") => `<button class="via ${pri}" data-f="${f}"><i>${icona(ic)}</i><span class="f1"><b>${t}</b><small>${s}</small></span>${icona("avanti", "p")}</button>`;
 export function benvenuto() {
   return `<div class="ben"><div class="alto">${campo()}<div class="testo"><span class="marchio">${marchio}PitchEye Padel</span><h1>Tu giochi,<br>i numeri arrivano</h1><p>Registri il set, carichi il video e trovi punteggio, statistiche e mappe del campo.</p></div><div class="duo">${personaggio({ maglia: "m-verde", capo: "k-fascia" })}${personaggio({ testa: "t-arancio", maglia: "m-nera", capo: "k-cappello" })}</div></div>
-  <div class="basso">${scrive() ? `${via("piu", "Crea la tua lega", "Il gruppo con cui giochi", "creaLega", "pri")}${via("chiave", "Entra con il codice", "Te lo dà chi è già dentro", "entraCodice")}${via("tu", "Gioca da solo", "Solo le tue statistiche, senza gruppo", "creaSolo")}` : `<p>Per entrare serve un invito. Chiedilo a chi ti ha mandato il link.</p>`}${sulTelefono() ? `<button class="bt largo" data-f="installa">${icona("telefono")}Metti l'app sul telefono</button>` : ""}</div></div>`;
+  <div class="basso">${scrive() ? `${via("piu", "Crea la tua lega", "Il gruppo con cui giochi", "creaLega", "pri")}${via("chiave", "Entra con il codice", "Te lo dà chi è già dentro", "entraCodice")}${via("tu", "Gioca da solo", "Solo le tue statistiche", "creaSolo")}` : `<p>Per entrare serve un invito. Chiedilo a chi ti ha mandato il link.</p>`}${sulTelefono() ? `<button class="bt largo" data-f="installa">${icona("telefono")}Metti l'app sul telefono</button>` : ""}</div></div>`;
 }
 export function chisei(l) {
   F.entra = l.id;
@@ -45,10 +45,10 @@ export function chisei(l) {
 }
 
 // ---------- la pagina della lega ----------
-const riparte = () => { const d = new Date(); return new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long" }).format(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
+const riparte = () => { const d = new Date(); return `1º ${new Intl.DateTimeFormat("it-IT", { month: "long" }).format(new Date(d.getFullYear(), d.getMonth() + 1, 1))}`; };
 export const quotaRiga = (corta) => { const q = quota(); if (corta) return q.limite === Infinity ? "Video senza limiti" : q.resta ? `Ti ${q.resta === 1 ? "resta 1 minuto" : `restano ${q.resta} minuti`}` : `Si riparte il ${riparte()}`; return q.limite === Infinity ? "Video senza limiti" : q.inizio ? (q.resta ? `La prima partita è gratis, ${q.resta === 1 ? "resta un minuto" : `restano ${q.resta} minuti`} di video` : `La prima partita gratis l'hai usata. Dal ${riparte()} hai un set al mese`) : `${Math.min(q.usati, q.limite)} minuti su ${q.limite} questo mese, si riparte il ${riparte()}`; };
 const piano = (l, q, mia) => `<section class="carta pila"><div class="riga tra"><h3>${l.piano === "gratis" ? "Piano gratis" : daSolo() && l.piano === "pro" ? "Solo Pro" : PIANI[l.piano]}</h3><span class="et ${l.piano === "gratis" ? "" : "oro"}">${l.piano === "gratis" ? "Attivo" : `${icona("corona", "p")}Attivo`}</span></div>${q.limite === Infinity ? `<p class="m">Video senza limiti</p>` : `${barra(q.usati, q.limite, "Minuti del mese")}<p class="m">${quotaRiga()}</p>`}${l.piano === "gratis" && mia ? bt(daSolo() ? "Passa a Solo Pro" : "Passa a Lega Pro", "pro", "g largo", "corona") : ""}</section>`;
-const regoleRiga = (l, mia) => `<section class="carta pila"><div class="riga tra"><h3>Come giochi${daSolo() ? "" : "te"}</h3>${mia ? `<button class="et cam" data-f="regoleLega">Cambia</button>` : ""}</div><div class="pillole">${regoleInBreve(l.regole).split(", ").map((x) => `<span class="et">${x[0].toUpperCase() + x.slice(1)}</span>`).join("")}</div><a class="m" href="#regole">Il regolamento completo</a></section>`;
+const regoleRiga = (l, mia) => `<section class="carta pila"><div class="riga tra"><h3>Come ${daSolo() ? "giochi" : "giocate"}</h3>${mia ? `<button class="et cam" data-f="regoleLega">Cambia</button>` : ""}</div><div class="pillole">${regoleInBreve(l.regole).split(", ").map((x) => `<span class="et">${x[0].toUpperCase() + x.slice(1)}</span>`).join("")}</div><a class="m" href="#regole">Il regolamento completo</a></section>`;
 export function legaVista() {
   const l = lega(), q = quota(), mia = admin();
   if (daSolo()) return intesta("Da solo", "home") + `<main>${piano(l, q, mia)}${regoleRiga(l, mia)}<section class="tic acqua">${deriva(["gente", "palla", "stella"])}<h2>Giochi anche con un gruppo?</h2><p>Crea una lega con gli amici</p>${bt("Crea una lega", "creaLega", "", "gente")}</section></main>`;

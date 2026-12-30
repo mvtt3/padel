@@ -124,7 +124,7 @@ export function analisi(id) {
 }
 
 // ---------- 4. le domande ----------
-export const chiedivideo = (id, testo = "Riapri il video per rivedere i punti", poi = "", c = "") => `<label class="bt largo ${c}" for="f-ap" tabindex="0">${icona("video")}${testo}</label><input id="f-ap" type="file" accept="video/*" multiple hidden data-c="riapri:${id}:${poi}">`;
+export const chiedivideo = (id, testo = "Riapri il video", poi = "", c = "") => `<label class="bt largo ${c}" for="f-ap" tabindex="0">${icona("video")}${testo}</label><input id="f-ap" type="file" accept="video/*" multiple hidden data-c="riapri:${id}:${poi}">`;
 export const riproduttore = (p) => `<div class="zona"><video id="clip" muted playsinline data-da="${Math.max(0, p.t - 1, p.fine - 9)}" data-a="${p.fine + 4}"></video></div><div class="riga" style="justify-content:center"><button class="chip" data-f="lento">Rallenta</button><button class="chip" data-f="daPrima">Fai vedere da prima</button></div>`;
 export function attaccaClip() {
   const v = $("clip"), u = V.sorgente; if (!v || !u) return;

@@ -34,6 +34,11 @@ export const tab = (m) => { if (partita(m.id) !== m) return St.tabellino(m); let
 
 // Le mappe: pronte se la partita e' pubblicata, se no si fanno dalle posizioni appena lette
 const mappe = new WeakMap();
+// Le mappe si preparano da sole nei momenti morti, una partita per volta, cosi' Progressi si apre subito
+export function scalda(puo) {
+  const l = (S.partite || []).filter((m) => m.stato === "pubblicata" && !m.mappa && m.tracce?.length && !mappe.has(m)).slice(-30), dopo = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 250));
+  const passo = () => { if (!puo()) return void setTimeout(passo, 1200); const m = l.pop(); if (!m) return; if (partita(m.id) === m) mappaDi(m, tab(m)); dopo(passo); }; if (l.length) dopo(passo);
+}
 export function mappaDi(m, t = null) { if (m.mappa) return m.mappa; if (!m.tracce?.length) return null; if (!mappe.has(m)) mappe.set(m, mappa(m, t)); return mappe.get(m); }
 async function metti(c, x, altro) { const l = S.tutti[c], i = l.findIndex((y) => y.id === x.id); if (i < 0) l.push(x); else l[i] = x; cambiato(); await S.store.salva(c, x.id, x, altro); return x; }
 async function leva(c, id) { S.tutti[c] = S.tutti[c].filter((x) => x.id !== id); cambiato(); await S.store.cancella(c, id); }
@@ -133,8 +138,8 @@ export async function pubblica(m) {
 }
 
 // ---------- pass, sfide, negozio ----------
-export function passDi(g) {
-  const st = St.stagione(), punti = St.puntiPass(car()[g.id], st);
+export function passDi(g, st = St.stagione()) {
+  const punti = St.puntiPass(car()[g.id], st);
   return { st, punti, ...St.livelloPass(punti), premium: !!g.premium?.[st.id] };
 }
 // Ogni livello da' qualcosa in tutte e due le file: un pezzo, un pezzo a sorpresa o gettoni
@@ -146,7 +151,7 @@ export function premi(livello) {
 }
 export const DOPPIONE = 25;
 // Cosa si vede in una casella: se la sorpresa e' gia' stata aperta, quello che e' uscito
-export function premioVisto(g, st, l, pr) { const r = premi(l)[pr ? "premium" : "base"], x = r.sorpresa && g.usciti?.[chiavePremio(st, l, pr)]; return !x ? r : x === "gettoni" ? { gettoni: DOPPIONE, uscito: true } : { pezzo: PEZZI.find((p) => p.id === x), uscito: true }; }
+export function premioVisto(g, st, l, pr) { const r = premi(l)[pr ? "premium" : "base"], k = chiavePremio(st, l, pr), x = g.usciti?.[k]; if (r.pezzo && !preso(g, k) && (g.pezzi || []).includes(r.pezzo.id)) return { gettoni: DOPPIONE }; return !x ? r : x === "gettoni" ? { gettoni: DOPPIONE, uscito: true } : { pezzo: PEZZI.find((p) => p.id === x), uscito: true }; }
 export const chiavePremio = (st, l, pr) => `${st.id}-${l}${pr ? "p" : ""}`;
 export const preso = (g, k) => (g.riscattati || []).includes(k);
 // Riscatta uno o piu' premi con un salvataggio solo. Dice cosa e' uscito
@@ -156,12 +161,17 @@ export function riscatta(g, lista) {
     if (n.riscattati.includes(k)) continue; n.riscattati.push(k);
     let { pezzo: p, gettoni } = premio, sorpresa = false;
     if (premio.sorpresa) { const liberi = SORPRESE.filter((x) => !n.pezzi.includes(x.id)); p = liberi[Math.floor(Math.random() * liberi.length)]; if (!p) gettoni = DOPPIONE; n.usciti[k] = p?.id || "gettoni"; sorpresa = true; }
+    // il pezzo della pista che hai gia' (dalla stagione prima o dallo shop) diventa gettoni
+    if (p && !sorpresa && n.pezzi.includes(p.id)) { p = null; gettoni = DOPPIONE; n.usciti[k] = "gettoni"; }
     if (p) { if (!n.pezzi.includes(p.id)) n.pezzi.push(p.id); presi.push({ pezzo: p, sorpresa }); } else { n.gettoni += gettoni; presi.push({ gettoni }); }
   }
   return presi.length ? Promise.resolve(salvaGiocatore(n)).then(() => presi) : Promise.resolve([]);
 }
-export function passPronti(g) {
-  const p = passDi(g), l = [];
+// A stagione finita i premi non ritirati restano li' ancora un mese
+export function passVecchi(g) { const st = St.stagione(), prima = St.stagione(st.da - 1); return Date.now() - st.da < 30 * 864e5 && prima.id !== st.id ? pronti(g, passDi(g, prima)) : []; }
+export const passPronti = (g) => [...pronti(g, passDi(g)), ...passVecchi(g)];
+function pronti(g, p) {
+  const l = [];
   for (let i = 1; i <= p.livello; i++) for (const pr of p.premium ? [false, true] : [false]) { const k = chiavePremio(p.st, i, pr); if (!preso(g, k)) l.push({ k, premio: premi(i)[pr ? "premium" : "base"] }); }
   return l;
 }

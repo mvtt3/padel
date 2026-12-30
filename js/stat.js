@@ -242,7 +242,7 @@ const CATALOGO = [
   S("mvp1", "Diventa MVP di una partita", 1, tot("mvp"), 20, "epico"),
   S("fila7", "Vinci 7 punti di fila", 7, (xs) => Math.max(0, ...xs.map((x) => x.r.serie)), 20, "epico"),
   S("voto8", "Prendi un voto da 8 in su", 8, (xs) => Math.max(0, ...xs.map((x) => x.r.voto)), 30, "leggendario"),
-  S("vetro2", "Fai 2 vincenti in uscita di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 30, "leggendario"),
+  S("vetro2", "Fai 2 vincenti di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 30, "leggendario"),
   S("tre", "Vinci 3 partite di fila", 3, (xs) => { let a = 0, b = 0; for (const x of xs) { a = x.vinta ? a + 1 : 0; b = Math.max(a, b); } return b; }, 30, "leggendario"),
 ];
 export function sfide(c, ora = Date.now()) {

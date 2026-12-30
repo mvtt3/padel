@@ -3,9 +3,10 @@ import * as K from "./skin.js";
 import { apri } from "./store.js";
 import { tocco, guscio, barraScura, tastoIndietro, sfondo } from "./telefono.js";
 import { buio } from "./tema.js";
-import { aggiorna, conferma as tieniVersione, NUOVA } from "./aggiorna.js";
+import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
+import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
-import { S, COLL, arriva, lega, gio, io, partita, scrive, admin, puoToccare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi } from "./dati.js";
+import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi } from "./dati.js";
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
@@ -17,15 +18,17 @@ import * as Ps from "./pass.js";
 import * as Ex from "./esplora.js";
 import * as Gu from "./guida.js";
 import * as Im from "./impostazioni.js";
+import * as Ar from "./armadietto.js";
+import { attaccaMonete } from "./gira.js";
 import { suona, ascolta } from "./suoni.js";
 import { numeriPartita } from "./numeri.js";
 import { colpiDi } from "./mappe.js";
 import { REGOLE, FONTE, campoMisure } from "./regolamento.js";
 import { biglietto, campoAlto, raggi } from "./scena.js";
-import { e, num, quando, quandoOra, avatar, bt, barra, scelte, chips, icona, intesta, marchio, campo, segnapunti, confronto, andamento, linea } from "./ui.js";
+import { e, num, quando, quandoOra, avatar, bt, nulla, barra, scelte, chips, icona, intesta, marchio, campo, segnapunti, confronto, andamento, linea } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
-const F = { voce: "overall", scheda: "riassunto", stagione: "pass", parte: "testa", prova: null, uscita: null };
+const F = { voce: "overall", scheda: "riassunto", stagione: "pass", uscita: null };
 const perc = St.perc;
 const dove = () => decodeURIComponent(location.hash.slice(1)) || "home";
 const vai = (x) => { if (dove() === x) disegna(); else location.hash = x; };
@@ -37,7 +40,7 @@ const sezione = (titolo, dentro, va = "", dice = "Tutte", f = "") => `<section c
 const conta = (v) => `<b class="n" data-conta="${v}">${v}</b>`;
 function ilMese(g, c) {
   const xs = c.partite.filter((x) => stessoMese(x.m.quando)), n = xs.length, v = xs.filter((x) => x.vinta).length, voto = n ? xs.reduce((t, x) => t + x.r.voto, 0) / n : 0;
-  const tre = c.partite.length ? [[n ? `${perc(v, n)}%` : "-", "Vittorie"], [c.ovr, "Overall"], c.fila > 1 ? [`<i class="accesa">${icona("fiamma")}</i>${c.fila}`, "Di fila"] : [n ? num(voto, 1) : "-", "Voto"]] : [["1", "Registra il set"], ["2", "Carica il video"], ["3", "Leggi i numeri"]];
+  const tre = c.partite.length ? [[n ? `${perc(v, n)}%` : "-", "Vittorie"], [c.ovr, "Overall"], c.fila > 1 ? [`<i class="accesa">${icona("fiamma")}</i>${c.fila}`, "Di fila"] : [n ? num(voto, 1) : "-", "Voto"]] : [["1", "Registra"], ["2", "Carica"], ["3", "Guarda"]];
   return `<section class="eroe">${campoAlto}<span class="alone"></span><span class="orbita"></span><a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a><div class="dentro">${n ? `<small>Il tuo ${MESI[new Date().getMonth()]}</small><p class="grosso">${conta(v)}<span>${v === 1 ? "vinta" : "vinte"}<br><em>su ${n} ${n === 1 ? "giocata" : "giocate"}</em></span></p><span class="vp" aria-hidden="true">${v ? `<i style="flex:${v}"></i>` : ""}${n - v ? `<i style="flex:${n - v}${v ? "" : ";background:#ffffff4d"}"></i>` : ""}</span>` : `<h1>Ciao ${e(g.nome)}</h1><p>${c.partite.length ? "Questo mese non hai ancora giocato" : "Carica la prima partita e cominciano le statistiche"}</p>`}</div><div class="tess">${tre.map(([a, b]) => `<div><b class="n">${a}</b><span>${b}</span></div>`).join("")}</div></section>`;
 }
 function mvpMese() {
@@ -53,15 +56,21 @@ function mini(m) {
   return `<a class="mini" href="#partita-${m.id}"><span class="riga tra"><span class="et ${es[1]}">${es[0]}</span></span><span class="ris n">${(set.length ? set : [[0, 0]]).slice(0, 3).map((x) => `<span>${x[+b]}<em>-</em>${x[+!b]}</span>`).join("")}</span><span class="m">${quando(m.quando)}</span>${mv ? `<span class="mv">${avatar(mv, "pi")}<span class="f1"><small>MVP</small><span class="troncata" style="display:block">${e(mv.nome)}</span></span></span>` : `<span class="mv">${m.giocatori.map((x, k) => `<span style="${k ? "margin-left:-14px" : ""}">${avatar(gio(x), "pi")}</span>`).join("")}</span>`}</a>`;
 }
 const sfidina = (s) => `<a class="sfi ${s.rarita}" href="#stagione" data-f="tabStagione:sfide"><span class="riga tra"><span class="et oro">${N.moneta(18)}+${s.premio}</span>${s.fatta ? icona("ok") : ""}</span><b class="t">${e(s.testo)}</b><span class="pila" style="gap:6px">${barra(s.v, s.meta, s.testo)}<span class="m">${num(s.v, s.v % 1 ? 1 : 0)} su ${s.meta}</span></span></a>`;
-const FATTI = REGOLE.flatMap(([, , r]) => r).filter((t) => t.length > 20 && t.length < 50);
+const FATTI = ["La rete è alta 88 cm al centro e 92 ai lati", "Tra un punto e l'altro ci sono 20 secondi", "Sul nastro e poi di là, la palla è buona", "Se la palla ti tocca, il punto è loro", "Nel tie-break si cambia campo ogni 6 punti", "Si serve all'altezza della vita, o più in basso", "Puoi tirarla sul tuo vetro per mandarla di là", "Sul 6 pari c'è il tie-break, a 7 punti", "Il laccetto al polso è obbligatorio", "Il primo punto si serve sempre da destra", "Il campo è lungo 20 metri e largo 10", "Se il servizio tocca il nastro ed è buono, si rifà"];
+// Compare solo quando serve: prima "c'e' la versione nuova", poi, una volta aggiornata, cosa e' cambiato
+function cartaNuova() {
+  const c = NUOVA.apk || NUOVA.pagine, n = c ? NUOVA.novita : daRaccontare() ? NOVITA : null; if (!c && !n) return "";
+  const punti = (n?.punti || []).slice(0, 3).map((x) => `<li>${icona("ok", "p")}<span>${e(x)}</span></li>`).join("");
+  return `<section class="tic nuova ${c ? "blu" : "viola"}">${raggi}<span class="riga"><i class="bollo">${icona(c ? "scarica" : "scintille")}</i><span class="f1"><small>${c ? "Aggiornamento" : "App aggiornata"}</small><h2>${c ? "Versione nuova" : e(n.titolo)}</h2></span></span>${punti ? `<ul>${punti}</ul>` : ""}${NUOVA.apk ? `<a class="bt" href="${L.APK}" target="_blank" rel="noopener">${icona("scarica")}Scarica l'app nuova</a>` : c ? `<button class="bt" data-f="aggiornaOra">${icona("cambia")}Aggiorna ora</button>` : `<button class="bt" data-f="novitaViste">Ho capito</button>`}</section>`;
+}
 function home() {
   const g = io(), c = car()[g.id], pub = St.pubblicate(S.partite), aperte = mieAperte(), p = passDi(g), r = daRiscattare(g), rec = [...pub].reverse().slice(0, 8);
   const us = S.uscite.filter((u) => u.quando > Date.now() - 36e5).sort((a, b) => a.quando - b.quando)[0], sf = St.sfide(c);
   const carica = biglietto({ tono: "lime", ic: "film", sopra: pub.length ? "Avete giocato?" : "Si comincia da qui", titolo: "Carica una partita", testo: "I numeri arrivano da soli", va: "carica", tasto: "Scegli i video", tastoIc: "carica", derive: ["palla", "video", "rete", "stella"] });
   const amici = biglietto({ tono: "acqua", ic: "gente", sopra: S.giocatori.length === 1 ? "Sei da solo nella lega" : `Siete in ${S.giocatori.length}`, titolo: "Porta gli amici", testo: "Manda il codice nel gruppo", va: "lega", tasto: "Apri la lega", derive: ["gente", "palla", "stella"] });
   const prossima = us ? sezione("Prossima partita", cartaUscita(us), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
-  return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
-  ${L.cartaInstalla()}${NUOVA.apk ? `<section class="carta riga">${icona("scarica")}<span class="f1"><b>C'è una nuova app da scaricare</b><br><span class="m">Si installa sopra a questa, non perdi niente</span></span><a class="bt s v" href="${L.APK}" target="_blank" rel="noopener">Scarica</a></section>` : ""}
+  return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata ${lega().nome.length > 11 ? "lungo" : ""}">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
+  ${L.cartaInstalla()}${cartaNuova()}
   <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : carica}${us ? prossima : ""}${Ps.carta(g)}</div>
   <div class="col">${daSolo() ? "" : us ? "" : prossima}${daSolo() ? (c.partite.length ? biglietto({ tono: "acqua", ic: "grafico", sopra: "Solo per te", titolo: "I tuoi progressi", testo: "Partite migliori, errori e mappe", va: "progressi", lato: icona("avanti"), derive: ["grafico", "palla", "stella"] }) : "") : mvpMese()}${rec.length ? sezione("Ultime partite", `<div class="fila">${rec.map(mini).join("")}</div>`, "partite") : ""}
   ${sezione("Sfide della settimana", `<div class="fila">${sf.map(sfidina).join("")}</div>`, "stagione", "Vedi", "tabStagione:sfide")}
@@ -75,7 +84,7 @@ const vaDi = (m) => (m.stato === "analisi" ? `analisi-${m.id}` : m.punti.length 
 const rigaAperta = (m) => { const [t, c] = statoDi(m); return `<a class="carta riga" href="#${vaDi(m)}" style="text-decoration:none;color:inherit"><span class="riga" style="gap:0">${m.giocatori.map((g, i) => `<span style="${i ? "margin-left:-8px" : ""}">${avatar(gio(g), "pi")}</span>`).join("")}</span><span class="f1 m">${quando(m.quando)}</span><span class="et ${c}">${t}</span></a>`; };
 function bigliettoAperta(m) {
   const n = dub(m), corre = J.attivo && !J.prova && J.id === m.id, chi = quando(m.quando);
-  const [t, x, b, ic] = m.stato === "analisi" ? (inFila(m.lavoro) || (corre && J.stato?.fase === "attesa") ? ["Il video è arrivato", "Il risultato arriva tra poco", "Guarda", "orologio"] : corre ? ["Analisi in corso", sfondo ? "Va avanti anche se esci" : "Resta su questa app", "A che punto è", "orologio"] : ["Analisi ferma", "Si riparte da dove era arrivata", "Riprendi", "play"]) : n ? [n === 1 ? "Rispondi a una domanda" : `Rispondi a ${n} domande`, "Bastano pochi tocchi", "Rispondi", "aiuto"] : m.punti.length ? ["Partita pronta", "Pubblicala per vedere i numeri", "Pubblica", "stella"] : ["Segna i punti", "Guarda il video e tocca chi vince", "Inizia", "mano"];
+  const [t, x, b, ic] = m.stato === "analisi" ? (inFila(m.lavoro) || (corre && J.stato?.fase === "attesa") ? ["Il video è arrivato", "Il risultato arriva tra poco", "Guarda", "orologio"] : corre ? ["Analisi in corso", sfondo ? "Va avanti anche se esci" : "Resta su questa app", "A che punto è", "orologio"] : ["Analisi ferma", "Si riparte da dove era arrivata", "Riprendi", "play"]) : n ? [n === 1 ? "Hai una domanda" : `Hai ${n} domande`, "Bastano pochi tocchi", "Rispondi", "aiuto"] : m.punti.length ? ["Partita pronta", "Pubblicala per vedere i numeri", "Pubblica", "stella"] : ["Segna i punti", "Guarda il video e tocca chi vince", "Inizia", "mano"];
   return biglietto({ tono: "corallo", ic, sopra: chi, titolo: t, testo: `${x}.`, va: vaDi(m), tasto: b, derive: ["palla", ic, "stella", "video"] });
 }
 const rigaGio = (g, pos, v, sotto = "") => `<a class="el" href="#profilo-${g.id}"><span class="pos n">${pos}</span>${avatar(g)}<span class="f1"><b>${e(g.nome)}</b>${sotto ? `<br><span class="m">${sotto}</span>` : ""}</span><b class="n" style="font-size:20px">${v}</b></a>`;
@@ -83,7 +92,7 @@ const rigaGio = (g, pos, v, sotto = "") => `<a class="el" href="#profilo-${g.id}
 // ---------- partite ----------
 function partite() {
   const pub = St.pubblicate(S.partite).reverse(), ap = mieAperte();
-  return intesta("Partite", null, campana()) + `<main>${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `<div class="carta vuoto">${K.personaggio({ testa: "t-classica" })}<h2>Nessuna partita</h2><p class="m">Registrate la prossima dal vetro di fondo e caricatela qui.</p>${scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica i video</a>` : ""}</div>`}</main>`;
+  return intesta("Partite", null, campana()) + `<main>${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `${nulla("Nessuna partita", daSolo() ? "Registra la prossima dal vetro di fondo e caricala qui." : "Registrate la prossima dal vetro di fondo e caricatela qui.", scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", io()?.skin)}`}</main>`;
 }
 const coppiaNomi = (m, c) => nomiDi(m, c).map(e).join(" e ");
 function partitaVista(id) {
@@ -92,15 +101,15 @@ function partitaVista(id) {
   const t = tab(m), [a, b] = t.squadre, s = F.scheda, mia = puoToccare(m);
   const corpo = { riassunto, esplora: esploraVista, punti: puntiVista, numeri: numeriVista }[s] || riassunto;
   return intesta("Partita", "partite", mia ? `<button class="tondo" data-f="altroPartita:${id}" aria-label="Altre azioni">${icona("ruota")}</button>` : "") + `<main>${segnapunti(m, t, gio, { link: false, gran: true, extra: m.stato !== "pubblicata" ? `<span class="et oro">Da pubblicare</span>` : "" })}
-  ${m.stato !== "pubblicata" && mia && t.passi.length ? `${biglietto({ tono: "corallo", ic: dub(m) ? "aiuto" : "stella", sopra: dub(m) ? "Servono per il risultato" : "Per ora la vedi solo tu", titolo: dub(m) ? (dub(m) === 1 ? "Rispondi a una domanda" : `Rispondi a ${dub(m)} domande`) : "Partita pronta", va: `domande-${id}`, tasto: dub(m) ? "Rispondi" : "Pubblica", derive: ["palla", "stella", "rete"] })}` : ""}
-  ${t.passi.length ? `${chips("scheda", [{ id: "riassunto", nome: "Riassunto" }, { id: "esplora", nome: "Esplora" }, { id: "numeri", nome: "Numeri" }, { id: "punti", nome: "Punti" }], s)}${corpo(m, t, a, b)}` : `<div class="carta vuoto"><p>Nessun punto ancora segnato.</p>${mia ? `<a class="bt v" href="#mano-${id}">${icona("mano")}Segna i punti</a>` : ""}</div>`}</main>`;
+  ${m.stato !== "pubblicata" && mia && t.passi.length ? `${biglietto({ tono: "corallo", ic: dub(m) ? "aiuto" : "stella", sopra: dub(m) ? "Servono per il risultato" : "Per ora la vedi solo tu", titolo: dub(m) ? (dub(m) === 1 ? "Hai una domanda" : `Hai ${dub(m)} domande`) : "Partita pronta", va: `domande-${id}`, tasto: dub(m) ? "Rispondi" : "Pubblica", derive: ["palla", "stella", "rete"] })}` : ""}
+  ${t.passi.length ? `<div class="segm di4" role="tablist">${[["riassunto", "Riassunto"], ["esplora", "Esplora"], ["numeri", "Numeri"], ["punti", "Punti"]].map(([k, x]) => `<button role="tab" aria-selected="${s === k}" class="${s === k ? "on" : ""}" data-f="scheda:${k}">${x}</button>`).join("")}</div>${corpo(m, t, a, b)}` : `<div class="carta vuoto"><p>Nessun punto ancora segnato.</p>${mia ? `<a class="bt v" href="#mano-${id}">${icona("mano")}Segna i punti</a>` : ""}</div>`}</main>`;
 }
 const D3 = (m, t) => { const x = Ex.prepara(m, t, mappaDi(m, t), gio, m.giocatori.indexOf(S.mio.io)); x.coppie = ["A", "B"].map((c) => nomiDi(m, c).join(" e ")); return x; };
 // La partita in due parole: com'e' andata, chi ha giocato meglio, quattro cose da sapere
 function riassunto(m, t, a, b) {
   const g = t.mvp, r = t.giocatori[g], i = m.giocatori.indexOf(S.mio.io), c = i < 0 ? t.vinta || "A" : i < 2 ? "A" : "B", x = c === "A" ? a : b, D = D3(m, t), mp = D.tutta, chi = i >= 0 ? i : null, z = chi != null && mp?.z[chi], tz = z ? z.reduce((p, q) => p + q, 0) : 0, voi = i >= 0;
   const fatti = [x.gameServizio ? ["fulmine", `${x.gameTenuti} turni di servizio su ${x.gameServizio}`, `I game vinti quando ${voi ? "battevate voi" : "battevano loro"}`] : null, ["break", x.break / 2 === 1 ? "1 break" : `${x.break / 2} break`, `I game vinti al servizio degli altri`], tz >= 8 ? ["rete", `A rete il ${Math.round((100 * z[0]) / tz)}% del tempo`, "Dove passi gli scambi"] : null, a.scambi ? ["orologio", `${Math.round(a.lungo)} secondi`, "Lo scambio più lungo"] : null].filter(Boolean);
-  return `<div class="due"><div class="col">${Ex.andata(t.passi, D.coppie.map(e), (k) => (k === "A" ? [0, 1] : [2, 3]).map((q) => avatar(gio(m.giocatori[q]), "pi")).join(""))}
+  return `<div class="due"><div class="col">${Ex.andata(t.passi, i < 0 ? D.coppie.map(e) : i < 2 ? ["Voi", "Loro"] : ["Loro", "Voi"], (k) => (k === "A" ? [0, 1] : [2, 3]).map((q) => avatar(gio(m.giocatori[q]), "pi")).join(""))}
   ${g != null ? `<a class="carta riga mvp-r" href="#profilo-${m.giocatori[g]}">${avatar(gio(m.giocatori[g]), "gr", true)}<span class="f1"><small>MVP</small><b class="d troncata">${e(gio(m.giocatori[g]).nome)}</b><span class="m">${r.vincenti} vincenti, ${r.errori} errori</span></span><b class="n">${num(r.voto, 1)}</b></a>` : ""}</div>
   <div class="col"><section class="carta fatti"><h3>In breve</h3>${fatti.map(([ic, p, q]) => `<div class="riga"><i class="bollo">${icona(ic)}</i><span class="f1"><b>${p}</b><small>${q}</small></span></div>`).join("")}</section>
   <button class="carta riga porta" data-f="scheda:esplora"><i class="bollo">${icona("campo")}</i><span class="f1"><b>Esplora in 3D</b><small>Scegli tu cosa guardare</small></span>${icona("avanti", "p")}</button><button class="carta riga porta" data-f="scheda:numeri"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>Numeri avanzati</b><small>Tutti, spiegati uno per uno</small></span>${icona("avanti", "p")}</button></div></div>`;
@@ -126,7 +135,7 @@ function classificaVista() {
   const voce = St.CLASSIFICHE.find((c) => c.id === F.voce), l = St.classifica(car(), F.voce), cop = St.coppie(car());
   const pod = [l[1], l[0], l[2]];
   return intesta("Classifica", null, campana()) + `<main>${chips("voce", St.CLASSIFICHE, F.voce)}${l.length ? `<div class="due"><section class="col">${l.length >= 3 ? `<div class="podio">${pod.map((x, i) => `<a href="#profilo-${x.id}">${x === l[0] ? `<span class="re">${icona("corona")}</span>` : ""}${K.personaggio(gio(x.id).skin)}<span class="gr"><b class="n po">${l.indexOf(x) + 1}</b><b class="troncata">${e(gio(x.id).nome)}</b><b class="n">${voce.testo(x.v)}</b></span></a>`).join("")}</div>` : ""}<div class="carta" style="padding-block:4px">${l.map((x, i) => rigaGio(gio(x.id), i + 1, voce.testo(x.v), `${car()[x.id].partite.length === 1 ? "1 partita" : `${car()[x.id].partite.length} partite`}`)).join("")}</div><p class="m">${voce.spiega}</p></section>
-  <section class="pila"><h2>Le coppie</h2><div class="carta" style="padding-block:4px">${cop.map((c) => `<div class="el">${c.ids.map((id) => avatar(gio(id), "pi")).join("")}<span class="f1"><b>${c.ids.map((id) => e(gio(id).nome)).join(" e ")}</b><br><span class="m">${c.v} vinte su ${c.p}</span></span><b class="n" style="font-size:20px">${perc(c.v, c.p)}%</b></div>`).join("")}</div></section></div>` : `<div class="carta vuoto">${icona("coppa")}<p>${St.pubblicate(S.partite).length ? "Servono più dati per questa voce." : "La classifica comincia con la prima partita pubblicata."}</p></div>`}</main>`;
+  <section class="pila"><h2>Le coppie</h2><div class="carta" style="padding-block:4px">${cop.map((c) => `<div class="el">${c.ids.map((id) => avatar(gio(id), "pi")).join("")}<span class="f1"><b>${c.ids.map((id) => e(gio(id).nome)).join(" e ")}</b><br><span class="m">${c.v === 1 ? "1 vinta" : `${c.v} vinte`} su ${c.p}</span></span><b class="n" style="font-size:20px">${perc(c.v, c.p)}%</b></div>`).join("")}</div></section></div>` : `${St.pubblicate(S.partite).length ? nulla("Ancora niente", "Per questa voce servono più partite.") : nulla("Si comincia presto", "La classifica parte con la prima partita pubblicata.", scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "")}`}</main>`;
 }
 
 // ---------- profilo ----------
@@ -139,9 +148,9 @@ function profilo(id) {
   const c = car()[g.id], t = c.tot, n = c.partite.length, mio = g.id === S.mio.io, med = ultimeMed(c, g);
   const comp = Object.entries(c.coppie).sort((a, b) => b[1].v / b[1].p - a[1].v / a[1].p || b[1].p - a[1].p)[0], best = Object.entries(t.colpi).filter(([k]) => k !== "non si vede").sort((a, b) => b[1] - a[1])[0];
   const pc = (a, b) => perc(a, b) ?? 0, tinta = K.pezzo(K.vestito(g).maglia).d.c, forma = c.partite.slice(-8), doti = [["Al servizio", pc(t.servitiVinti, t.serviti)], ["In risposta", pc(t.rispostiVinti, t.risposti)], ["Turni tenuti", pc(t.gameTenuti, t.gameServizio)], ["Partite vinte", pc(t.vinte, n)]];
-  return `<section class="testata" style="--tinta:${chiaro(tinta) ? "#5c7000" : tinta}"><div class="riga tra">${mio && !id ? "<span></span>" : `<a class="tondo" href="#classifica" aria-label="Indietro">${icona("indietro")}</a>`}${mio ? `<button class="tondo" data-f="impostazioni" aria-label="Impostazioni">${icona("ruota")}</button>` : ""}</div>${n ? `<span class="fantasma n" aria-hidden="true">${c.ovr}</span>` : ""}${mio ? `<a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a>` : `<span class="pupo">${K.personaggio(g.skin)}</span>`}<div class="chi"><h1>${e(g.nome)}</h1>${n ? `<a class="et" href="#guida" style="color:inherit;text-decoration:none">${icona("fulmine", "p")}Overall ${c.ovr}</a>` : `<span class="et">Nuovo in lega</span>`}${med.length ? `<span class="meda">${med.slice(0, 3).map((m) => `<span class="md l${m.livello}"><span class="disco">${icona(m.icona)}</span></span>`).join("")}</span>` : ""}</div><div class="nume4">${[["Partite", n], ["Vinte", t.vinte], ["Voto", n ? num(t.voto / n, 1) : "-"], ["MVP", t.mvp]].map(([a, b]) => `<span><b class="n">${b}</b>${a}</span>`).join("")}</div></section>
+  return `<section class="testata" style="--tinta:${chiaro(tinta) ? "#5c7000" : tinta}"><div class="riga tra">${mio && !id ? "<span></span>" : `<a class="tondo" href="#classifica" aria-label="Indietro">${icona("indietro")}</a>`}${mio ? `<button class="tondo" data-f="impostazioni" aria-label="Impostazioni">${icona("ruota")}</button>` : ""}</div>${n ? `<span class="fantasma n" aria-hidden="true">${c.ovr}</span>` : ""}${mio ? `<a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a>` : `<span class="pupo">${K.personaggio(g.skin)}</span>`}<div class="chi"><h1>${e(g.nome)}</h1>${n ? `<a class="et" href="#guida" style="color:inherit;text-decoration:none">${icona("fulmine", "p")}Overall ${c.ovr}</a>` : `<span class="et">${daSolo() ? "Appena arrivato" : "Nuovo in lega"}</span>`}${med.length ? `<span class="meda">${med.slice(0, 3).map((m) => `<span class="md l${m.livello}"><span class="disco">${icona(m.icona)}</span></span>`).join("")}</span>` : ""}</div><div class="nume4">${[["Partite", n], ["Vinte", t.vinte], ["Voto", n ? num(t.voto / n, 1) : "-"], ["MVP", t.mvp]].map(([a, b]) => `<span><b class="n">${b}</b>${a}</span>`).join("")}</div></section>
   <main>${mio ? `<div class="riga"><a class="bt v f1" href="#armadietto">${icona("maglia")}Armadietto</a><a class="bt f1" href="#stagione">${icona("corona")}Stagione</a></div>${daSolo() ? "" : `<a class="carta riga" href="#progressi" style="text-decoration:none;color:inherit"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2);width:42px;height:42px">${icona("grafico")}</i><span class="f1"><b>I tuoi progressi</b><small>Partite migliori, errori e mappe</small></span>${icona("avanti", "p")}</a>`}` : ""}<div class="due"><div class="col">
-  ${n ? `${sezione("Il suo overall".replace("Il suo", mio ? "Il tuo" : "Il suo"), `<div class="carta doti">${St.voci(t).filter((x) => x.v != null).map((x) => `<div><span class="riga tra"><span>${x.nome}</span><b class="n">${x.v}</b></span>${barra(Math.max(4, (100 * (x.v - 55)) / 44), 100, x.nome)}</div>`).join("")}</div>`, "guida", "Come funziona")}${sezione("Ultime partite", `<div class="carta forma">${forma.map((x) => `<a href="#partita-${x.m.id}" class="${x.vinta ? "v" : ""}" aria-label="${x.vinta ? "Vinta" : "Persa"}">${x.vinta ? "V" : "P"}</a>`).join("")}</div>`)}
+  ${n ? `${sezione("Il suo overall".replace("Il suo", mio ? "Il tuo" : "Il suo"), `<div class="carta doti">${St.voci(t).filter((x) => x.v != null).map((x) => `<div><span class="riga tra"><span>${x.nome}</span><b class="n">${x.v}</b></span>${barra(Math.max(4, (100 * (x.v - 55)) / 44), 100, x.nome)}</div>`).join("")}</div>`, "guida", "Come funziona")}${sezione("Ultime partite", `<div class="carta forma">${forma.map((x) => `<a href="#partita-${x.m.id}" class="${x.vinta ? "v" : x.tab.vinta ? "p" : ""}" aria-label="${x.vinta ? "Vinta" : x.tab.vinta ? "Persa" : "Pari"}">${x.vinta ? "V" : x.tab.vinta ? "P" : "="}</a>`).join("")}</div>`)}
   <section class="scelte c3">${[["Vincenti", t.vincenti], ["Errori", t.errori], ["Saldo", (t.vincenti - t.errori > 0 ? "+" : "") + (t.vincenti - t.errori)]].map(([a, v]) => `<div class="carta" style="padding:13px 15px"><b class="n" style="font-size:26px">${v}</b><br><span class="m">${a}</span></div>`).join("")}</section>` : `<div class="carta vuoto"><p>Nessuna partita pubblicata.</p></div>`}</div>
   <div class="col">${n > 1 ? (() => { const l = St.overallNelTempo(c); return `<section class="carta pila"><div class="riga tra"><h3>Overall nel tempo</h3><b class="n">${l.at(-1)}</b></div>${linea(l, Math.min(...l) - 1, Math.max(...l) + 1)}</section>`; })() : ""}
   ${comp || best ? `<section class="carta pila">${comp ? `<a class="riga" href="#profilo-${comp[0]}" style="text-decoration:none;color:inherit">${avatar(gio(comp[0]))}<span class="f1"><span class="m">Compagno migliore</span><br><b>${e(gio(comp[0]).nome)}</b></span><b class="n">${comp[1].v} su ${comp[1].p}</b></a>` : ""}${best ? `<div class="riga"><span class="av" style="display:grid;place-items:center;color:#fff;background:var(--campo)">${icona("fulmine")}</span><span class="f1"><span class="m">Colpo che chiude di più</span><br><b>${St.NOME_COLPO[best[0]]}</b></span><b class="n">${best[1]}</b></div>` : ""}</section>` : ""}
@@ -149,28 +158,19 @@ function profilo(id) {
 }
 // Una maglia troppo chiara non regge le scritte bianche
 const chiaro = (h) => { const x = /^#(..)(..)(..)$/.exec(h || ""); return !x || (0.3 * parseInt(x[1], 16) + 0.59 * parseInt(x[2], 16) + 0.11 * parseInt(x[3], 16)) > 150; };
-function armadietto() {
-  const g = io(); if (!g) return profilo();
-  const v = { ...K.vestito(g), ...(F.prova || {}) }, parte = K.PARTI.find((p) => p.id === F.parte), ord = { base: 0, comune: 1, raro: 2, epico: 3, leggendario: 4 };
-  const l = K.PEZZI.filter((p) => p.parte === F.parte).sort((a, b) => K.possiede(g, b) - K.possiede(g, a) || ord[a.rarita] - ord[b.rarita]);
-  const manca = Object.values(F.prova || {}).filter((id) => id && !K.possiede(g, K.pezzo(id)));
-  return intesta("Armadietto", "profilo", `<a class="saldo" data-gettoni style="background:var(--carta);color:var(--testo);text-decoration:none;box-shadow:var(--ombra),inset 0 0 0 1px var(--filo)" href="#negozio" aria-label="Shop">${N.moneta(22)}<b class="n" data-monete>${N.migliaia(g.gettoni)}</b></a>`) + `<main><div class="due"><div class="col"><button class="scena" data-f="saltella" aria-label="Fai saltare il personaggio">${K.personaggio(v)}</button>${F.prova ? `<div class="riga">${bt("Lascia stare", "provaNo", "f1")}${manca.length ? "" : bt("Indossa", "provaSi", "v f1", "ok")}</div>${manca.map((id) => { const p = K.pezzo(id); return `<div class="carta riga">${K.anteprima(p).replace('class="pz"', 'class="pz" style="width:52px;height:52px"')}<span class="f1"><b>${e(p.nome)}</b><br><span class="m">${p.prezzo ? `${p.prezzo} gettoni` : `Premio del pass, livello ${p.livello}${p.premium ? " premium" : ""}`}</span></span>${p.prezzo ? bt("Compra", `compra:${id}`, "s g", "", (g.gettoni || 0) < p.prezzo ? "disabled" : "") : `<a class="bt s" href="#stagione">Vai al pass</a>`}</div>`; }).join("")}` : ""}</div>
-  <div class="col">${chips("parte", K.PARTI, F.parte)}<div class="pezzi">${parte.vuota ? `<button class="pe ${v[F.parte] ? "" : "on"}" data-f="indossa:"><span class="pz" style="display:grid;place-items:center;color:var(--muto)">${icona("chiudi")}</span>Niente</button>` : ""}${l.map((p) => { const mio = K.possiede(g, p); return `<button class="pe ${p.rarita} ${v[F.parte] === p.id ? "on" : ""} ${mio ? "" : "no"}" data-f="indossa:${p.id}">${K.anteprima(p)}${e(p.nome)}<small>${mio ? K.RARITA[p.rarita] : p.prezzo ? `${icona("gettone", "p")}${p.prezzo}` : `${icona("lucchetto", "p")}Livello ${p.livello}`}</small></button>`; }).join("")}</div></div></div></main>`;
-}
-
 
 // ---------- organizza ----------
 const cartaUscita = (u) => { const m = u.chi.includes(S.mio.io), liberi = 4 - u.chi.length; return `<div class="carta pila"><div class="riga tra"><span><b class="d" style="font-size:18px">${quandoOra(u.quando)}</b>${u.posto ? `<br><span class="m">${e(u.posto)}</span>` : ""}</span><span class="et ${liberi ? "cam" : "ok"}">${liberi ? (liberi === 1 ? "Manca uno" : `Mancano ${liberi}`) : "Siete in quattro"}</span></div><div class="riga">${[0, 1, 2, 3].map((i) => (u.chi[i] ? avatar(gio(u.chi[i])) : `<span class="av" style="background:var(--rialzo);display:grid;place-items:center;color:var(--muto)">${icona("piu")}</span>`)).join("")}</div><p class="m">${u.chi.map((x) => e(gio(x).nome)).join(", ")}</p>${scrive() ? `<div class="riga">${m || liberi ? bt(m ? "Non ci sono più" : "Ci sono", `cisono:${u.id}`, `${m ? "" : "v"} f1`, m ? "" : "ok") : ""}${u.da === S.mio.io ? `<button class="tondo" data-f="togliUscita:${u.id}" aria-label="Annulla la partita">${icona("cestino")}</button>` : ""}</div>` : ""}</div>`; };
 function organizza() {
   const l = S.uscite.filter((u) => u.quando > Date.now() - 36e5).sort((a, b) => a.quando - b.quando);
-  return intesta("Organizza", "home") + `<main>${scrive() ? bt("Proponi una partita", "proponi", "v largo", "calendario") : ""}${l.map(cartaUscita).join("") || `<div class="carta vuoto">${icona("calendario")}<p>Nessuna partita in programma. Proponi un giorno e gli altri rispondono qui.</p></div>`}</main>`;
+  return intesta("Organizza", "home") + `<main>${scrive() ? bt("Proponi una partita", "proponi", "v largo", "calendario") : ""}${l.map(cartaUscita).join("") || `${nulla("Quando si gioca?", "Proponi un giorno, gli altri rispondono qui.", "", io()?.skin)}`}</main>`;
 }
 function regole() {
   return intesta("Il regolamento", "home") + `<main><p>Il riassunto delle regole FIP in vigore dal 1 gennaio 2026. Sono le stesse che contano i punti delle vostre partite.</p><div class="carta">${campoMisure}<p class="m">Si serve da dietro la linea, in diagonale.</p></div><div>${REGOLE.map(([t, n, r], i) => `<details class="regola" ${i ? "" : "open"}><summary><span>${t}<br><span class="m" style="font:400 13.5px var(--t)">${n}</span></span>${icona("giu")}</summary><ul>${r.map((x) => `<li>${x}</li>`).join("")}</ul></details>`).join("")}</div><a class="bt largo" href="${FONTE}" target="_blank" rel="noopener">${icona("libro")}Leggi il testo ufficiale</a></main>`;
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -193,19 +193,20 @@ function contaSu() {
 }
 function disegna() {
   const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY;
-  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
+  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
   S.store.guarda?.(v === "gestionale" && S.store.capo === true);
   if (v === "gestionale") { document.title = "PitchEye Padel, gestionale"; return pezzi(Ge.gestionale(id), true); }
   const inv = v === "unisciti" ? legaDaCodice(id || "") : null, l = lega();
   if (v === "unisciti" && !inv && S.store.cerca && cercata !== id) { cercata = id; cercaLega(id).then(disegna, (x) => { nota(x?.message || "Codice sbagliato"); disegna(); }); return pezzi(`<main style="padding-top:38vh;justify-items:center"><div class="rimb"></div><p class="m">Cerco la lega</p></main>`); }
   if (inv && (inv.id !== l?.id || !io())) return pezzi(L.chisei(inv));
-  if (!l) return pezzi(L.benvenuto(), true);
+  if (!l) { raccontate(); return pezzi(L.benvenuto(), true); }
   if (!io()) return pezzi(L.chisei(l));
   if (v === "negozio") return pezzi(N.negozio(), true);
   const f = VISTE[v] || home;
   let h; try { h = f(id); } catch (x) { console.error(x); h = null; }
   h ??= intesta("Non trovata", "home") + `<main><div class="carta vuoto"><p>Questa pagina non c'è più.</p><a class="bt v" href="#home">Torna alla home</a></div></main>`;
   const att = (v === "progressi" || v === "numeri") ? (daSolo() ? "progressi" : "profilo") : v === "classifica" && daSolo() ? "progressi" : SOTTO[v] || (VISTE[v] ? v : "home"), pil = U.pillola();
+  if (v === "armadietto") return pezzi(h, false, null);
   pezzi(`<div id="pil" style="display:flex;justify-content:center;padding:${pil ? "8px 16px 0" : "0"}">${pil}</div>` + avvertenza() + h, false, att);
   if (v === "stagione") Ps.dopo();
   const n = daLeggere(); document.title = (n ? `(${n}) ` : "") + "PitchEye Padel";
@@ -219,7 +220,7 @@ function stringi(r = document) {
   for (const [y, d, k] of f) y.style.fontSize = `${Math.max(d * 0.74, Math.min(d, 11.5), d * k * 0.985).toFixed(2)}px`;
   for (const [x] of l) if (x.scrollWidth > x.clientWidth + 1) x.classList.add("stretto");
 }
-function foglio(h, c = "") { if (!$("sopra").firstChild) { ritorno = document.activeElement; suona("open"); } $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); stringi($("sopra")); }
+function foglio(h, c = "") { if (!$("sopra").firstChild) { ritorno = document.activeElement; suona("open"); } $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); attaccaMonete(); stringi($("sopra")); }
 function chiudi() { if ($("sopra").firstChild) suona("close"); U.chiusoFoglio(); const vola = Ps.chiudendo(); $("sopra").innerHTML = ""; vola?.(); ritorno?.focus?.({ preventScroll: true }); }
 let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTimeout(tn); tn = setTimeout(() => ($("nota").innerHTML = ""), 3200); }
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
@@ -227,13 +228,13 @@ SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillo
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove };
 N.foglioMoneta();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gu, Im]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gu, Im, Ar]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Im.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Im.azioni, ...Ar.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
-  scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); }, parte(x) { F.parte = x; disegna(); },
+  scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
   async avvisi() { const l = mieiAvvisi(), letti = S.mio.letti || 0; foglio(`<div class="riga tra"><h2>Avvisi</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><div>${l.map((a) => `<a class="el" href="#${e(a.va || "home")}" data-f="chiudi+"><span class="av" style="display:grid;place-items:center;color:#fff">${icona({ partita: "palla", medaglia: "medaglia", uscita: "calendario", analisi: "film", lega: "gente" }[a.tipo])}</span><span class="f1"><span class="riga tra"><b>${e(a.titolo)}</b>${a.quando > letti ? `<span class="et no">Nuovo</span>` : `<span class="m">${quando(a.quando)}</span>`}</span><small>${e(a.testi?.[S.mio.io] || a.testo || "")}</small></span></a>`).join("") || `<p class="vuoto m">Nessun avviso</p>`}</div>`); await salvaMio({ letti: Date.now() }); disegna(); },
   altroPartita(id) { const m = partita(id), n = videoDi(m).length; foglio(`<h2>Partita</h2><div>${n && n < 3 && (!tab(m).stato.vinta || m.corta) ? `<button class="el" data-f="chiudiSet:${id}">${icona("piu")}<span class="f1"><b>Aggiungi un set</b><br><span class="m">Carica il video del set dopo</span></span></button>` : ""}<a class="el" href="#mano-${id}" data-f="chiudi+">${icona("mano")}<span class="f1"><b>Segna altri punti</b><br><span class="m">Guardando il video</span></span></a><button class="el" data-f="regolePartita:${id}">${icona("bilancia")}<span class="f1"><b>Cambia le regole</b><small>40 pari, set e tie-break</small></span></button>${m.stato === "pubblicata" ? `<button class="el" data-f="ritira:${id}">${icona("annulla")}<span class="f1"><b>Ritira</b><br><span class="m">La lega non la vede più</span></span></button>` : ""}<button class="el" style="color:var(--no)" data-f="elimina:${id}">${icona("cestino")}<b class="f1">Elimina</b></button></div>`); },
@@ -245,11 +246,8 @@ const AZIONI = {
   async eliminaSi(id) { if (J.id === id) { J.ctl?.abort(); J.id = null; J.errore = null; } chiudi(); vai("partite"); await togli("partite", id); for (const x of S.tutti.letture.filter((l) => l.partita === id)) await togli("letture", x.id); if (S.tutti.verifiche.some((v) => v.id === id)) await togli("verifiche", id); disegna(); nota("Partita eliminata"); },
   medaglia(id) { const g = dove().startsWith("profilo-") ? gio(dove().slice(8)) : io(), m = St.medaglie(car()[g.id]).find((x) => x.id === id), mio = g.id === S.mio.io, v = g.vetrina || []; foglio(`<div class="vuoto" style="padding:6px"><div class="md l${m.livello}" style="transform:scale(1.5);margin:22px 0 26px"><span class="disco">${icona(m.livello ? m.icona : "lucchetto")}${luccichii(m.livello)}</span></div><h2>${e(m.nome)}</h2><p>${e(m.spiega)}</p><b class="n" style="font-size:34px">${m.v}</b></div><div class="pila">${m.passi.map((p, i) => `<div class="riga"><span class="f1">${St.LIVELLI[i + 1]}</span><b class="n" style="min-width:52px;text-align:right">${p}</b>${m.v >= p ? icona("ok") : icona("lucchetto")}</div>`).join("")}</div>${mio && m.livello ? bt(v.includes(id) ? "Togli dalla vetrina" : "Metti in vetrina", `vetrina:${id}`, "largo", "stella") : ""}`); },
   async vetrina(id) { const g = io(), v = g.vetrina || []; await salvaGiocatore({ ...g, vetrina: v.includes(id) ? v.filter((x) => x !== id) : [id, ...v].slice(0, 3) }); chiudi(); disegna(); },
-  async indossa(id) { const g = io(), p = id && K.pezzo(id); if (!id || K.possiede(g, p)) { F.prova = null; await salvaGiocatore({ ...g, skin: { ...(g.skin || {}), [F.parte]: id || null } }); } else F.prova = { [F.parte]: id }; disegna(); AZIONI.saltella(); },
-  guarda(id) { const p = K.pezzo(id); F.parte = p.parte; F.prova = K.possiede(io(), p) ? null : { [p.parte]: id }; vai("armadietto"); },
-  provaNo() { F.prova = null; disegna(); }, provaSi() { F.prova = null; disegna(); },
-  async compra(id) { const g = io(), p = K.pezzo(id); if ((g.gettoni || 0) < p.prezzo) return nota("Non hai abbastanza gettoni"); F.prova = null; await salvaGiocatore({ ...g, gettoni: g.gettoni - p.prezzo, pezzi: [...(g.pezzi || []), id], skin: { ...(g.skin || {}), [p.parte]: id } }); disegna(); nota(`${p.nome} è tuo`); AZIONI.saltella(); },
-  saltella() { const s = document.querySelector(".scena"); if (!s) return; s.classList.remove("toc"); void s.offsetWidth; s.classList.add("toc"); },
+  aggiornaOra() { nota("Aggiorno"); setTimeout(() => NUOVA.subito?.(), 250); }, novitaViste() { raccontate(); disegna(); },
+  guarda(id) { Ar.vaiA(K.pezzo(id).parte); vai("armadietto"); },
   proponi() { const d = new Date(Date.now() + 864e5); d.setHours(20, 0, 0, 0); const v = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); foglio(`<h2>Quando si gioca?</h2><label><span class="lab">Giorno e ora</span><input id="u-q" type="datetime-local" value="${v}"></label><label><span class="lab">Dove</span><input id="u-p" type="text" placeholder="Circolo e campo" maxlength="60"></label>${bt("Proponi", "proponiSi", "v largo", "calendario")}`); },
   async proponiSi() { const q = new Date($("u-q").value).getTime(); if (!(q > Date.now())) return nota("Scegli un giorno futuro"); const u = { id: nuovoId(), quando: q, posto: $("u-p").value.trim(), chi: [S.mio.io], da: S.mio.io }; await salvaUscita(u); await avvisa({ tipo: "uscita", titolo: `${io().nome} vuole giocare`, testo: `${quandoOra(q)}${u.posto ? `, ${u.posto}` : ""}. Ci sei?`, va: "organizza" }); chiudi(); vai("organizza"); disegna(); },
   async cisono(id) { const u = structuredClone(S.uscite.find((x) => x.id === id)), i = u.chi.indexOf(S.mio.io); if (i >= 0) u.chi.splice(i, 1); else if (u.chi.length < 4) u.chi.push(S.mio.io); await salvaUscita(u); if (i < 0 && u.chi.length === 4) await avvisa({ tipo: "uscita", titolo: "Siete in quattro", testo: `${quandoOra(u.quando)}. ${u.chi.map((x) => gio(x).nome).join(", ")}`, va: "organizza" }); disegna(); },
@@ -265,7 +263,7 @@ document.addEventListener("click", async (ev) => {
   const i = el.dataset.f.indexOf(":"), f = i < 0 ? el.dataset.f : el.dataset.f.slice(0, i), a = i < 0 ? "" : el.dataset.f.slice(i + 1);
   // Finche' un'azione non ha finito, un secondo tocco sullo stesso pulsante non la ripete
   const k = el.dataset.f; if (inCorso.has(k)) return;
-  try { const p = AZIONI[f]?.(a, el); if (p?.then) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await p; } } catch (x) { console.error(x); nota(S.store.modo === "server" && x?.message && x?.code ? x.message : x?.code === "quota_exceeded" ? "Lo spazio è finito, elimina qualche partita" : x?.code ? "Non salvato. Controlla la connessione e riprova" : "Qualcosa è andato storto, riprova"); } finally { inCorso.delete(k); if (el.isConnected) el.removeAttribute("aria-busy"); }
+  try { const p = AZIONI[f]?.(a, el, ev); if (p?.then) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await p; } } catch (x) { console.error(x); nota(S.store.modo === "server" && x?.message && x?.code ? x.message : x?.code === "quota_exceeded" ? "Lo spazio è finito, elimina qualche partita" : x?.code ? "Non salvato. Controlla la connessione e riprova" : "Qualcosa è andato storto, riprova"); } finally { inCorso.delete(k); if (el.isConnected) el.removeAttribute("aria-busy"); }
 });
 const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); (U.cambi[i < 0 ? d : d.slice(0, i)] || Ge.cambi[i < 0 ? d : d.slice(0, i)])?.(i < 0 ? "" : d.slice(i + 1), el); };
 for (const t of ["input", "change"]) document.addEventListener(t, (ev) => { if ((t === "input") === (ev.target.type === "range")) alCambio(ev.target); });
@@ -278,7 +276,10 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.("label[tabindex]")) { ev.preventDefault(); return ev.target.click(); }
   if (!$("sopra").firstChild && M.tasto(ev)) ev.preventDefault();
 });
-addEventListener("hashchange", () => { F.prova = dove() === "armadietto" ? F.prova : null; chiudi(); disegna(); });
+addEventListener("hashchange", () => {
+  const va = dove(); if (ultima === "armadietto" && va !== "armadietto") { if (Ar.sporco()) { history.pushState(null, "", "#armadietto"); return Ar.chiediUscita(va); } Ar.azzera(true); }
+  chiudi(); disegna();
+});
 
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
 const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0]) || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
@@ -300,8 +301,10 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
   disegna();
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
   tastoIndietro(() => { if (!$("sopra").firstChild) return false; chiudi(); return true; }, () => dove() === "home");
+  let dito = 0; addEventListener("pointerdown", () => (dito = Date.now()), { passive: true, capture: true }); addEventListener("scroll", () => (dito = Date.now()), { passive: true });
+  setTimeout(() => scalda(() => !J.attivo && !document.hidden && Date.now() - dito > 700), 1800);
   let guardato = 0; const calmo = () => !J.attivo && !fermo() && (document.hidden || performance.now() < 7000);
-  const cerca = (subito) => { if (!subito && Date.now() - guardato < 9e5) return; guardato = Date.now(); return aggiorna(subito ? () => !J.attivo : calmo).then((x) => { if (x === "apk" && !fermo()) disegna(); }, (x) => console.warn("aggiornamento", x?.message || x)); };
+  const cerca = (subito) => { if (!subito && Date.now() - guardato < 9e5) return; guardato = Date.now(); return aggiorna(subito ? () => !J.attivo : calmo, () => { if (dove() === "home" && !fermo()) disegna(); }).then(() => {}, (x) => console.warn("aggiornamento", x?.message || x)); };
   gesti({
     marchio, chiudi,
     vicina(verso) {
