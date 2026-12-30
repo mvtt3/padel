@@ -2,7 +2,7 @@ import * as St from "./stat.js";
 import * as K from "./skin.js";
 import { apri } from "./store.js";
 import { tocco, guscio, barraScura, tastoIndietro, sfondo } from "./telefono.js";
-import { TEMI, tema, scegliTema, buio } from "./tema.js";
+import { buio } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA } from "./aggiorna.js";
 import { gesti } from "./gesti.js";
 import { S, COLL, arriva, lega, gio, io, partita, scrive, admin, puoToccare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi } from "./dati.js";
@@ -16,6 +16,8 @@ import * as N from "./negozio.js";
 import * as Ps from "./pass.js";
 import * as Ex from "./esplora.js";
 import * as Gu from "./guida.js";
+import * as Im from "./impostazioni.js";
+import { suona, ascolta } from "./suoni.js";
 import { numeriPartita } from "./numeri.js";
 import { colpiDi } from "./mappe.js";
 import { REGOLE, FONTE, campoMisure } from "./regolamento.js";
@@ -168,11 +170,11 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, guida: Gu.guida, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
-const SOTTO = { guida: "profilo", privacy: "profilo", termini: "profilo", partita: "partite", analisi: "partite", domande: "partite", mano: "partite", armadietto: "profilo", stagione: "home", organizza: "home", regole: "home", lega: "home" };
+const SOTTO = { impostazioni: "profilo", guida: "profilo", privacy: "profilo", termini: "profilo", partita: "partite", analisi: "partite", domande: "partite", mano: "partite", armadietto: "profilo", stagione: "home", organizza: "home", regole: "home", lega: "home" };
 let ultima = "", cercata = "";
 function menu(att) {
   const b = $("menu"); if (att == null) return void (b.innerHTML = "");
@@ -183,7 +185,7 @@ function menu(att) {
 // le decorazioni fuori dallo schermo si fermano. Se il telefono fatica, si fermano tutte
 const occhio = "IntersectionObserver" in window ? new IntersectionObserver((l) => l.forEach((x) => x.target.classList.toggle("fuori", !x.isIntersecting)), { rootMargin: "80px" }) : null;
 const guardaDecori = () => { occhio?.disconnect(); if (occhio) for (const x of document.querySelectorAll(".tic,.eroe,.podio,.testata")) occhio.observe(x); };
-function provaPasso() { let n = 0, t0 = 0; const f = (t) => { if (document.hidden) return; t0 ||= t; if (t - t0 < 1500) { n++; return requestAnimationFrame(f); } if (n < 1.5 * 24) { if (provaPasso.gia) document.documentElement.classList.add("lento"); else { provaPasso.gia = true; n = t0 = 0; setTimeout(() => requestAnimationFrame(f), 5000); } } }; setTimeout(() => requestAnimationFrame(f), 4000); }
+function provaPasso() { let n = 0, t0 = 0; const f = (t) => { if (document.hidden) return; t0 ||= t; if (t - t0 < 1500) { n++; return requestAnimationFrame(f); } if (n < 1.5 * 24 && !Im.animazioni()) { if (provaPasso.gia) document.documentElement.classList.add("lento"); else { provaPasso.gia = true; n = t0 = 0; setTimeout(() => requestAnimationFrame(f), 5000); } } }; setTimeout(() => requestAnimationFrame(f), 4000); }
 // i numeri grandi salgono da zero quando si entra
 function contaSu() {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
@@ -217,25 +219,22 @@ function stringi(r = document) {
   for (const [y, d, k] of f) y.style.fontSize = `${Math.max(d * 0.74, Math.min(d, 11.5), d * k * 0.985).toFixed(2)}px`;
   for (const [x] of l) if (x.scrollWidth > x.clientWidth + 1) x.classList.add("stretto");
 }
-function foglio(h, c = "") { if (!$("sopra").firstChild) ritorno = document.activeElement; $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); stringi($("sopra")); }
-function chiudi() { U.chiusoFoglio(); const vola = Ps.chiudendo(); $("sopra").innerHTML = ""; vola?.(); ritorno?.focus?.({ preventScroll: true }); }
+function foglio(h, c = "") { if (!$("sopra").firstChild) { ritorno = document.activeElement; suona("open"); } $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); stringi($("sopra")); }
+function chiudi() { if ($("sopra").firstChild) suona("close"); U.chiusoFoglio(); const vola = Ps.chiudendo(); $("sopra").innerHTML = ""; vola?.(); ritorno?.focus?.({ preventScroll: true }); }
 let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTimeout(tn); tn = setTimeout(() => ($("nota").innerHTML = ""), 3200); }
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
 SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillola(); p.style.padding = p.innerHTML ? "8px 16px 0" : "0"; } const d = dove(); if (d.startsWith("analisi") || (d.startsWith("gestionale") && !d.startsWith("gestionale-verifica") && J.prova && !$("sopra").firstChild && !document.activeElement?.matches("select,input"))) disegna(); else if (tutto && !fermo()) disegna(); };
-SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
+SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove };
 N.foglioMoneta();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gu]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gu, Im]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Im.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); }, parte(x) { F.parte = x; disegna(); },
-  impostazioni() { foglio(`<h2>Impostazioni</h2><label><span class="lab">Come ti chiami</span><span class="riga"><input id="io-nome" type="text" maxlength="24" value="${e(io().nome)}">${bt("Salva", "ioNome", "v")}</span></label><a class="el" href="#lega" data-f="chiudi+">${icona("gente")}<span class="f1"><b>${e(lega().nome)}</b><br><span class="m">La tua lega</span></span>${icona("avanti", "p")}</a>${capo() ? `<a class="el" href="#gestionale" data-f="chiudi+">${icona("pannello")}<span class="f1"><b>Gestionale</b><br><span class="m">Verifiche, modelli e spesa. Lo vedi solo tu</span></span>${icona("avanti", "p")}</a>` : ""}<div><span class="lab">Colori dell'app</span>${chips("tema", TEMI, tema())}</div><div><span class="lab">Avvisi</span>${TIPI.map(([k, n]) => `<button class="el" role="switch" aria-checked="${!S.mio.spenti?.[k]}" data-f="spegni:${k}"><span class="f1">${n}</span><span class="et ${S.mio.spenti?.[k] ? "" : "ok"}">${S.mio.spenti?.[k] ? "Spenti" : "Accesi"}</span></button>`).join("")}</div>${S.store.cambio ? `<button class="el" data-f="cambiaTelefono">${icona("chiave")}<span class="f1"><b>Passa a un altro telefono</b><br><span class="m">Ti porti dietro tutto</span></span>${icona("avanti", "p")}</button>` : ""}<div><span class="lab">Informazioni</span>${[["guida", "grafico", "Come funzionano i numeri"], ["privacy", "scudo", "Privacy"], ["termini", "libro", "Termini"]].map(([k, i, n]) => `<a class="el" href="#${k}" data-f="chiudi+">${icona(i)}<b class="f1">${n}</b>${icona("avanti", "p")}</a>`).join("")}</div>${bt(daSolo() ? "Esci" : "Esci dalla lega", "esciLega", "r largo", "esci")}`); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
-  tema(t) { scegliTema(t); barraScura(buio() || dove() === "negozio"); AZIONI.impostazioni(); },
-  async spegni(k) { await salvaMio({ spenti: { ...S.mio.spenti, [k]: !S.mio.spenti?.[k] } }); AZIONI.impostazioni(); disegna(); },
   async avvisi() { const l = mieiAvvisi(), letti = S.mio.letti || 0; foglio(`<div class="riga tra"><h2>Avvisi</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><div>${l.map((a) => `<a class="el" href="#${e(a.va || "home")}" data-f="chiudi+"><span class="av" style="display:grid;place-items:center;color:#fff">${icona({ partita: "palla", medaglia: "medaglia", uscita: "calendario", analisi: "film", lega: "gente" }[a.tipo])}</span><span class="f1"><span class="riga tra"><b>${e(a.titolo)}</b>${a.quando > letti ? `<span class="et no">Nuovo</span>` : `<span class="m">${quando(a.quando)}</span>`}</span><small>${e(a.testi?.[S.mio.io] || a.testo || "")}</small></span></a>`).join("") || `<p class="vuoto m">Nessun avviso</p>`}</div>`); await salvaMio({ letti: Date.now() }); disegna(); },
   altroPartita(id) { const m = partita(id), n = videoDi(m).length; foglio(`<h2>Partita</h2><div>${n && n < 3 && (!tab(m).stato.vinta || m.corta) ? `<button class="el" data-f="chiudiSet:${id}">${icona("piu")}<span class="f1"><b>Aggiungi un set</b><br><span class="m">Carica il video del set dopo</span></span></button>` : ""}<a class="el" href="#mano-${id}" data-f="chiudi+">${icona("mano")}<span class="f1"><b>Segna altri punti</b><br><span class="m">Guardando il video</span></span></a><button class="el" data-f="regolePartita:${id}">${icona("bilancia")}<span class="f1"><b>Cambia le regole</b><small>40 pari, set e tie-break</small></span></button>${m.stato === "pubblicata" ? `<button class="el" data-f="ritira:${id}">${icona("annulla")}<span class="f1"><b>Ritira</b><br><span class="m">La lega non la vede più</span></span></button>` : ""}<button class="el" style="color:var(--no)" data-f="elimina:${id}">${icona("cestino")}<b class="f1">Elimina</b></button></div>`); },
   chiudiSet(id) { chiudi(); return U.azioni.aggiungiSet(id); },
@@ -311,11 +310,11 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
       if (gruppo) { const b = [...document.querySelectorAll(`#app [data-f^="${gruppo}"]`)], k = b.findIndex((x) => x.classList.contains("on") || x.getAttribute("aria-pressed") === "true" || x.getAttribute("aria-selected") === "true"), y = b[k + verso]; if (y) return () => y.click(); if (verso < 0) return () => history.back(); return null; }
       const giro = nav().map(([k]) => k).filter((k) => k !== "carica"), k = giro.indexOf(dove());
       if (k >= 0) return giro[k + verso] ? () => vai(giro[k + verso]) : null;
-      return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "numeri"].includes(v) ? () => history.back() : null;
+      return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "numeri", "impostazioni"].includes(v) ? () => history.back() : null;
     },
     tira: () => !["carica", "mano", "domande"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); nota("Aggiornato"); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
-  provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
+  ascolta(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
   await tieniVersione().catch(() => {}); cerca(); document.addEventListener("visibilitychange", () => { if (!document.hidden) cerca(); });
 })();

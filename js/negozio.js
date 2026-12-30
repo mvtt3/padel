@@ -1,4 +1,5 @@
 // Lo shop: la moneta, gli abbonamenti, i pacchetti di gettoni e i pezzi in vendita. Come quello di PitchEye, con la moneta da padel.
+import { suona } from "./suoni.js";
 import * as K from "./skin.js";
 import { io, lega, daSolo, conf, vendita, passDi, salvaGiocatore } from "./dati.js";
 import { PARTITA } from "./ai.js";
@@ -78,7 +79,7 @@ export const azioni = {
   gettoni(id) { const p = PACCHI.find((x) => x.id === id); inArrivo("Shop", `${p.nome}, ${migliaia(p.n)} gettoni a ${p.prezzo}. Si compra quando l'app è sugli store.`); },
   pezzoShop(id) { F.pezzo = id; foglioPezzo(); }, altriPezzi(k) { F.tutti.has(k) ? F.tutti.delete(k) : F.tutti.add(k); app.disegna(); },
   vaiVendita() { document.getElementById("vendita")?.scrollIntoView({ behavior: document.documentElement.classList.contains("lento") ? "auto" : "smooth" }); },
-  async compraPezzo(id) { const g = io(), p = K.pezzo(id); if ((g.gettoni || 0) < p.prezzo || K.possiede(g, p)) return; const x = salvaGiocatore({ ...g, gettoni: g.gettoni - p.prezzo, pezzi: [...(g.pezzi || []), id] }); app.disegna(); foglioPezzo(); app.nota("Pezzo comprato, lo trovi nell'armadietto"); await x; },
+  async compraPezzo(id) { const g = io(), p = K.pezzo(id); if ((g.gettoni || 0) < p.prezzo || K.possiede(g, p)) return; const x = salvaGiocatore({ ...g, gettoni: g.gettoni - p.prezzo, pezzi: [...(g.pezzi || []), id] }); app.disegna(); foglioPezzo(); app.nota("Pezzo comprato, lo trovi nell'armadietto"); suona("success"); await x; },
   passPremium() {
     const p = passDi(io()), st = p.st;
     app.foglio(`<div class="pop"><span class="alo-s" style="background:radial-gradient(circle,#ffb43266,#ffb43214 45%,transparent 68%)"></span><div class="cor"><small class="et-p">Pass Premium</small><h2 class="oro-t">${e(st.nome)}</h2><p>30 premi in più, uno per livello. Vale fino al ${new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long" }).format(st.a)}</p><button class="pac prem luccica" data-f="passCompra">${raggi("gir")}<span class="arte-p"><i>${icona("rete")}</i><em>${icona("corona")}</em></span><span class="f1"><small>Premium</small><span class="quanti"><b class="gro">+30</b>premi</span>${p.livello ? `<span class="bonus">${p.livello === 1 ? "1 subito" : `${p.livello} subito`}</span>` : ""}${prezzo(PASS)}</span></button><p class="m">Si paga una volta sola e vale solo per questo pass. I livelli già fatti si sbloccano subito</p></div></div>`, "notte-f");

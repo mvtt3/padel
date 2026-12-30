@@ -13,7 +13,9 @@ export async function acceso(si) {
 }
 // tornando sull'app lo schermo acceso va richiesto di nuovo
 globalThis.document?.addEventListener?.("visibilitychange", () => { if (!document.hidden && sveglia) acceso(true); });
-export const tocco = (forza = "LIGHT") => { if (guscio) chiedi("Haptics", "impact", { style: forza }).catch(() => {}); else navigator.vibrate?.(8); };
+let vib = true; try { vib = localStorage.getItem("padel-vibra") !== "no"; } catch {}
+export const vibra = () => vib; export function scegliVibra(si) { vib = si; try { localStorage.setItem("padel-vibra", si ? "si" : "no"); } catch {} }
+export const tocco = (forza = "LIGHT") => { if (!vib) return; if (guscio) chiedi("Haptics", "impact", { style: forza }).catch(() => {}); else navigator.vibrate?.(8); };
 // true = condiviso o annullato da chi guarda, false = qui non si puo', si copia
 export async function condividi(testo, url) {
   if (guscio) return chiedi("Share", "share", { title: "PitchEye Padel", text: testo, url }).then(() => true, (e) => /cancel/i.test(e?.message || ""));

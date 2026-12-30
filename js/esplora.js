@@ -8,7 +8,7 @@ import { e, num, icona, avatar } from "./ui.js";
 let app; export const collega = (a) => { app = a; };
 export const X = { stat: "stai", chi: null, quando: "tutto", vista: "tre", giro: 0.3 };
 const OK = "#3fbf6f", NO = "#ff5d57", CREMA = "#fffaf0", BLU = "#5f8dff", ARA = "#ff8b3d", LIME = "#c6e01e";
-const calma = () => document.documentElement.classList.contains("lento") || matchMedia("(prefers-reduced-motion:reduce)").matches;
+const calma = () => document.documentElement.matches(".lento,.ferme") || matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 // ---------- cosa si puo' scegliere ----------
 export const STATS = [
