@@ -93,7 +93,7 @@ export const quantiNuovi = (g) => nuovi(g.id, St.medaglie(car()[g.id])).length;
 const quanto = (m) => (m.prossimo ? Math.min(1, m.v / m.prossimo) : 1);
 export const mostra = (c, g) => { const l = St.medaglie(c).filter((x) => x.livello), v = (g.vetrina || []).map((id) => l.find((x) => x.id === id)).filter(Boolean); return [...v, ...l.filter((x) => !v.includes(x)).sort((a, b) => b.livello - a.livello)].slice(0, 3); };
 // I tre in evidenza sotto al nome: toccandoli la pagina scorre fino alla collezione
-export const anteprima = (c, g) => { const l = mostra(c, g), n = g.id === S.mio.io ? quantiNuovi(g) : 0; return `<button class="bd-ev" data-f="bdScorri" aria-label="Vai ai badge">${l.map((m, i) => `<span style="animation-delay:${i * -1.1}s">${badge(m, m.livello, 48)}</span>`).join("")}${n ? `<b class="bd-n">${n}</b>` : ""}${icona("giu", "p")}</button>`; };
+export const anteprima = (c, g) => { const l = mostra(c, g), n = g.id === S.mio.io ? quantiNuovi(g) : 0; return `<button class="bd-ev" data-f="bdScorri" aria-label="Vai ai badge">${l.map((m, i) => `<span style="animation-delay:${i * -1.1}s">${badge(m, m.livello, 42)}</span>`).join("")}${n ? `<b class="bd-n">${n}</b>` : ""}${icona("avanti", "p")}</button>`; };
 
 // ---------- la collezione ----------
 export function sezione(c, g) {

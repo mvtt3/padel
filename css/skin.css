@@ -35,7 +35,7 @@
 .arm>.pila{padding:0 20px}
 
 /* un nome lungo si rimpicciolisce invece di finire sopra al personaggio */
-@media(max-width:699px){#app .testata h1{font-size:calc(38px / var(--ln,1))}}
+@media(max-width:699px){#app .testata h1{font-size:calc(42px / var(--ln,1))}}
 
 /* tre set: piu' posto ai nomi */
 @media(max-width:480px){.seg .r:has(.ps span:nth-child(3)){gap:9px}.seg .r:has(.ps span:nth-child(3)) .ps{gap:4px}.seg .r:has(.ps span:nth-child(3)) .ps span,.seg.gran .r:has(.ps span:nth-child(3)) .ps span{min-width:33px;padding:0 3px;font-size:25px;height:44px;border-radius:12px}.seg .r:has(.ps span:nth-child(3)) .due-av .av{width:34px;height:34px}.seg .r:has(.ps span:nth-child(3)) .due-av .av+.av{margin-left:-16px}}
@@ -82,7 +82,7 @@
 .holo-f>i,.holo-g>i{position:absolute;inset:-60%;will-change:transform,opacity}.holo-f>i{opacity:.1;background:repeating-linear-gradient(115deg,#ff6fae 0,#ffd36b 4%,#7dffbf 8%,#62c3ff 12%,#b58bff 16%,#ff6fae 20%)}.holo-g>i{opacity:0;background:radial-gradient(circle,#ffffffb3,#ffffff26 12%,transparent 28%)}
 .lampo{position:absolute;z-index:-1;top:0;bottom:0;left:0;width:33%;pointer-events:none;background:linear-gradient(90deg,transparent,#ffffff59,transparent);transform:translateX(-150%) skewX(-12deg);animation:lampo 7s ease-in-out .6s infinite}@keyframes lampo{17%,100%{transform:translateX(450%) skewX(-12deg)}}
 .para{display:block;width:100%;height:100%;will-change:transform}.lento .palla-l,.lento [data-holo] .deriva{animation:none}.ferme .lampo,.ferme .palla-l,.ferme [data-holo] .deriva{animation:none!important}
-.testata[data-holo=chiara]{color:#1d1a16}.testata[data-holo=chiara] h1{text-shadow:none}.testata[data-holo=chiara] .nume4{color:#fff}.testata[data-holo=chiara] .tondo,.testata[data-holo=chiara] .et{color:#1d1a16;background:#ffffff59;box-shadow:inset 0 0 0 1px #1d1a161a}
+.testata[data-holo=chiara]{color:#1d1a16}.testata[data-holo=chiara] h1{text-shadow:none}.testata[data-holo=chiara] .ovr b{background:linear-gradient(#1d1a1661,#1d1a1638 50%,#1d1a1600);-webkit-background-clip:text;background-clip:text}.testata[data-holo=chiara] .bd-ev{color:#1d1a16b0}.testata[data-holo=chiara] .nume4{color:#fff}.testata[data-holo=chiara] .tondo,.testata[data-holo=chiara] .et{color:#1d1a16;background:#ffffff59;box-shadow:inset 0 0 0 1px #1d1a161a}
 .im-eroe{position:relative;isolation:isolate;overflow:hidden;border-radius:30px;color:#fff;background:radial-gradient(ellipse 70% 60% at 50% 0,#ffffff52,transparent 60%),linear-gradient(170deg,transparent 45%,#00000073),var(--tinta);box-shadow:var(--sopra),inset 0 0 0 2px #ffffff33;display:grid;justify-items:center}.im-eroe[data-holo=chiara]{color:#1d1a16}
 .im-eroe .fantasma{position:absolute;z-index:-1;left:0;right:0;top:52px;text-align:center;font-size:210px;letter-spacing:-.06em;color:#ffffff33}.im-t{text-align:center;padding:18px 20px 0;max-width:100%}.im-t small{display:block;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.78}#app .im-t h2{margin-top:5px;font-size:calc(34px/var(--ln,1));font-weight:800;letter-spacing:-.035em;text-transform:uppercase;line-height:1}
 .im-p{display:block;height:236px;width:220px;margin-top:4px;animation:galleggia 3.4s ease-in-out infinite}.im-p .pg{display:block;width:100%;height:100%;filter:drop-shadow(0 12px 14px #00000052)}.lento .im-p{animation:none}
@@ -92,7 +92,7 @@
 .im-campo{width:68px;height:47px;fill:none}.im-campo path{stroke:#fff;stroke-width:3;stroke-linejoin:round}.im-campo rect{fill:#ffffff1f}.im-campo rect.on{fill:#dcf24a}.im-pala{display:block;width:52px;height:60px;margin:-4px 0 -10px;rotate:-10deg;filter:drop-shadow(0 4px 4px #0004)}.im-pala .pz{width:100%;height:100%}
 .im-r .q[style]{background:linear-gradient(160deg,color-mix(in srgb,var(--q) 78%,#fff),var(--q));color:#fff;box-shadow:inset 0 -3px 0 #0000002e}
 @media(max-width:345px){.im-b{min-height:116px;padding:11px 11px 16px}.im-b b{font-size:17.500px}.im-c{gap:4px;padding:10px 10px 12px}.im-a{padding:8px 12px 12px}.im-a .bt{font-size:14px;gap:6px}}
-@media(max-width:345px){.testata .pupo{width:150px;height:216px;right:-2px}}
+@media(max-width:345px){.testata .pupo .pg{height:158px;width:99px}}
 .sobria .holo-f,.sobria .holo-g{mix-blend-mode:normal!important;-webkit-mask-image:none;mask-image:none}.sobria .holo-f{opacity:.55}.sobria .deriva,.sobria .palla-l{animation:none}
 .saldo.chiaro-s{min-height:44px}
 /* le partite proposte */
