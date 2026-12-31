@@ -38,3 +38,7 @@
 
 /* un nome lungo si rimpicciolisce invece di finire sopra al personaggio */
 @media(max-width:699px){#app .testata h1{font-size:calc(38px / var(--ln,1))}}
+
+/* tre set: piu' posto ai nomi */
+@media(max-width:480px){.seg .r:has(.ps span:nth-child(3)){gap:9px}.seg .r:has(.ps span:nth-child(3)) .ps{gap:4px}.seg .r:has(.ps span:nth-child(3)) .ps span,.seg.gran .r:has(.ps span:nth-child(3)) .ps span{min-width:33px;padding:0 3px;font-size:25px;height:44px;border-radius:12px}.seg .r:has(.ps span:nth-child(3)) .due-av .av{width:34px;height:34px}.seg .r:has(.ps span:nth-child(3)) .due-av .av+.av{margin-left:-16px}}
+@media(max-width:345px){.seg .r:has(.ps span:nth-child(3)) .due-av .av{width:27px;height:27px}.seg .r:has(.ps span:nth-child(3)) .due-av .av+.av{margin-left:-14px}.seg .r:has(.ps span:nth-child(3)) .nomi{font-size:13px}.seg .r:has(.ps span:nth-child(3)) .ps span,.seg.gran .r:has(.ps span:nth-child(3)) .ps span{min-width:30px;font-size:22px}}

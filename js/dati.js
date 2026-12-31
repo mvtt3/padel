@@ -178,3 +178,6 @@ export function sfidePronte(g) { const c = car()[g.id], f = St.fisse(c); return 
 export const daRiscattare = (g) => passPronti(g).length + sfidePronte(g).length;
 // ---------- lo shop ----------
 export const vendita = (ora = Date.now()) => Ve.vendita(decisi(), ora);
+
+// Quante domande vede davvero chi ha caricato: i game di un set si segnano tutti insieme e contano come una sola
+export const domandeDi = (m, quali = null) => new Set((quali || (m.punti || []).map((_, i) => i).filter((i) => m.punti[i].dubbio)).map((k) => { const p = m.punti[k]; return p.set ? `s${k}` : p.sospetto || !p.ultimo ? `p${k}` : `g${m.punti.slice(0, k).filter((x) => x.set || x.finitoSet).length}`; })).size;

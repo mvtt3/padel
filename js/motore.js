@@ -4,7 +4,7 @@ import * as A from "./ai.js";
 import { Sorgente, Unita } from "./video.js";
 import { usa } from "./store.js";
 import { acceso, permessoAvvisi, avvisoTelefono, lavoroSfondo, fineSfondo } from "./telefono.js";
-import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf } from "./dati.js";
+import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf, domandeDi } from "./dati.js";
 
 export const V = { sorgente: null, partita: null }; // i video aperti adesso
 export const J = { attivo: false, id: null }; // l'analisi in corso
@@ -100,7 +100,7 @@ export async function lavora(m, lavoro, prova = false) {
       if (lavoro.tracce?.length) { const dentro = (t) => r.punti.some((p) => t >= p.t - 1.5 && t <= p.fine + 0.5); x.tracce = [...(x.tracce || []).filter((q) => q[0] < pezzo.da - 1 || q[0] > pezzo.a), ...lavoro.tracce.filter((q) => dentro(q[0]))].sort((a, b) => a[0] - b[0]); x.camere = { ...x.camere, ...lavoro.camere }; }
       sistema(x); x.stato = "domande"; delete x.lavoro;
       await salvaPartita(x);
-      const n = x.punti.filter((p) => p.dubbio).length;
+      const n = domandeDi(x);
       await avvisa({ tipo: "analisi", titolo: "Analisi finita", testo: n ? `Rispondi a ${n === 1 ? "una domanda" : `${n} domande`} e la partita è pronta` : "La partita è pronta, pubblicala per la lega", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });
     }
     J.attivo = false; J.id = null;

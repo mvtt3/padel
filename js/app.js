@@ -7,7 +7,7 @@ import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
 import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
-import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi } from "./dati.js";
+import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi, domandeDi } from "./dati.js";
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
@@ -82,7 +82,7 @@ function home() {
 }
 const campana = () => { const n = daLeggere(); return `<button class="tondo" data-f="avvisi" aria-label="Avvisi${n ? `, ${n} da leggere` : ""}">${icona("campana")}${n ? `<b>${n}</b>` : ""}</button>`; };
 const mieAperte = () => S.partite.filter((m) => m.stato !== "pubblicata" && puoToccare(m)).sort((a, b) => b.quando - a.quando);
-const dub = (m) => m.punti.filter((p) => p.dubbio).length;
+const dub = (m) => domandeDi(m);
 const statoDi = (m) => { const n = dub(m), corre = J.attivo && !J.prova && J.id === m.id; return m.stato === "analisi" ? (corre || inFila(m.lavoro) ? ["In analisi", "cam"] : ["Analisi ferma", "no"]) : n ? [n === 1 ? "1 domanda" : `${n} domande`, "oro"] : m.punti.length ? ["Da pubblicare", "oro"] : ["Da segnare", "oro"]; };
 const vaDi = (m) => (m.stato === "analisi" ? `analisi-${m.id}` : m.punti.length ? `domande-${m.id}` : `mano-${m.id}`);
 const rigaAperta = (m) => { const [t, c] = statoDi(m); return `<a class="carta riga" href="#${vaDi(m)}" style="text-decoration:none;color:inherit"><span class="riga" style="gap:0">${m.giocatori.map((g, i) => `<span style="${i ? "margin-left:-8px" : ""}">${avatar(gio(g), "pi")}</span>`).join("")}</span><span class="f1 m">${quando(m.quando)}</span><span class="et ${c}">${t}</span></a>`; };
@@ -195,7 +195,7 @@ function disegna() {
   decisi();
   const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY;
   const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); Gr.dopo(); K.disegnaPigri(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
-  S.store.guarda?.(v === "gestionale" && S.store.capo === true);
+  S.store?.guarda?.(v === "gestionale" && S.store.capo === true);
   if (v === "gestionale") { document.title = "PitchEye Padel, gestionale"; return pezzi(Ge.gestionale(id), true); }
   const inv = v === "unisciti" ? legaDaCodice(id || "") : null, l = lega();
   if (v === "unisciti" && !inv && S.store.cerca && cercata !== id) { cercata = id; cercaLega(id).then(disegna, (x) => { nota(x?.message || "Codice sbagliato"); disegna(); }); return pezzi(`<main style="padding-top:38vh;justify-items:center"><div class="rimb"></div><p class="m">Cerco la lega</p></main>`); }
