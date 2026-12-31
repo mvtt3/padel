@@ -131,7 +131,7 @@
 /* gli avvisi letti stanno indietro */
 .foglio section>.lab{display:block;margin:4px 0 2px}.avv.letto .av{filter:grayscale(1);opacity:.55}.avv.letto b{font-weight:600}.avv .m{white-space:nowrap;flex:none}.avv .riga.tra{gap:10px}
 
-#prende{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1a120899}#prende span{display:flex;align-items:center;gap:12px;padding:16px 22px;border-radius:22px;background:var(--carta);font:700 17px/1.2 var(--t);box-shadow:var(--ombra)}
+#prende{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1a120899}#prende span{display:flex;align-items:center;gap:12px;padding:16px 22px;border-radius:22px;background:var(--carta);font:700 17px/1.2 var(--t);box-shadow:var(--ombra)}#prende b{font-weight:700}#prende small{display:block;font:500 14px/1.3 var(--t);opacity:.75}
 
 .batte-v{display:grid;place-items:center;margin-bottom:6px}.batte-v .av{box-shadow:0 0 0 3px #ffffff40}
 

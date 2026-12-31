@@ -1,7 +1,8 @@
 import * as St from "./stat.js";
 import * as K from "./skin.js";
 import { apri } from "./store.js";
-import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra, vibraApertura } from "./telefono.js";
+import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra, vibraApertura, acceso, iphone } from "./telefono.js";
+import { segnaVideo, foglioIphone } from "./arrivo.js";
 import { pronto } from "./ricordo.js";
 import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
@@ -280,11 +281,14 @@ const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.
 let cercaT; document.addEventListener("input", (ev) => { const k = ev.target.dataset?.i; if (!k) return; clearTimeout(cercaT); cercaT = setTimeout(() => Ge.cambi[k]?.("", ev.target), ev.target.dataset.subito ? 0 : 140); });
 for (const t of ["input", "change"]) document.addEventListener(t, (ev) => { if ((t === "input") === (ev.target.type === "range")) alCambio(ev.target); });
 // se la pagina si ridisegna mentre si sceglie il video, la scelta non deve andare persa
+let inPrestito = null;
 // Tornando dalla galleria il telefono ci mette qualche secondo a passare un video grande: intanto lo si dice
 document.addEventListener("click", (ev) => {
-  const x = ev.target; if (!x.matches?.("input[type=file][data-c]")) return; let via = false, t;
-  const finito = () => { if (via) return; via = true; clearTimeout(t); document.removeEventListener("visibilitychange", torna); removeEventListener("focus", torna); $("prende")?.remove(); }, torna = () => { if (via || document.hidden || $("prende")) return; clearTimeout(t); t = setTimeout(() => { if (via) return; document.body.insertAdjacentHTML("beforeend", `<div id="prende" role="status"><span><i class="girino"></i>Prendo il video</span></div>`); setTimeout(finito, 45000); }, 350); };
-  document.addEventListener("visibilitychange", torna); addEventListener("focus", torna); x.addEventListener("change", finito, { once: true }); x.addEventListener("cancel", finito, { once: true });
+  const x = ev.target; if (!x.matches?.("input[type=file][data-c]")) return; let via = false, t; const video = x.accept.startsWith("video"), dal = Date.now();
+  // il campo resta in mano nostra finche' il telefono non risponde, anche se intanto la pagina si ridisegna. Lo schermo resta acceso: se si spegne, l'iPhone smette di preparare il video
+  inPrestito = x; if (video) { segnaVideo("scelgo"); acceso(true); }
+  const finito = () => { if (via) return; via = true; clearTimeout(t); document.removeEventListener("visibilitychange", torna); removeEventListener("focus", torna); $("prende")?.remove(); }, torna = () => { if (via || document.hidden || $("prende")) return; clearTimeout(t); t = setTimeout(() => { if (via) return; document.body.insertAdjacentHTML("beforeend", `<div id="prende" role="status"><span><i class="girino"></i><b>Prendo il video${iphone() ? "<small>Se è lungo ci mette un po'</small>" : ""}</b></span></div>`); $("prende").onclick = finito; setTimeout(finito, iphone() ? 6e5 : 45000); }, 350); };
+  document.addEventListener("visibilitychange", torna); addEventListener("focus", torna); x.addEventListener("change", finito, { once: true }); x.addEventListener("cancel", () => { finito(); if (!video) return; const sec = Math.round((Date.now() - dal) / 1000); segnaVideo("vuoto", { sec }); if (!J.attivo) acceso(false); if (iphone() && sec > 25 && !$("sopra").firstChild) foglio(foglioIphone(true)); }, { once: true });
   x.onchange = () => { finito(); if (!x.isConnected) alCambio(x); };
 });
 const INVIO = { ...L.invio, "nuovo-g": null };
@@ -305,7 +309,9 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
   await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
   const s = (S.store = await apri());
   S.mio = await s.mio();
-  s.linea = (si) => { if (S.scollegato === !si) return; S.scollegato = !si; if (!fermo()) disegna(); };
+  // L'accesso puo' cambiare da un'altra parte (un codice, un aiuto dal gestionale): la lega giusta arriva da sola, senza riaprire
+  let altrove = ""; const accesso = async () => { const m = await s.mio(), k = m?.lega && S.mio.lega && m.lega !== S.mio.lega ? `${m.lega}/${m.io}` : ""; if (!k || k !== altrove) { altrove = k; return; } if (!fermo()) { altrove = ""; S.mio = m; await s.rinfresca?.().catch(() => {}); cambiato(); disegna(); } };
+  s.linea = (si) => { if (si && s.modo === "server") accesso().catch(() => {}); if (S.scollegato === !si) return; S.scollegato = !si; if (!fermo()) disegna(); };
   s.rifiuto = (x) => nota(x?.message || "Non salvato, riprova");
   let pronte = 0, vistiAl = Date.now();
   await new Promise((ok) => {

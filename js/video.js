@@ -12,37 +12,46 @@ const aspetta = (el, ev, ms, msg) => new Promise((ok, no) => {
   el.addEventListener(ev, bene); el.addEventListener("error", male);
 });
 
-// Il lettore veloce si usa solo se da' le stesse immagini del video vero
+// Il lettore veloce si usa solo se da' le stesse immagini del video vero. Se e' il video vero che non si muove, o da' solo nero, si crede al lettore
 async function stesse(s, l) {
-  const c = Object.assign(document.createElement("canvas"), { width: 48, height: 27 }), g = c.getContext("2d", { willReadFrequently: true }), px = (v) => { g.drawImage(v, 0, 0, 48, 27); return g.getImageData(0, 0, 48, 27).data; };
+  const c = Object.assign(document.createElement("canvas"), { width: 48, height: 27 }), g = c.getContext("2d", { willReadFrequently: true }), px = (v) => { g.clearRect(0, 0, 48, 27); g.drawImage(v, 0, 0, 48, 27); return g.getImageData(0, 0, 48, 27).data; };
+  const luce = (d) => { let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4) / 3; };
   for (const t of [Math.min(4, s.durata * 0.3), s.durata * 0.7]) {
     let mio = null; const manca = await l.scorri([t], (_, v) => { mio = v.videoWidth === s.w && v.videoHeight === s.h ? px(v) : null; }); if (manca.length || !mio) return false;
-    await s.vaiVideo(t); const suo = px(s.el); let d = 0; for (let i = 0; i < suo.length; i++) d += Math.abs(suo[i] - mio[i]); if (d / suo.length > 12) return false;
+    try { await s.vaiVideo(t); } catch { return "solo"; }
+    const suo = px(s.el); if (luce(suo) < 3 && luce(mio) > 12) return "solo"; let d = 0; for (let i = 0; i < suo.length; i++) d += Math.abs(suo[i] - mio[i]); if (d / suo.length > 12) return false;
   }
   return true;
 }
+const GUASTO = "Il browser non riesce ad aprire questo video. Se viene da un iPhone, in Impostazioni, Fotocamera, Formati scegli Più compatibile, oppure prova da un altro browser.";
 export class Sorgente {
-  // gemello = lo stesso video gia' aperto da un'altra parte: il lettore c'e' gia' e si sa se va bene
+  // gemello = lo stesso video gia' aperto da un'altra parte: il lettore c'e' gia' e si sa se va bene. Il video del browser allora si accende solo se serve: sul telefono pesa
   static async apri(file, gemello) {
-    const s = new Sorgente();
-    s.file = file; s.url = URL.createObjectURL(file);
-    const v = (s.v = s.el = document.createElement("video"));
-    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = s.url;
-    const guasto = "Il browser non riesce ad aprire questo video. Se viene da un iPhone, in Impostazioni, Fotocamera, Formati scegli Più compatibile, oppure prova da un altro browser.";
-    await aspetta(v, "loadedmetadata", 30000, guasto);
-    if (!v.videoWidth) { s.chiudi(); throw new Error(guasto); }
-    s.w = v.videoWidth; s.h = v.videoHeight; s.durata = v.duration;
-    await s.vaiVideo(Math.min(1, s.durata / 2)).catch(() => { s.chiudi(); throw new Error(guasto); });
-    if (gemello) s.lettore = gemello.lettore; else try { const l = await Lettore.apri(file); if (l && (await stesse(s, l))) s.lettore = l; } catch (x) { console.warn("lettore", x?.message || x); }
+    const s = new Sorgente(); s.file = file; s.url = URL.createObjectURL(file);
+    if (gemello?.lettore && !gemello.lettore.guasto) { const { w, h, durata, lettore, solo } = gemello; return Object.assign(s, { w, h, durata, lettore, solo }); }
+    // Due strade insieme, il video del browser e il nostro lettore: ne basta una. Se il nostro legge bene, l'altro lo si aspetta solo qualche secondo
+    const nostro = gemello ? Promise.resolve(null) : Lettore.apri(file).then(async (l) => (l && (await l.prova()) ? l : null)).catch((x) => { console.warn("lettore", x?.message || x); return null; });
+    const suo = s.accendi().then(() => true, (x) => { console.warn("video", x?.message || x); return false; });
+    const va = await Promise.race([suo, nostro.then((l) => (l ? new Promise((ok) => setTimeout(() => ok(false), 7000)) : suo))]), l = await nostro;
+    if (!va && !l) { s.chiudi(); throw new Error(GUASTO); }
+    const uguali = l && va ? await stesse(s, l).catch(() => false) : "solo"; if (l && uguali) s.lettore = l;
+    if (l && uguali === "solo") { s.spegniVideo(); s.solo = true; s.w = l.w; s.h = l.h; s.durata = l.durata; await s.vai(Math.min(1, s.durata / 2), 1.1); }
     return s;
   }
+  // Il video del browser
+  async accendi() {
+    const v = (this.el = document.createElement("video")); this.v ??= v; v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = this.url; v.load();
+    await aspetta(v, "loadedmetadata", 30000, GUASTO); if (!v.videoWidth) throw new Error(GUASTO);
+    this.w ??= v.videoWidth; this.h ??= v.videoHeight; this.durata ??= v.duration; await this.vaiVideo(Math.min(1, this.durata / 2));
+  }
+  spegniVideo() { const v = this.el; if (!v) return; if (this.v === v) this.v = null; this.el = null; v.removeAttribute("src"); v.load(); }
   // Sposta il video all'istante t: poi this.v e' quello da disegnare. largo = quanto si puo' sbagliare per fare prima
   async vai(t, largo = 0) {
     const x = Math.max(0, Math.min(this.durata - 0.05, t));
     if (this.lettore && !this.lettore.guasto) { let f = null; await this.lettore.scorri([x], (_, v) => { f = v.clone ? Object.assign(v.clone(), { videoWidth: v.videoWidth, videoHeight: v.videoHeight }) : v; }, largo); if (f) { if (this.v !== f) this.lascia(); this.v = f; return; } }
     await this.vaiVideo(t); this.lascia(); this.v = this.el;
   }
-  lascia() { if (this.v !== this.el) this.v?.close?.(); }
+  lascia() { if (this.v && this.v !== this.el) this.v.close?.(); }
   // Passa tanti istanti di fila: fai(i, fotogramma) disegna subito
   async scorri(tempi, fai, largo = 0) {
     let resta = tempi.map((_, i) => i); if (this.lettore && !this.lettore.guasto) resta = await this.lettore.scorri(tempi, fai, largo);
@@ -51,13 +60,14 @@ export class Sorgente {
   // Fino a che punto ci si accontenta del fotogramma intero piu' vicino: i telefoni ne mettono uno al secondo
   get largo() { const p = this.lettore?.passo ?? 9; return p <= 1.05 ? 0.55 : 0.2; }
   async vaiVideo(t) {
-    const v = this.el, x = Math.max(0, Math.min(this.durata - 0.05, t));
+    const x = Math.max(0, Math.min(this.durata - 0.05, t)), msg = `Il video si è bloccato al minuto ${mmss(x)}`; if (this.solo) throw new Error(msg); if (!this.el) await this.accendi(); const v = this.el; if (!v) throw new Error(msg);
     if (Math.abs(v.currentTime - x) < 0.004 && v.readyState >= 2) return;
-    const p = aspetta(v, "seeked", 20000, `Il video si è bloccato al minuto ${mmss(x)}`);
+    // certi iPhone non preparano le immagini finche' il video non parte: se tarda gli si da' una spinta
+    const p = aspetta(v, "seeked", 20000, msg), spinta = setTimeout(() => v.play().then(() => v.pause(), () => {}), 2500);
     v.currentTime = x;
-    await p;
+    try { await p; } finally { clearTimeout(spinta); }
   }
-  chiudi() { this.lascia(); this.v = this.el; this.el.removeAttribute("src"); this.el.load(); URL.revokeObjectURL(this.url); }
+  chiudi() { this.lascia(); this.v = null; this.spegniVideo(); URL.revokeObjectURL(this.url); }
 
   // area in percentuale: { su, giu, sx, dx }
   ritaglio(area) {

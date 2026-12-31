@@ -4,6 +4,7 @@ import { tema, scegliTema, buio } from "./tema.js";
 import { suoni, scegliSuoni, suona } from "./suoni.js";
 import { leggi, scrivi, togli } from "./ricordo.js";
 import { guscio, vibra, scegliVibra, chiedi, barraScura, tocco, daSchermata } from "./telefono.js";
+import { rigaVideo } from "./arrivo.js";
 import { personaggio, vestito, pezzo, anteprima } from "./skin.js";
 import { strati, COLORI, tintaDi, luminoso } from "./muovi.js";
 import { aggiorna } from "./aggiorna.js";
@@ -63,7 +64,7 @@ export const azioni = {
     for (const k of ["padel-animazioni", "padel-suoni", "padel-vibra", "padel-tema"]) togli(k); app.chiudi(); app.vai("home"); app.disegna(); app.nota("Dati eliminati");
   },
   imSegnala() { app.foglio(testa("Segnala un problema", `<p class="m">Cosa è successo e in quale schermata.</p><textarea id="im-testo" rows="5" maxlength="1000" aria-label="Cosa non va" placeholder="Per esempio, in classifica non vedo l'ultima partita"></textarea>${bt("Continua nella posta", "imSegnalaSi", "v largo", "manda")}`)); },
-  imSegnalaSi() { const t = $("im-testo").value.trim(); if (t.length < 3) return app.nota("Scrivi cosa non va"); const m = /\(([^)]*)\)/.exec(navigator.userAgent)?.[1] || ""; app.chiudi(); location.href = `mailto:pitcheyeinfo@gmail.com?subject=${encodeURIComponent("PitchEye Padel, un problema")}&body=${encodeURIComponent(`${t}\n\nTelefono: ${m}\nApp: ${guscio ? "installata" : daSchermata() ? "schermata Home" : "sito"}, ${versione()}`)}`; },
+  imSegnalaSi() { const t = $("im-testo").value.trim(); if (t.length < 3) return app.nota("Scrivi cosa non va"); const m = /\(([^)]*)\)/.exec(navigator.userAgent)?.[1] || ""; app.chiudi(); location.href = `mailto:pitcheyeinfo@gmail.com?subject=${encodeURIComponent("PitchEye Padel, un problema")}&body=${encodeURIComponent(`${t}\n\nTelefono: ${m}\nApp: ${guscio ? "installata" : daSchermata() ? "schermata Home" : "sito"}, ${versione()}\n${rigaVideo()}`)}`; },
   async imAggiorna() { app.nota("Cerco aggiornamenti"); try { const r = await aggiorna(() => true); app.nota(r === "apk" ? "C'è una nuova app da scaricare" : r === "fatto" ? "Aggiorno" : "Hai già l'ultima versione"); if (r === "apk") app.vai("home"); } catch { app.nota("Senza rete, riprova"); } },
 };
 export { suona };

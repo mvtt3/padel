@@ -54,7 +54,13 @@ export class Lettore {
     if (!l.chiavi.length || l.chiavi[0] !== 0) return null;
     // i telefoni mettono un fotogramma intero al secondo circa: bastano quelli, senza aprire gli altri
     const passi = l.chiavi.slice(1).map((k, i) => q.quando[k] - q.quando[l.chiavi[i]]).sort((a, b) => a - b); l.passo = passi.length ? passi[Math.floor(passi.length * 0.9)] : 1e9;
+    const u = q.quando[l.ordine[q.n - 1]]; l.durata = u + Math.max(0.01, u - q.quando[l.ordine[q.n - 2]]);
     return l;
+  }
+  // Un fotogramma vero, per sapere se legge davvero e quanto e' grande l'immagine
+  async prova(ms = 12000) {
+    let m = null; const manca = await Promise.race([this.scorri([Math.min(1, this.durata / 2)], (_, v) => { m = [v.videoWidth, v.videoHeight]; }, 1.1), new Promise((ok) => setTimeout(() => ok(null), ms))]);
+    if (!manca || manca.length || !m?.[0]) return false; [this.w, this.h] = m; return true;
   }
   // il fotogramma che si vede all'istante t
   a(t) { let a = 0, b = this.n - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.quando[this.ordine[m]] <= t + 0.002) a = m; else b = m - 1; } return this.ordine[a]; }
