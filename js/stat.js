@@ -94,6 +94,8 @@ export function somma(lista) {
   }
   return r;
 }
+// Il risultato letto dalla parte di chi guarda: chi ha vinto legge i suoi game per primi
+export const visto = (r, c) => (c === "B" ? String(r).replace(/(\d+)-(\d+)/g, "$2-$1") : r);
 export const perc = (a, b) => (b ? Math.round((100 * a) / b) : null);
 
 // ---------- l'overall ----------

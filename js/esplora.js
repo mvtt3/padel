@@ -144,8 +144,10 @@ export const azioni = {
 // ---------- com'e' andata, senza grafici da decifrare ----------
 const N = ["", "un", "due", "tre", "quattro", "cinque", "sei", "sette", "otto"];
 export function racconto(passi) {
-  const set = []; for (const p of passi) if (p.evento.game) (set[p.set - 1] ??= []).push({ c: p.evento.game, brk: !p.tb && p.serve !== p.evento.game, tb: !!p.tb });
-  return set.filter(Boolean).map((l) => {
+  const set = [], pt = []; for (const p of passi) { (pt[p.set - 1] ??= { A: 0, B: 0, tb: true })[p.vince]++; if (!p.tb) pt[p.set - 1].tb = false; if (p.evento.game) (set[p.set - 1] ??= []).push({ c: p.evento.game, brk: !p.tb && p.serve !== p.evento.game, tb: !!p.tb }); }
+  return set.map((l, i) => l && [l, pt[i]]).filter(Boolean).map(([l, q]) => {
+    // il super tie-break al posto del terzo set si racconta a punti
+    if (q.tb && l.length === 1) return { giri: [{ c: l[0].c, a: q.A, b: q.B }], W: l[0].c, a: q.A, b: q.B, dice: "Super tie-break", corto: true };
     let a = 0, b = 0; const giri = l.map((x) => { x.c === "A" ? a++ : b++; return { ...x, a, b }; }), W1 = a === b ? null : a > b ? "A" : "B", io = (x) => (W1 === "A" ? [x.a, x.b] : [x.b, x.a]); let fila = 0; for (let i = l.length - 1; i >= 0 && l[i].c === W1; i--) fila++;
     const sotto = W1 ? Math.max(0, ...giri.map((x) => io(x)[1] - io(x)[0])) : 0, avanti = W1 && giri.every((x) => io(x)[0] >= io(x)[1]), pr = giri[l.length - fila - 1], da = pr ? io(pr).join("-") : "0-0";
     const dice = !W1 ? `${a} pari` : fila >= 3 && fila < l.length ? `Da ${da}, ${N[fila] || fila} game di fila` : fila === l.length ? "Senza perdere un game" : sotto >= 2 ? "In rimonta" : avanti ? "Sempre avanti" : "Combattuto fino alla fine"; return { giri, W: W1, a, b, dice };
@@ -153,6 +155,6 @@ export function racconto(passi) {
 }
 export function andata(passi, coppie, volti) {
   const l = racconto(passi); if (!l.length) return "";
-  return `<section class="carta pila andata"><h3>Com'è andata</h3>${l.map((s, i) => `<div class="pila" style="gap:10px"><p class="riga tra"><b>${l.length > 1 ? `Set ${i + 1}: ` : ""}${s.dice}</b><b class="n">${s.a}-${s.b}</b></p><div class="scala" style="--n:${s.giri.length}">${["A", "B"].map((c) => `<span class="volti">${volti(c)}</span>${s.giri.map((x) => `<i class="${x.c === c ? `si ${c.toLowerCase()} ${x.brk ? "brk" : ""}` : ""}">${x.c === c ? (c === "A" ? x.a : x.b) : ""}</i>`).join("")}`).join("")}</div></div>`).join("")}<p class="m leg"><span><i class="a"></i><span class="troncata">${coppie[0]}</span></span><span><i class="b"></i><span class="troncata">${coppie[1]}</span></span></p>${l.some((s) => s.giri.some((x) => x.brk)) ? `<p class="m leg"><span><i class="k"></i>Vinto mentre servivano gli altri</span></p>` : ""}</section>`;
+  return `<section class="carta pila andata"><h3>Com'è andata</h3>${l.map((s, i) => `<div class="pila" style="gap:10px"><p class="riga tra"><b>${l.length > 1 && !s.corto ? `Set ${i + 1}: ` : ""}${s.dice}</b><b class="n">${s.a}-${s.b}</b></p><div class="scala" style="--n:${s.giri.length}">${["A", "B"].map((c) => `<span class="volti">${volti(c)}</span>${s.giri.map((x) => `<i class="${x.c === c ? `si ${c.toLowerCase()} ${x.brk ? "brk" : ""}` : ""}">${x.c === c || s.corto ? (c === "A" ? x.a : x.b) : ""}</i>`).join("")}`).join("")}</div></div>`).join("")}<p class="m leg"><span><i class="a"></i><span class="troncata">${coppie[0]}</span></span><span><i class="b"></i><span class="troncata">${coppie[1]}</span></span></p>${l.some((s) => s.giri.some((x) => x.brk)) ? `<p class="m leg"><span><i class="k"></i>Vinto mentre servivano gli altri</span></p>` : ""}</section>`;
 }
 export { perc };

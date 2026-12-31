@@ -129,7 +129,7 @@ export async function pubblica(m) {
   const testi = {}, novita = {};
   m.giocatori.forEach((id, g) => {
     if (!dopo[id]) return;
-    testi[id] = `${esito(g)} ${t.risultato}, voto ${t.giocatori[g].voto.toFixed(1).replace(".", ",")}${t.mvp === g ? ". MVP della partita" : ""}`;
+    testi[id] = `${esito(g)} ${St.visto(t.risultato, g < 2 ? "A" : "B")}, voto ${t.giocatori[g].voto.toFixed(1).replace(".", ",")}${t.mvp === g ? ". MVP della partita" : ""}`;
     const pm = Object.fromEntries(St.medaglie(prima[id]).map((x) => [x.id, x.livello]));
     const nuove = St.medaglie(dopo[id]).filter((x) => x.livello > pm[x.id]).map((x) => `${x.nome} ${St.LIVELLI[x.livello]}`);
     const l0 = St.livelloPass(St.puntiPass(prima[id], st, gio(id)?.x2)).livello, l1 = St.livelloPass(St.puntiPass(dopo[id], st, gio(id)?.x2)).livello;

@@ -26,7 +26,7 @@ export function armadietto() {
   const g = io(); if (!g) return null;
   const tutte = intere(); if (A.parte === "skin" && !tutte.length) A.parte = "testa";
   const v = adesso(), rac = A.parte === "pala", skin = A.parte === "skin", nota = skin ? { nome: "Skin" } : K.PARTI.find((p) => p.id === A.parte), si = sporco(); A.davanti ??= v[A.parte];
-  const l = skin ? [] : miei(A.parte).sort((a, b) => (b.id === A.davanti) - (a.id === A.davanti) || GRADO[b.rarita] - GRADO[a.rarita]), altri = K.PEZZI.filter((p) => p.parte === A.parte && !K.possiede(g, p)).length, pala = v.pala && K.pezzo(v.pala);
+  const l = skin ? [] : miei(A.parte).sort((a, b) => (b.id === A.davanti) - (a.id === A.davanti) || GRADO[b.rarita] - GRADO[a.rarita]), pala = v.pala && K.pezzo(v.pala);
   const tasto = (id) => { const p = v[id] && K.pezzo(v[id]), n = id === "skin" ? "Skin complete" : K.PARTI.find((x) => x.id === id).nome, on = id === A.parte; return `<button role="tab" aria-selected="${on}" aria-label="${n}" class="arm-t ${p ? p.rarita : "vuoto"} ${on ? "on" : ""}" data-f="armParte:${id}">${p ? K.anteprima(p, tinta(v, p.id)) : icona(IC[id])}</button>`; };
   const palco = rac
     ? `<section class="palco di-rac ${pala?.rarita || "niente"}">${pala ? raggi("ps", pala.rarita === "leggendario") : ""}<span class="terra"></span><button class="arm-p ${A.molla ? "molla" : ""}" data-f="armTocca" aria-label="Il personaggio">${K.personaggio(v)}</button>${pala ? `<span class="gran-r ${A.molla ? "molla" : ""}">${K.anteprima(pala, tinta(v, pala.id))}</span><span class="nome-r"><b class="d">${e(pala.nome)}</b>${fascia(pala.rarita)}</span>` : `<span class="nome-r"><b class="d">Senza racchetta</b><small>Scegline una qui sotto</small></span>`}${colori(v)}</section>`
@@ -36,8 +36,7 @@ export function armadietto() {
   <div class="segm" role="tablist"><button role="tab" aria-selected="${!rac}" class="${rac ? "" : "on"}" data-f="armLato:">${icona("maglia", "p")}Vestiti</button><button role="tab" aria-selected="${rac}" class="${rac ? "on" : ""}" data-f="armLato:1">${icona("pala", "p")}Racchette</button></div>
   ${palco}
   <div class="arm-h"><h2>${rac ? "Racchette" : nota.nome}</h2><span class="cont">${skin ? tutte.length : l.length}</span><span class="f1"></span>${rac ? `<button class="tiene ${pala ? "on" : ""}" role="switch" aria-checked="${!!pala}" data-f="armTieni">In mano<i></i></button>` : nota.vuota && v[A.parte] ? bt("Togli", "armMetti:", "s", "chiudi") : ""}</div></div>
-  <section class="arm-g ${rac ? "di-rac" : skin ? "di-skin" : ""}" aria-label="${nota.nome}">${griglia}</section>
-  ${altri && !skin ? `<a class="carta riga porta" href="#negozio"><i class="bollo">${icona("borsa")}</i><span class="f1"><b>${altri === 1 ? "Ne manca uno" : `Ne mancano ${altri}`}</b><small>Arrivano nello shop e nel pass</small></span>${icona("avanti", "p")}</a>` : ""}</div>`;
+  <section class="arm-g ${rac ? "di-rac" : skin ? "di-skin" : ""}" aria-label="${nota.nome}">${griglia}</section></div>`;
 }
 const ridisegna = (molla = false) => { A.molla = molla; app.disegna(); A.molla = false; };
 function prova(v, bello) { A.bozza = uguali(v, K.vestito(io())) ? null : v; tocco(); ridisegna(true); if (bello && !calma()) { const b = document.querySelector(".arm-p")?.getBoundingClientRect(); if (b) stelle({ x: b.left + b.width / 2, y: b.top + b.height * 0.5 }, 130, 12); } }
