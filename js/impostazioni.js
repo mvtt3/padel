@@ -4,8 +4,10 @@ import { tema, scegliTema, buio } from "./tema.js";
 import { suoni, scegliSuoni, suona } from "./suoni.js";
 import { leggi, scrivi, togli } from "./ricordo.js";
 import { guscio, vibra, scegliVibra, chiedi, barraScura, tocco, daSchermata } from "./telefono.js";
-import { personaggio } from "./skin.js";
+import { personaggio, vestito, pezzo, anteprima } from "./skin.js";
+import { strati, COLORI, tintaDi, luminoso } from "./muovi.js";
 import { aggiorna } from "./aggiorna.js";
+import { vaiA } from "./armadietto.js";
 import { e, bt, icona, intesta, scelte } from "./ui.js";
 let app; export const collega = (a) => { app = a; };
 const $ = (id) => document.getElementById(id);
@@ -14,16 +16,23 @@ const LATI = [["destra", "Destra"], ["sinistra", "Sinistra"], ["tutti", "Tutti e
 // Animazioni: di suo decide l'app guardando se il telefono fatica. Chi sceglie a mano ha ragione lui
 export const animazioni = () => leggi("padel-animazioni");
 export function applicaAnimazioni() { const a = animazioni(), c = document.documentElement.classList; c.toggle("ferme", a === "no"); if (a === "si") c.remove("lento"); }
-const link = (ic, t, s, f, va = "", tono = "") => `<${va ? "a" : "button"} class="im-r ${tono}" ${va ? `href="#${va}"` : ""} ${f ? `data-f="${f}"` : ""}><i class="q">${icona(ic)}</i><span class="f1"><b>${t}</b>${s ? `<small>${s}</small>` : ""}</span>${icona("avanti", "p")}</${va ? "a" : "button"}>`;
-const leva = (ic, t, s, f, si) => `<button class="im-r" role="switch" aria-checked="${si}" data-f="${f}"><i class="q">${icona(ic)}</i><span class="f1"><b>${t}</b><small>${s}</small></span><i class="leva" aria-hidden="true"></i></button>`;
+// ogni riga ha il suo colore, cosi' si trova a colpo d'occhio
+const QC = { volume: "#3d8bd9", musica: "#d9478f", vibra: "#f0782a", scintille: "#8557ec", campana: "#e5412d", gente: "#1597a6", condividi: "#2e9e5b", scambia: "#3d6af0", telefono: "#1597a6", pannello: "#3a322a", grafico: "#7d9604", bilancia: "#f0782a", scudo: "#2e9e5b", libro: "#3d8bd9", scrivi: "#d9478f" };
+const q = (ic) => `<i class="q" ${QC[ic] ? `style="--q:${QC[ic]}"` : ""}>${icona(ic)}</i>`;
+const link = (ic, t, s, f, va = "", tono = "") => `<${va ? "a" : "button"} class="im-r ${tono}" ${va ? `href="#${va}"` : ""} ${f ? `data-f="${f}"` : ""}>${q(ic)}<span class="f1"><b>${t}</b>${s ? `<small>${s}</small>` : ""}</span>${icona("avanti", "p")}</${va ? "a" : "button"}>`;
+const leva = (ic, t, s, f, si) => `<button class="im-r" role="switch" aria-checked="${si}" data-f="${f}">${q(ic)}<span class="f1"><b>${t}</b><small>${s}</small></span><i class="leva" aria-hidden="true"></i></button>`;
 const gruppo = (t, r) => `<section class="im-g"><span class="lab">${t}</span><div class="carta">${r.filter(Boolean).join("")}</div></section>`;
 const accesi = () => TIPI.filter(([k]) => !S.mio.spenti?.[k]).length;
 export function versione() { const v = document.querySelector('meta[name="versione"]')?.content || ""; const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(v); return m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}, ${m[4]}:${m[5]}` : "di prova"; }
 
 export function impostazioni() {
   const g = io(), l = lega(), solo = daSolo(), p = suoni(), an = animazioni() !== "no";
-  return intesta("Impostazioni", "profilo") + `<main class="impo"><section class="im-eroe"><a class="im-p" href="#armadietto" aria-label="Modifica il personaggio">${personaggio(g.skin)}</a><div class="im-t"><h2>${e(g.nome)}</h2><span class="et">Overall ${car()[g.id]?.ovr ?? "-"}</span><a class="bt s" href="#armadietto">${icona("maglia", "p")}Modifica</a>${solo ? "" : `<a class="bt s vetro" href="#profilo-${g.id}">${icona("tu", "p")}Come ti vedono</a>`}</div></section>
-  <section class="im-g"><span class="lab">Il tuo giocatore</span><div class="im-q">${[["imNome", "Nome", g.nome], ["imLato", "Lato del campo", nome(LATI, g.lato)], ["imMano", "Mano", nome(MANI, g.mano)]].map(([f, t, v]) => `<button data-f="${f}"><small>${t}</small><b>${e(v)}</b></button>`).join("")}<a href="#armadietto"><small>Personaggio</small><b>Armadietto</b></a></div></section>
+  const v = vestito(g), tinta = tintaDi(g, pezzo(v.maglia).d.c), ovr = car()[g.id]?.ovr, pala = v.pala && pezzo(v.pala), lato = (x) => (g.lato === x || g.lato === "tutti" ? "on" : "");
+  // il campo visto dall'alto, con acceso il lato dove gioca
+  const campino = `<svg class="im-campo" viewBox="0 0 64 44" aria-hidden="true"><rect class="${lato("sinistra")}" x="3" y="16" width="29" height="25"/><rect class="${lato("destra")}" x="32" y="16" width="29" height="25"/><path d="M3 3H61V41H3ZM3 16H61M32 16V41"/></svg>`;
+  const tasto = (c, f, t, val, dis) => `<${f ? "button" : "a"} class="im-b ${c}" ${f ? `data-f="${f}"` : `href="#armadietto"`}><span class="riga tra">${dis}<i class="mt">${icona(f ? "matita" : "avanti", "p")}</i></span><span><small>${t}</small><b>${e(val)}</b></span></${f ? "button" : "a"}>`;
+  return intesta("Impostazioni", "profilo") + `<main class="impo"><section class="im-eroe" data-holo="${luminoso(tinta) ? "chiara" : "scura"}" style="--tinta:${tinta}">${strati}${ovr ? `<span class="fantasma n" aria-hidden="true">${ovr}</span>` : ""}<div class="im-t"><small>${ovr ? `Overall ${ovr}` : "La tua carta"}</small><h2 style="--ln:${Math.max(1, (g.nome || "").length / 11).toFixed(2)}">${e(g.nome)}</h2></div><a class="im-p" href="#armadietto" aria-label="Modifica il personaggio"><span class="para">${personaggio(g.skin)}</span></a><div class="im-a"><a class="bt chiaro" href="#armadietto">${icona("maglia")}Armadietto</a>${solo ? "" : `<a class="bt vetro" href="#profilo-${g.id}">${icona("tu")}Come ti vedono</a>`}</div><div class="im-c" role="radiogroup" aria-label="Colore della tua carta">${COLORI.map(([c, n]) => `<button role="radio" aria-checked="${c === tinta}" aria-label="${n}" style="--t:${c}" data-f="imCarta:${c}">${c === tinta ? icona("ok", "p") : ""}</button>`).join("")}</div></section>
+  <section class="im-g"><span class="lab">Il tuo giocatore</span><div class="im-q">${tasto("blu", "imNome", "Nome", g.nome, `<i class="ds">${icona("tu")}</i>`)}${tasto("verde", "imLato", "Lato del campo", nome(LATI, g.lato), campino)}${tasto("aran", "imMano", "Mano", nome(MANI, g.mano), `<i class="ds ${g.mano === "sinistra" ? "" : "gi"}">${icona("mano")}</i>`)}${tasto("viola", "", "Racchetta", pala ? pala.nome : "Senza", pala ? `<span class="im-pala">${anteprima(pala, v.tinte?.[pala.id])}</span>` : `<i class="ds">${icona("pala")}</i>`).replace('href="#armadietto"', 'href="#armadietto" data-f="imPala"')}</div></section>
   <section class="im-g"><span class="lab">Aspetto</span><div class="im-tema" role="radiogroup" aria-label="Tema">${[["chiaro", "Chiaro"], ["scuro", "Scuro"], ["auto", "Auto"]].map(([k, t]) => `<button role="radio" aria-checked="${tema() === k}" class="${tema() === k ? "on" : ""}" data-f="imTema:${k}"><span class="pv ${k}"><i></i><i></i><i></i></span><b>${t}</b></button>`).join("")}</div></section>
   ${gruppo("Preferenze", [leva("volume", "Suoni", "Quando tocchi i tasti", "imSuoni:effetti", p.effetti), leva("musica", "Musica", "Un sottofondo leggero", "imSuoni:musica", p.musica), leva("vibra", "Vibrazione", "Quando tocchi e vinci premi", "imVibra", vibra()), leva("scintille", "Animazioni", "Monete, badge e movimenti", "imAnima", an), link("campana", "Avvisi", `${accesi()} accesi su ${TIPI.length}`, "imAvvisi")])}
   ${gruppo(solo ? "Dove giochi" : "Lega", [link(solo ? "grafico" : "gente", e(l.nome), solo ? "Solo le tue partite" : admin() ? "Giocatori, nome e codice" : "Giocatori e codice", "", "lega"), solo ? "" : link("condividi", "Invita gli amici", "Con il codice", "copiaInvito"), link("scambia", "Cambia o aggiungi", spazi().length > 1 ? `Giochi in ${spazi().length} posti` : solo ? "Crea o entra in una lega" : "Un'altra lega, o da solo", "spazi"), solo ? "" : link("esci", "Esci dalla lega", "Le statistiche restano lì", "esciLega", "", "no")])}
@@ -37,6 +46,7 @@ const rimetti = () => { const y = scrollY; app.disegna(); scrollTo(0, y); };
 const salvato = (x) => x.then((si) => app.nota(si ? "Salvato" : "Su questo telefono non riesco a salvarlo"));
 export const azioni = {
   impostazioni() { app.chiudi(); app.vai("impostazioni"); },
+  async imCarta(c) { const x = salvaGiocatore({ ...io(), carta: c }); tocco(); rimetti(); await x; }, imPala() { app.vai("armadietto"); vaiA("pala"); app.disegna(); },
   imNome() { app.foglio(testa("Come ti chiami?", `<input id="io-nome" type="text" maxlength="24" value="${e(io().nome)}" aria-label="Nome">${bt("Salva", "ioNome", "v largo")}`)); },
   imLato() { app.foglio(testa("Da che lato giochi?", `<p class="m">Quello dove stai di solito quando rispondi.</p>${scelte("imLatoSi", LATI.map(([id, nome]) => ({ id, nome })), io().lato, "")}`)); }, async imLatoSi(v) { app.chiudi(); const x = salvaGiocatore({ ...io(), lato: v }); rimetti(); await x; },
   imMano() { app.foglio(testa("Con che mano giochi?", scelte("imManoSi", MANI.map(([id, nome]) => ({ id, nome })), io().mano, "c2"))); }, async imManoSi(v) { app.chiudi(); const x = salvaGiocatore({ ...io(), mano: v }); rimetti(); await x; },
