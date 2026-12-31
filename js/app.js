@@ -2,7 +2,7 @@ import * as St from "./stat.js";
 import * as K from "./skin.js";
 import { apri } from "./store.js";
 import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra, vibraApertura, acceso, iphone } from "./telefono.js";
-import { segnaVideo, foglioIphone } from "./arrivo.js";
+import { segnaVideo, foglioIphone, raccontaRimasto } from "./arrivo.js";
 import { pronto } from "./ricordo.js";
 import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
@@ -348,7 +348,7 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
       if (!S.arrivati[c]) { S.arrivati[c] = true; if (++pronte === COLL.length) ok(); } else if (!fermo()) disegna();
     }, () => { S.lento = true; ok(); if (!fermo()) disegna(); });
   });
-  disegna(); setTimeout(Rg.rimetti, 1200);
+  disegna(); setTimeout(Rg.rimetti, 1200); setTimeout(raccontaRimasto, 6000);
   if (Acc.ritorno) await Acc.finisci().catch(() => {}); ascoltaLink(Acc.daLink);
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
   tastoIndietro(() => { if (Ru.chiudi()) return true; if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");

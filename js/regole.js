@@ -220,12 +220,11 @@ export function partenze({ primo = null, vicini = null, singolo = false } = {}) 
 export function solidita(oss, cfg, part, esito, quali) {
   const r = {};
   for (const i of quali) {
-    const alt = arbitra(oss.map((o, k) => (k === i ? { ...o, certo: altra(esito.passi[i].vince) } : o)), cfg, part, { fascio: 60 });
-    const o = oss[i];
-    const q = esito.passi[i];
+    const o = oss[i], q = esito.passi[i], altri = oss.map((x, k) => (k === i ? { ...x, certo: altra(q.vince) } : x));
     const pv = Math.min(0.9999, Math.max(0.0001, q.vince === q.vicini ? o.vicini : 1 - o.vicini));
-    const lAlt = alt ? alt.l - L(0.9999) + L(1 - pv) : -Infinity;
-    r[i] = Math.round(100 / (1 + Math.exp(lAlt - esito.l)));
+    const conta = (fascio) => { const alt = arbitra(altri, cfg, part, { fascio }), lAlt = alt ? alt.l - L(0.9999) + L(1 - pv) : -Infinity; return Math.round(100 / (1 + Math.exp(lAlt - esito.l))); };
+    // Con poche strade aperte la migliore si puo' perdere, e un game a testa o croce sembrava sicuro: quello che pare sicuro si ricontrolla con la ricerca larga
+    r[i] = conta(60); if (r[i] >= 80) r[i] = conta(240);
   }
   return r;
 }

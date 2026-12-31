@@ -105,6 +105,7 @@ async function remoto() {
     rinfresca: () => giraOra(true).then((x) => { s.linea?.(true); return x; }),
     async invitoCapo() { return (await chiama("invitocapo")).codice; },
     annuncio: (tipo) => chiama("annuncio", { tipo }, { ms: 60000 }),
+    inciampo: (x) => chiama("inciampo", x), async inciampi() { return (await chiama("inciampi")).l; },
   };
   if (!s.uid) for (;;) { try { await giraOra(); break; } catch (e) { const p = document.querySelector("#app .m"); if (p) p.textContent = e.code === "rete" ? "Manca la rete, riprovo" : "Il server non risponde, riprovo"; await new Promise((ok) => setTimeout(ok, 3000)); } } else giraOra().catch(() => s.linea?.(false));
   ogni(); return s;

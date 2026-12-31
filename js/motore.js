@@ -5,6 +5,7 @@ import { conBatte } from "./regole.js";
 import { battitori, correggi } from "./mappe.js";
 import { Occhio } from "./occhio.js";
 import * as A from "./ai.js";
+import { racconta } from "./arrivo.js";
 import { Sorgente, Unita } from "./video.js";
 import { usa } from "./store.js";
 import { acceso, permessoAvvisi, avvisoTelefono, lavoroSfondo, fineSfondo } from "./telefono.js";
@@ -129,7 +130,7 @@ export async function lavora(m, lavoro, prova = false) {
     avvisoTelefono("Analisi finita", "Rispondi a qualche domanda e la partita è pronta");
     SVEGLIA.fatto(m.id, prova);
   } catch (err) {
-    if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
+    if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && !["video", "quota"].includes(err?.code)) racconta({ passo: "analisi", err: String(err?.reason || err?.code || err?.message || "").slice(0, 80), min: Math.round(durataTot(m) / 60) }); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
     if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");
     J.attivo = false; J.errore = err?.code === "cancelled" ? "Analisi in pausa. Tocca Riprendi quando vuoi, si riparte da qui." : A.messaggio(err);
     await conserva();

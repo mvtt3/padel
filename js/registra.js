@@ -6,6 +6,7 @@ import { righe } from "./inquadra.js";
 import { S, puoCaricare, quota, videoDi } from "./dati.js";
 import { e, bt, icona, intesta, durata, quando } from "./ui.js";
 import { nonAdmin } from "./lega.js";
+import { racconta } from "./arrivo.js";
 let app; export const collega = (a) => { app = a; };
 const $ = (id) => document.getElementById(id), K = "padel-registrate";
 const TIPI = ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4;codecs="avc1.4D0028,mp4a.40.2"', 'video/mp4;codecs="avc1.42E01E,opus"', "video/mp4"];
@@ -77,7 +78,7 @@ export async function apri() {
   R = { stato: "guardo", largo: false, vista: null, roll: 0 }; const mio = R; addEventListener("resize", posa); addEventListener("devicemotion", dritto); document.addEventListener("visibilitychange", torna);
   await gira(true); acceso(true); navigator.storage.persist?.().catch(() => {});
   const libero = await spazio(); if (R !== mio) return; mio.m = libero / alMinuto(MISURE.grande) < 100 ? MISURE.piccola : MISURE.grande; mio.minuti = Math.floor((libero * 0.95) / alMinuto(mio.m));
-  try { await accendi(); } catch (x) { if (R !== mio) return; const no = x?.name === "NotAllowedError"; await chiudi(); return no ? foglioPermesso() : foglioTelefono(); }
+  try { await accendi(); } catch (x) { if (R !== mio) return; const no = x?.name === "NotAllowedError"; if (!no) racconta({ passo: "registra", err: String(x?.name || x?.message || "").slice(0, 80) }); await chiudi(); return no ? foglioPermesso() : foglioTelefono(); }
   if (R !== mio) return; $("cam-s").innerHTML = mio.minuti < 240 ? `${mio.minuti < 60 ? `${mio.minuti} min` : `${Math.floor(mio.minuti / 60)} h${mio.minuti % 60 ? ` ${mio.minuti % 60}` : ""}`}<small>di spazio</small>` : ""; $("cam-r").disabled = false; cerca();
 }
 async function accendi(id) {

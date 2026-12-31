@@ -8,8 +8,8 @@ import { e, bt, icona, intesta, avatar, durata } from "./ui.js";
 let app; export const collega = (a) => { app = a; };
 const $ = (id) => document.getElementById(id), META = 0.95, SEC = 6;
 let Q = null;
-// Il conto da solo e' un po' ottimista, perche' ogni tanto in un game manca uno scambio o ce n'e' uno di troppo. Misurato su 8 set col giro vero dell'app: 80 vale 74, 91 vale 84, 96 vale 89, 99 vale 93
-const perc = (x) => Math.min(100, Math.round(100 * x * 0.935));
+// Il conto da solo e' un po' ottimista, perche' ogni tanto in un game manca uno scambio o ce n'e' uno di troppo. Misurato su 8 set col giro vero dell'app: 80 vale 77, 91 vale 88, 95 vale 93, 99 vale 97
+const perc = (x) => Math.min(100, Math.round(100 * x * 0.97));
 const salvo = (m) => { try { return giochi(m, tab(m).passi); } catch { return []; } };
 // La scheda che invita: quanti ne sono giusti adesso e quante clip servono
 export function invito(m) {
