@@ -15,6 +15,7 @@ import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { impronta, stessoVideo } from "./impronta.js";
+import { registrate, ancoraQui, prendi } from "./registra.js";
 import { sfondo } from "./telefono.js";
 import { e, bt, scelte, icona, intesta, avatar, barra, durata, quando, segnapunti } from "./ui.js";
 
@@ -74,8 +75,8 @@ const accesa = () => !S.store?.motori || S.store.motori.includes("anthropic") ||
 const scegli = (t, c = "") => `<label class="bt ${c}" for="f-video" tabindex="0">${icona("carica")}${t}</label><input id="f-video" type="file" accept="video/*" multiple hidden data-c="video">`;
 function video() {
   const m = C.a && partita(C.a), set = m ? videoDi(m).length : 0, recenti = m || C.mano ? [] : S.partite.filter((x) => puoToccare(x) && Date.now() - x.quando < 3 * 864e5 && x.stato !== "analisi" && videoDi(x).length && videoDi(x).length < 3 && (!tab(x).stato.vinta || x.corta)).sort((a, b) => b.quando - a.quando).slice(0, 2);
-  return `<section class="tic gial prendi">${INQUADRA}<h2>${m ? `Set ${set + 1}` : C.mano ? "Segna tu i punti" : "Carica la partita"}</h2><p>${m ? "Continua la partita di prima" : C.mano ? "Guardi il video e tocchi chi vince" : "Al resto penso io"}</p>${scegli("Scegli il video", "largo")}</section>${C.errore ? `<div class="carta riga">${icona("attento")}<p class="f1">${e(C.errore)}</p></div>` : cartaInterrotto()}
-  ${C.mano || m ? rigaIphone() : `<div class="tre-c">${[[icona("campo"), "Tutto il campo"], [RUOTA, "In orizzontale"], [icona("film"), "Un video a set"]].map(([i, t]) => `<span>${i}<b>${t}</b></span>`).join("")}</div>
+  return `<section class="tic gial prendi">${INQUADRA}<h2>${m ? `Set ${set + 1}` : C.mano ? "Segna tu i punti" : "Carica la partita"}</h2><p>${m ? "Continua la partita di prima" : C.mano ? "Guardi il video e tocchi chi vince" : "Al resto penso io"}</p>${m || C.mano ? "" : `<button class="bt largo" data-f="regInizia"><i class="reg-pal"></i>Registra ora</button>`}${scegli("Scegli il video", m || C.mano ? "largo" : "largo due-b")}</section>${C.errore ? `<div class="carta riga">${icona("attento")}<p class="f1">${e(C.errore)}</p></div>` : cartaInterrotto()}
+  ${C.mano || m ? rigaIphone() : `${registrate()}<div class="tre-c">${[[icona("campo"), "Tutto il campo"], [RUOTA, "In orizzontale"], [icona("film"), "Un video a set"]].map(([i, t]) => `<span>${i}<b>${t}</b></span>`).join("")}</div>
   ${recenti.map((x) => `<button class="carta riga porta" data-f="aggiungiSet:${x.id}"><i class="bollo">${icona("piu")}</i><span class="f1"><b>Aggiungi un set</b><small>${quando(x.quando)}, ${tab(x).risultato}</small></span>${icona("avanti", "p")}</button>`).join("")}
   <button class="carta riga porta" data-f="caricaMano"><i class="bollo">${icona("mano")}</i><span class="f1"><b>Segna tu i punti</b><small>Gratis, guardando il video</small></span>${icona("avanti", "p")}</button>
   <button class="carta riga porta" data-f="consigli"><i class="bollo">${icona("info")}</i><span class="f1"><b>Consigli per il video</b><small>${quotaRiga(true)}</small></span>${icona("avanti", "p")}</button>
@@ -128,7 +129,9 @@ export function analisi(id) {
 }
 
 // ---------- 4. le domande ----------
-export const chiedivideo = (id, testo = "Riapri il video", poi = "", c = "") => `<label class="bt largo ${c}" for="f-ap" tabindex="0">${icona("video")}${testo}</label><input id="f-ap" type="file" accept="video/*" multiple hidden data-c="riapri:${id}:${poi}">`;
+// Se la partita e' stata registrata con l'app il video e' ancora qui: si riapre da solo, senza cercarlo nella galleria
+const nomiVideo = (id) => videoDi(partita(id) || {}).map((v) => v.nome);
+export const chiedivideo = (id, testo = "Riapri il video", poi = "", c = "") => ancoraQui(nomiVideo(id)) ? bt(testo, `riapriReg:${id}:${poi}`, `largo ${c}`, "video") : `<label class="bt largo ${c}" for="f-ap" tabindex="0">${icona("video")}${testo}</label><input id="f-ap" type="file" accept="video/*" multiple hidden data-c="riapri:${id}:${poi}">`;
 export const riproduttore = (p, q = null) => `<div class="zona"><video id="clip" muted playsinline data-da="${q ? Math.max(0, q[0]) : Math.max(0, p.t - 1, p.fine - 9)}" data-a="${q ? q[1] : p.fine + 4}"></video></div><div class="riga" style="justify-content:center"><button class="chip" data-f="lento">Rallenta</button><button class="chip" data-f="daPrima">Fai vedere da prima</button></div>`;
 export function attaccaClip() {
   const v = $("clip"), u = V.sorgente; if (!v || !u) return;
@@ -254,6 +257,8 @@ export const cambi = {
   npt(k, el) { const x = secondi(el.value); if (Number.isFinite(x)) bozza.p[k] = x; },
   ep(k, el) { bozza.p[k] = el.value; },
 };
+// Un video appena registrato con l'app: stesso giro di quelli scelti dalla galleria
+export function arriva(files) { C?.parti.forEach((p) => p.chiudi()); C = nuovo(); app.vai("carica"); app.disegna(); return cambi.video("", { files }); }
 const dueParti = (a) => { const i = a.indexOf(":"); return [a.slice(0, i), a.slice(i + 1)]; };
 export const azioni = {
   annullaCarica() { C?.parti.forEach((p) => p.chiudi()); C = null; app.vai("home"); },
@@ -263,6 +268,7 @@ export const azioni = {
   caricaMano() { C?.parti.forEach((p) => p.chiudi()); C = nuovo(); C.mano = true; app.chiudi(); app.vai("carica"); app.disegna(); },
   notaVideo(i) { const n = C.parti[i].esame.note; app.foglio(`<h2>${n.length === 1 ? e(n[0][0]) : "Questo video si può migliorare"}</h2>${n.map(([t, s]) => `${n.length > 1 ? `<h3>${e(t)}</h3>` : ""}<p class="m">${e(s)}</p>`).join("")}<p class="m">Puoi andare avanti lo stesso, oppure scegliere un altro video.</p><div class="riga">${bt("Cambia video", `viaVideo:${i}`, "f1")}${bt("Va bene così", "chiudi", "v f1")}</div>`); },
   apriGia(id) { const m = partita(id); azioni.annullaCarica(); app.chiudi(); app.vai(m.stato === "analisi" ? `analisi-${id}` : m.stato === "domande" ? `domande-${id}` : `partita-${id}`); },
+  async riapriReg(arg) { await cambi.riapri(arg, { files: await prendi(nomiVideo(arg.split(":")[0])) }); },
   aiutoIphone() { app.foglio(foglioIphone()); },
   consigli() { app.foglio(`<div class="riga tra"><h2>Consigli per il video</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><div class="carta consigli">${CONSIGLI.map(([i, t, d], k) => `<div class="riga ${k ? "" : "uno"}"><i>${i ? icona(i) : RUOTA}</i><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div><p class="m">Sono consigli, non regole: va bene il telefono che hai. Se il video ha un problema te lo dico prima di iniziare.</p><p class="m">${quotaRiga()}</p>`); },
   ...CG.azioni, opzioni() { app.foglio(foglioOpzioni()); },

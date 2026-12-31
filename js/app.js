@@ -24,6 +24,7 @@ import * as Ex from "./esplora.js";
 import * as Gr from "./grafici.js";
 import * as Mu from "./muovi.js";
 import * as Or from "./organizza.js";
+import * as Rg from "./registra.js";
 import * as No from "./notifiche.js";
 import * as Bd from "./badge.js";
 import * as Gu from "./guida.js";
@@ -103,7 +104,7 @@ const rigaGio = (g, pos, v, sotto = "") => `<a class="el" href="#profilo-${g.id}
 // ---------- partite ----------
 function partite() {
   const pub = St.pubblicate(S.partite).reverse(), ap = mieAperte();
-  return intesta("Partite", null, campana()) + `<main>${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `${nulla("Nessuna partita", daSolo() ? "Registra la prossima dal vetro di fondo e caricala qui." : puoCaricare() ? "Registrate la prossima dal vetro di fondo e caricala qui." : `Le carica ${chiCarica()}. Appena sono pronte le trovi qui.`, puoCaricare() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", io()?.skin)}`}</main>`;
+  return intesta("Partite", null, campana()) + `<main>${puoCaricare() ? `<div class="reg-due"><button class="carta" data-f="regInizia"><i class="bollo reg-o"><i></i></i><b>Registra</b><small>Con questo telefono</small></button><a class="carta" href="#carica"><i class="bollo">${icona("carica")}</i><b>Carica</b><small>Un video che hai già</small></a></div>` : ""}${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `${nulla("Nessuna partita", daSolo() ? "Registra la prossima dal vetro di fondo e caricala qui." : puoCaricare() ? "Registrate la prossima dal vetro di fondo e caricala qui." : `Le carica ${chiCarica()}. Appena sono pronte le trovi qui.`, "", io()?.skin)}`}</main>`;
 }
 const coppiaNomi = (m, c) => nomiDi(m, c).map(e).join(" e ");
 function partitaVista(id) {
@@ -173,7 +174,7 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -237,13 +238,13 @@ let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTime
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
 SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillola(); p.style.padding = p.innerHTML ? "8px 16px 0" : "0"; } const d = dove(); if (d.startsWith("analisi") || (d.startsWith("gestionale") && !d.startsWith("gestionale-verifica") && J.prova && !$("sopra").firstChild && !document.activeElement?.matches("select,input"))) disegna(); else if (tutto && !fermo()) disegna(); };
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
-const app = { disegna, foglio, chiudi, nota, vai, dove, scheda: (x) => { F.scheda = x; } };
+const app = { disegna, foglio, chiudi, nota, vai, dove, arriva: U.arriva, APK: L.APK, scheda: (x) => { F.scheda = x; } };
 N.foglioMoneta(); Gr.foglio();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc, Rg]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, ...Rg.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
@@ -278,7 +279,7 @@ document.addEventListener("click", async (ev) => {
   const pesa = PESANTI.has(f); if (pesa) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok))); }
   try { const p = AZIONI[f]?.(a, el, ev); if (p?.then) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await p; } } catch (x) { console.error(x); nota(S.store.modo === "server" && x?.message && x?.code ? x.message : x?.code === "quota_exceeded" ? "Lo spazio è finito, elimina qualche partita" : x?.code ? "Non salvato. Controlla la connessione e riprova" : "Qualcosa è andato storto, riprova"); } finally { inCorso.delete(k); if (el.isConnected) el.removeAttribute("aria-busy"); }
 });
-const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); [U, Ge, Gr].map((x) => x.cambi[i < 0 ? d : d.slice(0, i)]).find(Boolean)?.(i < 0 ? "" : d.slice(i + 1), el); };
+const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); [U, Ge, Gr, Rg].map((x) => x.cambi[i < 0 ? d : d.slice(0, i)]).find(Boolean)?.(i < 0 ? "" : d.slice(i + 1), el); };
 // i campi di ricerca: si aggiorna la lista mentre si scrive, senza ridisegnare il campo
 let cercaT; document.addEventListener("input", (ev) => { const k = ev.target.dataset?.i; if (!k) return; clearTimeout(cercaT); cercaT = setTimeout(() => Ge.cambi[k]?.("", ev.target), ev.target.dataset.subito ? 0 : 140); });
 for (const t of ["input", "change"]) document.addEventListener(t, (ev) => { if ((t === "input") === (ev.target.type === "range")) alCambio(ev.target); });
@@ -301,12 +302,13 @@ document.addEventListener("keydown", (ev) => {
   if (!$("sopra").firstChild && M.tasto(ev)) ev.preventDefault();
 });
 addEventListener("hashchange", () => {
+  if (Rg.aperta() && dove() !== "registra" && dove() !== "carica") { history.pushState(null, "", "#registra"); return void Rg.indietro(); }
   const va = dove(); if (ultima === "armadietto" && va !== "armadietto") { if (Ar.sporco()) { history.pushState(null, "", "#armadietto"); return Ar.chiediUscita(va); } Ar.azzera(true); }
   chiudi(); disegna();
 });
 
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
-const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0]) || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
+const fermo = () => ["carica", "domande", "mano", "registra"].includes(dove().split("-")[0]) || Rg.aperta() || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
 (async () => {
   if (Acc.perApp()) { document.documentElement.removeAttribute("data-apre"); $("app").innerHTML = Acc.perApp(); return; }
   await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
@@ -326,10 +328,10 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
       if (!S.arrivati[c]) { S.arrivati[c] = true; if (++pronte === COLL.length) ok(); } else if (!fermo()) disegna();
     }, () => { S.lento = true; ok(); if (!fermo()) disegna(); });
   });
-  disegna();
+  disegna(); setTimeout(Rg.rimetti, 1200);
   if (Acc.ritorno) await Acc.finisci().catch(() => {}); ascoltaLink(Acc.daLink);
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
-  tastoIndietro(() => { if (!$("sopra").firstChild) return false; chiudi(); return true; }, () => dove() === "home");
+  tastoIndietro(() => { if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");
   let dito = 0; addEventListener("pointerdown", () => (dito = Date.now()), { passive: true, capture: true }); addEventListener("scroll", () => (dito = Date.now()), { passive: true });
   setTimeout(() => scalda(() => !J.attivo && !document.hidden && Date.now() - dito > 700), 1800);
   let guardato = 0; const calmo = () => !J.attivo && !fermo() && (document.hidden || performance.now() < 7000);
@@ -344,7 +346,7 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
       if (k >= 0) return giro[k + verso] ? () => vai(giro[k + verso]) : null;
       return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "numeri", "impostazioni"].includes(v) ? () => history.back() : null;
     },
-    tira: () => !["carica", "mano", "domande"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
+    tira: () => !["carica", "mano", "domande", "registra"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
   ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila

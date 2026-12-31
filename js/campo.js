@@ -37,8 +37,9 @@ const TETTO = 45, FITTO = Array.from({ length: 46 }, (_, i) => 0.25 * 1.063 ** i
 const leggi = (R, W, H, x, y, vert) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) return null; const i = y * W + x, p = vert ? 1 : W; return Math.min(TETTO, Math.max(R[i], R[i - p], R[i + p])) / TETTO; };
 
 // rgb = pixel del campo vuoto, 3 byte ciascuno. Restituisce la camera e quanto e' sicura (0-1), o null
-export function trovaCampo(rgb, W, H) {
-  const R = mappe(rgb, W, H), a = cercaCampo(rgb, W, H, R, false); if (a && buona(a)) return a;
+// svelto = solo il primo giro: serve mentre si inquadra dal vivo
+export function trovaCampo(rgb, W, H, svelto = false) {
+  const R = mappe(rgb, W, H), a = cercaCampo(rgb, W, H, R, false); if (svelto || (a && buona(a))) return a;
   const b = cercaCampo(rgb, W, H, R, true); return b && buona(b) && b.voto > 3.3 && b.voci.servizio > 0.85 ? b : a; // non si e' trovato al primo giro: si guarda piu' fitto, ma ci si crede solo se torna tutto
 }
 // Il campo e' stato trovato davvero? Servono la linea del servizio, quella centrale, il nastro della rete e almeno una sponda
