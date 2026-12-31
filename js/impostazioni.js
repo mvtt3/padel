@@ -5,6 +5,7 @@ import { suoni, scegliSuoni, suona } from "./suoni.js";
 import { leggi, scrivi, togli } from "./ricordo.js";
 import { guscio, vibra, scegliVibra, chiedi, barraScura, tocco, daSchermata } from "./telefono.js";
 import { rigaVideo } from "./arrivo.js";
+import { righe as righeAccesso, legati } from "./accesso.js";
 import { personaggio, vestito, pezzo, anteprima } from "./skin.js";
 import { strati, COLORI, tintaDi, luminoso } from "./muovi.js";
 import { aggiorna } from "./aggiorna.js";
@@ -38,7 +39,7 @@ export function impostazioni() {
   <section class="im-g"><span class="lab">Aspetto</span><div class="im-tema" role="radiogroup" aria-label="Tema">${[["chiaro", "Chiaro"], ["scuro", "Scuro"], ["auto", "Auto"]].map(([k, t]) => `<button role="radio" aria-checked="${tema() === k}" class="${tema() === k ? "on" : ""}" data-f="imTema:${k}"><span class="pv ${k}"><i></i><i></i><i></i></span><b>${t}</b></button>`).join("")}</div></section>
   ${gruppo("Preferenze", [leva("volume", "Suoni", "Quando tocchi i tasti", "imSuoni:effetti", p.effetti), leva("musica", "Musica", "Un sottofondo leggero", "imSuoni:musica", p.musica), leva("vibra", "Vibrazione", "Quando tocchi e vinci premi", "imVibra", vibra()), leva("scintille", "Animazioni", "Monete, badge e movimenti", "imAnima", an), link("campana", "Avvisi", `${accesi()} accesi su ${TIPI.length}`, "imAvvisi")])}
   ${gruppo(solo ? "Dove giochi" : "Lega", [link(solo ? "grafico" : "gente", e(l.nome), solo ? "Solo le tue partite" : admin() ? "Giocatori, nome e codice" : "Giocatori e codice", "", "lega"), solo ? "" : link("condividi", "Invita gli amici", "Con il codice", "copiaInvito"), link("scambia", "Cambia o aggiungi", spazi().length > 1 ? `Giochi in ${spazi().length} posti` : solo ? "Crea o entra in una lega" : "Un'altra lega, o da solo", "spazi"), solo ? "" : link("esci", "Esci dalla lega", "Le statistiche restano lì", "esciLega", "", "no")])}
-  ${gruppo("Account", [S.store.cambio ? link("telefono", "Passa a un altro telefono", "Ti porti dietro tutto", "cambiaTelefono") : "", capo() ? link("pannello", "Gestionale", "Lo vedi solo tu", "", "gestionale") : "", link("cestino", "Elimina i miei dati", "Per sempre", "imElimina", "", "no")])}
+  ${gruppo("Account", [righeAccesso(), S.store.cambio ? link("telefono", "Passa a un altro telefono", "Ti porti dietro tutto", "cambiaTelefono") : "", capo() ? link("pannello", "Gestionale", "Lo vedi solo tu", "", "gestionale") : "", link("cestino", "Elimina i miei dati", "Per sempre", "imElimina", "", "no")])}
   ${gruppo("Informazioni", [link("grafico", "Come funzionano i numeri", "Overall, voto e mappe", "", "guida"), link("bilancia", "Regolamento", "Le regole del padel", "", "regole"), link("scudo", "Privacy", "Quali dati usiamo e perché", "", "privacy"), link("libro", "Termini", "Le regole dell'app", "", "termini"), link("scrivi", "Segnala un problema", "Scrivici cosa non va", "imSegnala")])}
   <button class="im-v" data-f="imAggiorna">${icona("cambia", "p")}Aggiornata al ${versione()}</button></main>`;
 }
@@ -61,6 +62,7 @@ export const azioni = {
   async imEliminaSi() {
     if ($("im-si").value.trim().toUpperCase() !== "ELIMINA") return app.nota("Scrivi ELIMINA per confermare"); const l = spazi().length ? spazi() : [{ lega: S.mio.lega, io: S.mio.io }];
     for (const x of [...l]) { if (S.mio.lega !== x.lega) await cambiaSpazio(x); const q = lega(); if (!q) continue; if (q.tipo === "solo" || S.giocatori.length <= 1) { await eliminaLega(q); continue; } const g = io(); if (g) await salvaGiocatore({ ...g, nome: "Ex giocatore", skin: {}, pezzi: [], riscattati: [], gettoni: 0, vetrina: [], lato: null, mano: null }); await esci(); }
+    if (legati().length) await S.store.scollega?.().catch(() => {});
     for (const k of ["padel-animazioni", "padel-suoni", "padel-vibra", "padel-tema"]) togli(k); app.chiudi(); app.vai("home"); app.disegna(); app.nota("Dati eliminati");
   },
   imSegnala() { app.foglio(testa("Segnala un problema", `<p class="m">Cosa è successo e in quale schermata.</p><textarea id="im-testo" rows="5" maxlength="1000" aria-label="Cosa non va" placeholder="Per esempio, in classifica non vedo l'ultima partita"></textarea>${bt("Continua nella posta", "imSegnalaSi", "v largo", "manda")}`)); },

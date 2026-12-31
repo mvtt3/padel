@@ -42,10 +42,11 @@ globalThis.addEventListener?.("beforeinstallprompt", (e) => e.preventDefault());
 // Il marchio di Base44 sta fisso in basso: quando c'e' la pagina gli fa posto
 if (globalThis.MutationObserver && !guscio) { const guarda = () => { const m = document.getElementById("base44-edit-badge"); document.documentElement.classList.toggle("con-base44", !!m && getComputedStyle(m).display !== "none"); }; new MutationObserver(guarda).observe(document.body, { childList: true }); guarda(); }
 
-// Un invito toccato su WhatsApp apre l'app installata nel punto giusto
+// Un invito toccato su WhatsApp apre l'app installata nel punto giusto. Anche chi torna da Google passa da qui
+let daLink = null, primo = null; export const ascoltaLink = (f) => { daLink = f; if (primo) { const u = primo; primo = null; f(u); } };
 if (guscio) {
-  const va = (u) => { try { const h = new URL(u).hash; if (h) location.hash = h; } catch {} };
-  chiedi("App", "getLaunchUrl").then((x) => { if (x?.url && sessionStorage.getItem("padel-link") !== x.url) { sessionStorage.setItem("padel-link", x.url); va(x.url); } }, () => {});
+  const va = (u) => { try { if (daLink?.(u)) return; const h = new URL(u).hash; if (h) location.hash = h; } catch {} };
+  chiedi("App", "getLaunchUrl").then((x) => { if (x?.url && sessionStorage.getItem("padel-link") !== x.url) { sessionStorage.setItem("padel-link", x.url); if (!daLink) primo = x.url; va(x.url); } }, () => {});
   try { cap.addListener("App", "appUrlOpen", (x) => va(x.url)); } catch {}
 }
 

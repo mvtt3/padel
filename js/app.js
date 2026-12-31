@@ -12,6 +12,8 @@ import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoTocc
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
+import * as Acc from "./accesso.js";
+import { ascoltaLink } from "./telefono.js";
 import { chiCarica } from "./lega.js";
 import * as M from "./mano.js";
 import * as Ge from "./gestionale.js";
@@ -237,11 +239,11 @@ SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillo
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove, scheda: (x) => { F.scheda = x; } };
 N.foglioMoneta(); Gr.foglio();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
@@ -306,6 +308,7 @@ addEventListener("hashchange", () => {
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
 const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0]) || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
 (async () => {
+  if (Acc.perApp()) { document.documentElement.removeAttribute("data-apre"); $("app").innerHTML = Acc.perApp(); return; }
   await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
   const s = (S.store = await apri());
   S.mio = await s.mio();
@@ -324,6 +327,7 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
     }, () => { S.lento = true; ok(); if (!fermo()) disegna(); });
   });
   disegna();
+  if (Acc.ritorno) await Acc.finisci().catch(() => {}); ascoltaLink(Acc.daLink);
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
   tastoIndietro(() => { if (!$("sopra").firstChild) return false; chiudi(); return true; }, () => dove() === "home");
   let dito = 0; addEventListener("pointerdown", () => (dito = Date.now()), { passive: true, capture: true }); addEventListener("scroll", () => (dito = Date.now()), { passive: true });

@@ -9,6 +9,7 @@ import { visto } from "./stat.js";
 import { e, bt, scelte, icona, intesta, avatar, barra, marchio, campo } from "./ui.js";
 
 import { conServer, casa } from "./store.js";
+import { attivi, legati, bottoni as bottoniAccesso, NOMI } from "./accesso.js";
 import { condividi, tocco, daSchermata, iphone, android } from "./telefono.js";
 const CASA = conServer ? casa : "https://claude.ai/artifact/1ximcnNbLVYtwb53C4TN7P";
 let app; export const collega = (a) => { app = a; };
@@ -27,7 +28,7 @@ export const cambiaRegola = (r, a) => { const [k, v] = a.split(":"); return { ..
 // ---------- metterla sul telefono ----------
 export const APK = `${CASA}PitchEye-Padel.apk`;
 const sulTelefono = () => conServer && !daSchermata() && (iphone() || android());
-const comeInstallare = (codice) => `<div class="riga tra"><h2>Metti l'app sul telefono</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${iphone() ? "" : `<a class="bt g largo" href="${APK}" download>${icona("scarica")}Scarica l'app</a>`}<ol class="passi-inst">${[...(iphone() ? ["Apri questa pagina con Safari", `Tocca Condividi ${icona("carica", "p")} nella barra in basso`, "Scorri, scegli Aggiungi alla schermata Home e tocca Aggiungi"] : ["Tocca Scarica l'app e, quando ha finito, apri il file", "Se il telefono lo chiede, consenti l'installazione da questa fonte", "Tocca Installa. Se compare un avviso di Play Protect, scegli Installa comunque"]), codice ? `Apri l'app nuova, tocca <b>Entra con il codice</b> e scrivi <b class="n">${e(codice)}</b>` : "Apri l'app dalla schermata del telefono"].map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${bt("Ho capito", "chiudi", "largo")}`;
+const comeInstallare = (codice) => `<div class="riga tra"><h2>Metti l'app sul telefono</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${iphone() ? "" : `<a class="bt g largo" href="${APK}" download>${icona("scarica")}Scarica l'app</a>`}<ol class="passi-inst">${[...(iphone() ? ["Apri questa pagina con Safari", `Tocca Condividi ${icona("carica", "p")} nella barra in basso`, "Scorri, scegli Aggiungi alla schermata Home e tocca Aggiungi"] : ["Tocca Scarica l'app e, quando ha finito, apri il file", "Se il telefono lo chiede, consenti l'installazione da questa fonte", "Tocca Installa. Se compare un avviso di Play Protect, scegli Installa comunque"]), codice && legati().length ? `Apri l'app nuova e tocca <b>Continua con ${NOMI[legati()[0]]}</b>` : codice ? `Apri l'app nuova, tocca <b>Entra con il codice</b> e scrivi <b class="n">${e(codice)}</b>` : "Apri l'app dalla schermata del telefono"].map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${bt("Ho capito", "chiudi", "largo")}`;
 export function cartaInstalla(sempre) {
   if (!sulTelefono()) return "";
   if (!sempre && Date.now() - Number(ricorda("padel-installa") || 0) < 7 * 864e5) return "";
@@ -36,9 +37,11 @@ export function cartaInstalla(sempre) {
 
 // ---------- la prima volta ----------
 const via = (ic, t, s, f, pri = "") => `<button class="via ${pri}" data-f="${f}"><i>${icona(ic)}</i><span class="f1"><b>${t}</b><small>${s}</small></span>${icona("avanti", "p")}</button>`;
+let oltre = false; // ha scelto di andare avanti senza account
 export function benvenuto() {
+  const conti = scrive() && attivi().length > 0, prima = conti && !legati().length && !oltre;
   return `<div class="ben"><div class="alto">${campo()}<div class="testo"><span class="marchio">${marchio}PitchEye Padel</span><h1>Tu giochi,<br>i numeri arrivano</h1><p>Registri il set, carichi il video e trovi punteggio, statistiche e mappe del campo.</p></div><div class="duo">${personaggio({ maglia: "m-verde", capo: "k-fascia" })}${personaggio({ testa: "t-arancio", maglia: "m-nera", capo: "k-cappello" })}</div></div>
-  <div class="basso">${scrive() ? `${via("piu", "Crea la tua lega", "Il gruppo con cui giochi", "creaLega", "pri")}${via("chiave", "Entra con il codice", "Te lo dà chi è già dentro", "entraCodice")}${via("tu", "Gioca da solo", "Solo le tue statistiche", "creaSolo")}` : `<p>Per entrare serve un invito. Chiedilo a chi ti ha mandato il link.</p>`}${sulTelefono() ? `<button class="bt largo" data-f="installa">${icona("telefono")}Metti l'app sul telefono</button>` : ""}${conServer && scrive() ? `<button class="ben-gia" data-f="giaDentro">Eri già dentro?</button>` : ""}</div></div>`;
+  <div class="basso">${prima ? `${bottoniAccesso()}` : scrive() ? `${legati().length ? `<p class="m centro">Sei dentro. Adesso scegli come giochi</p>` : ""}${via("piu", "Crea la tua lega", "Il gruppo con cui giochi", "creaLega", "pri")}${via("chiave", "Entra con il codice", "Te lo dà chi è già dentro", "entraCodice")}${via("tu", "Gioca da solo", "Solo le tue statistiche", "creaSolo")}` : `<p>Per entrare serve un invito. Chiedilo a chi ti ha mandato il link.</p>`}${sulTelefono() ? `<button class="bt largo" data-f="installa">${icona("telefono")}Metti l'app sul telefono</button>` : ""}${prima ? `<button class="ben-gia" data-f="senzaAccount">Continua senza account</button>` : conServer && scrive() && !legati().length ? `<button class="ben-gia" data-f="${conti ? "conAccount" : "giaDentro"}">${conti ? "Hai già un account?" : "Eri già dentro?"}</button>` : ""}</div></div>`;
 }
 export function chisei(l) {
   F.entra = l.id;
@@ -98,6 +101,7 @@ export const azioni = {
   async copiaInvito() { const l = lega(), t = `Entra nella lega ${l.nome} su PitchEye Padel, il codice è ${l.codice}.${S.partite.some((m) => m.giocatori.some((id) => { const g = S.giocatori.find((x) => x.id === id); return g && !g.uid; })) ? " Le partite che hai già fatto ci sono tutte." : ""}`, u = `${CASA}#unisciti-${l.codice}`; tocco(); if (!(await condividi(t, u))) return incolla(`${t} ${u}`, "Invito copiato, incollalo nel gruppo"); },
   // chi e' gia' dentro col browser si porta il profilo nell'app con un codice suo
   async installa() { const c = io() ? await S.store.cambio?.().catch(() => null) : S.tutti.leghe.find((x) => x.id === F.entra)?.codice; app.foglio(comeInstallare(c)); },
+  senzaAccount() { oltre = true; app.disegna(); }, conAccount() { oltre = false; app.disegna(); },
   // Su iPhone Safari e l'icona in Home tengono due accessi diversi: chi apre l'altro si ritrova da zero
   giaDentro() { app.foglio(`<div class="riga tra"><h2>Ritrova il tuo giocatore</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><p>${iphone() ? `Su iPhone Safari e l'icona in Home sono due posti separati. ${daSchermata() ? "Qui sei nell'icona, forse eri entrato da Safari." : "Qui sei nel browser, forse eri entrato dall'icona in Home."}` : "Il tuo giocatore vive dove hai aperto l'app la prima volta."}</p><ol class="passi-inst">${["Apri l'app dove eri già dentro", "Vai in <b>Impostazioni</b> e tocca <b>Passa a un altro telefono</b>: ti dà un codice", "Torna qui e scrivilo"].map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${bt("Entra con il codice", "entraCodice", "v largo", "chiave")}`); },
   dopoInstalla() { segna("padel-installa", String(Date.now())); app.disegna(); },

@@ -43,7 +43,7 @@ async function remoto() {
   let codaScritta = JSON.stringify(coda), da = C.da || 0, mio = C.mio || {}, tutto = false, giro = null, vivo = Date.now(), timer;
   const righe = (c) => Object.entries(R[c] || {}).map(([id, d]) => ({ id, ...structuredClone(d) }));
   const avvisa = (c) => (ascolti[c] || []).forEach((f) => f(righe(c)));
-  const conserva = () => { if (!tutto) magazzino.scrivi("padel-cache", { da, mio, docs: R, dentro: s.dentro, uid: s.uid, spazi: s.spazi, capo: s.capo, motori: s.motori, gateway: s.gateway }); const t = JSON.stringify(coda); if (t !== codaScritta) { codaScritta = t; scrivi("padel-coda", t); } };
+  const conserva = () => { if (!tutto) magazzino.scrivi("padel-cache", { da, mio, docs: R, dentro: s.dentro, uid: s.uid, spazi: s.spazi, capo: s.capo, motori: s.motori, gateway: s.gateway, accessi: s.accessi, legati: s.legati }); const t = JSON.stringify(coda); if (t !== codaScritta) { codaScritta = t; scrivi("padel-coda", t); } };
   // `inizio` e' quando e' partita la richiesta: quello che ho cambiato io dopo vale di piu' di quello che arriva
   const tocchi = {}, tocca = (c, id) => { tocchi[`${c}/${id}`] = Date.now(); }, mioPiuNuovo = (c, id, inizio) => (tocchi[`${c}/${id}`] || 0) >= inizio;
   const metti = (docs, inizio = Infinity) => { const mossi = new Set(); for (const x of docs) { const r = (R[x.raccolta] ??= {}); if (mioPiuNuovo(x.raccolta, x.id, inizio) || coda.some((q) => q.raccolta === x.raccolta && q.id === x.id)) continue; if (x.tolto) { if (x.id in r) { delete r[x.id]; mossi.add(x.raccolta); } } else if (JSON.stringify(r[x.id]) !== JSON.stringify(x.dati)) { r[x.id] = x.dati; mossi.add(x.raccolta); } } return mossi; };
@@ -71,7 +71,7 @@ async function remoto() {
   function applica(x, intero, inizio) {
     // Non sono piu' in lega (tolto da un admin, o passato a un altro telefono): si riparte puliti
     if (!intero && s.dentro && !x.dentro) { s.dentro = false; da = 0; mio = x.mio; setTimeout(() => giraOra().catch(() => {}), 50); }
-    s.dentro = x.dentro; s.spazi = x.spazi || []; s.uid = x.uid; s.capo = x.capo; s.motori = x.motori; s.gateway = x.gateway;
+    s.dentro = x.dentro; s.spazi = x.spazi || []; s.uid = x.uid; s.capo = x.capo; s.motori = x.motori; s.gateway = x.gateway; s.accessi = x.accessi || {}; s.legati = x.legati || [];
     const prima = new Set(Object.keys(R));
     if (intero) { const nuovi = new Set(x.docs.map((d) => `${d.raccolta}/${d.id}`)); for (const c in R) for (const id in R[c]) if (!nuovi.has(`${c}/${id}`) && !mioPiuNuovo(c, id, inizio)) delete R[c][id]; }
     const mossi = metti(x.docs, inizio); if (x.ora > da && (intero || da)) da = x.ora; if (intero && !da) da = 1;
@@ -85,7 +85,7 @@ async function remoto() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { giraOra().then(() => s.linea?.(true), () => {}); ogni(); } });
   async function manda(q) { try { if (coda.length) await svuota(); return await chiama(q.op, q); } catch (e) { if (!passa(e)) { giraOra(true).catch(() => {}); throw e; } accoda(q); s.linea?.(false); return {}; } }
   const s = {
-    modo: "server", scrive: true, uid: C.uid || null, spazi: C.spazi || [], dentro: !!C.dentro, capo: !!C.capo, motori: C.motori || [], gateway: !!C.gateway, cascata: true,
+    modo: "server", scrive: true, uid: C.uid || null, spazi: C.spazi || [], dentro: !!C.dentro, capo: !!C.capo, motori: C.motori || [], gateway: !!C.gateway, cascata: true, accessi: C.accessi || {}, legati: C.legati || [],
     ascolta(c, f) { (ascolti[c] ??= []).push(f); queueMicrotask(() => f(righe(c))); },
     async salva(c, id, d, altro = {}) { const { id: _, ...x } = JSON.parse(JSON.stringify(d)), v = R[c]?.[id]; (R[c] ??= {})[id] = x; vivo = Date.now(); tocca(c, id); const q = { op: "salva", raccolta: c, id, dati: x, ...altro }; if (SUBITO.has(c) || (c === "partite" && v && x.stato !== "analisi" && (x.video || []).length === (v.video || []).length)) { accoda(q); parti(); return; } const r = await manda(q); tocca(c, id); sistema(c, id, x, r); conserva(); },
     async cancella(c, id) { if (R[c]) delete R[c][id]; tocca(c, id); await manda({ op: "cancella", raccolta: c, id }); tocca(c, id); conserva(); },
@@ -96,6 +96,9 @@ async function remoto() {
     async mie() { return (await chiama("mie")).altrove; },
     async cambio() { return (await chiama("cambio")).codice; },
     async prendi(codice) { await chiama("prendi", { codice }); mioDa = 0; await giraOra(true); return structuredClone(mio); },
+    // Con Google o Apple: se quel conto ha gia' il suo giocatore questo telefono diventa suo, e si riparte dai suoi dati
+    async accedi(con, foglio, unisci) { await svuota().catch(() => {}); const r = await chiama("accedi", { con, foglio, ...(unisci ? { unisci: true } : {}) }); if (r.esito !== "scegli") { mioDa = 0; await giraOra(true); } return r.esito === "entrato" ? { ...r, mio: structuredClone(mio) } : r; },
+    async scollega(con) { await chiama("scollega", con ? { con } : {}); await giraOra(true); },
     async diventaCapo(codice) { await chiama("capo", { codice }); s.capo = true; await giraOra(true); },
     async guarda(v) { if (tutto === v) return; tutto = v; await giraOra(true).catch(() => {}); },
     aggiorna: () => giraOra(),
