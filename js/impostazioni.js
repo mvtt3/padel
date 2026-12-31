@@ -8,6 +8,7 @@ import { personaggio, vestito, pezzo, anteprima } from "./skin.js";
 import { strati, COLORI, tintaDi, luminoso } from "./muovi.js";
 import { aggiorna } from "./aggiorna.js";
 import { vaiA } from "./armadietto.js";
+import { riga as rigaNotifiche } from "./notifiche.js";
 import { e, bt, icona, intesta, scelte } from "./ui.js";
 let app; export const collega = (a) => { app = a; };
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,7 @@ export function impostazioni() {
   ${gruppo("Informazioni", [link("grafico", "Come funzionano i numeri", "Overall, voto e mappe", "", "guida"), link("bilancia", "Regolamento", "Le regole del padel", "", "regole"), link("scudo", "Privacy", "Quali dati usiamo e perché", "", "privacy"), link("libro", "Termini", "Le regole dell'app", "", "termini"), link("scrivi", "Segnala un problema", "Scrivici cosa non va", "imSegnala")])}
   <button class="im-v" data-f="imAggiorna">${icona("cambia", "p")}Aggiornata al ${versione()}</button></main>`;
 }
-const foglioAvvisi = () => testa("Avvisi") + `<div>${TIPI.map(([k, n]) => `<button class="im-r" role="switch" aria-checked="${!S.mio.spenti?.[k]}" data-f="spegni:${k}"><span class="f1"><b>${n}</b></span><i class="leva" aria-hidden="true"></i></button>`).join("")}</div>${guscio ? bt("Permesso del telefono", "imPermesso", "largo", "campana") : `<p class="m">Li trovi nella campanella in alto.</p>`}`;
+const foglioAvvisi = () => testa("Avvisi") + `<div class="no-t">${rigaNotifiche()}</div><div>${TIPI.map(([k, n]) => `<button class="im-r" role="switch" aria-checked="${!S.mio.spenti?.[k]}" data-f="spegni:${k}"><span class="f1"><b>${n}</b></span><i class="leva" aria-hidden="true"></i></button>`).join("")}</div><p class="m">Li trovi sempre anche nella campanella.</p>`;
 const rimetti = () => { const y = scrollY; app.disegna(); scrollTo(0, y); };
 // Si salva appena si tocca, e si vede: chi chiude subito l'app non perde niente
 const salvato = (x) => x.then((si) => app.nota(si ? "Salvato" : "Su questo telefono non riesco a salvarlo"));

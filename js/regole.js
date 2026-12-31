@@ -162,7 +162,9 @@ export function risultato(s) {
 //                  nuovo: true|false|null, chiVicino: "A"|"B"|null, certo: "A"|"B"|null }]
 const L = Math.log;
 const PESI = { serve: 0.93, lato: 0.92, nuovo: 0.9, chiVicino: 0.95, battitore: 0.85 };
-const chiave = (s) => `${s.vicini}|${s.set.map((x) => x.join(",")).join(";")}|${s.game}|${s.punti}|${s.parita}|${s.tb}|${s.giro}|${s.ordine}`;
+// Lo stesso punto della partita raggiunto da due strade ha la stessa chiave. Un numero, non un testo: e' il conto che si fa piu' volte di tutti
+const ORDINI = new Map(), quale = (o) => { const k = o[0] * 64 + o[1] * 16 + o[2] * 4 + o[3]; let n = ORDINI.get(k); if (n == null) ORDINI.set(k, (n = ORDINI.size)); return n; };
+const chiave = (s) => { const n = ((((((((s.game[0] * 32 + s.game[1]) * 128 + s.punti[0]) * 128 + s.punti[1]) * 64 + Number(s.parita)) * 4 + Number(s.tb)) * 64 + s.giro) * 32 + quale(s.ordine)) * 2) + (s.vicini === "A" ? 0 : 1); return s.set.length ? `${n}|${s.set.map((x) => x.join(",")).join(";")}` : n; };
 
 export function arbitra(oss, cfg, partenze, { fascio = 240 } = {}) {
   let vivi = partenze.map((p) => ({ s: inizia(cfg, p.ordine, p.vicini), l: L(p.peso ?? 1 / partenze.length), via: null }));
@@ -267,13 +269,15 @@ export function segmenta(p, parita = "oro", quanti = null) {
   for (let i = 0; i < n; i++) for (const s of S) for (const v of V) costi[`${i}${s}${v}`] = allinea(i, s, v).righe;
   // Il tie-break: batte uno, poi due a testa, si cambia campo ogni sei punti
   const TB = 40, nelTb = (s, v, fermi) => (k) => { const vicina = !fermi && Math.floor((k - 1) / 6) % 2 ? opposta(v) : v, chi = Math.floor(k / 2) % 2 ? opposta(chiBatte(s, v)) : chiBatte(s, v); return { serve: chi === vicina ? "vicini" : "lontani", lato: k % 2 ? "destra" : "sinistra", vicina }; };
-  const tieBreak = (i, s, v, fermi) => {
-    const di = nelTb(s, v, fermi); let A = new Float64Array(TB + 1).fill(1e9); A[0] = 0; const vie = [];
+  // lo stesso tie-break serve a molte strade: si calcola una volta sola
+  const gia = new Map(), tieBreak = (i, s, v, fermi) => { const h = `${i}${s}${v}${+fermi}`; let r = gia.get(h); if (!r) gia.set(h, (r = calcolaTb(i, s, v, fermi))); return r; };
+  const calcolaTb = (i, s, v, fermi) => {
+    const di = nelTb(s, v, fermi), E = Array.from({ length: TB + 1 }, (_, k) => (k ? di(k) : null)); let A = new Float64Array(TB + 1).fill(1e9); A[0] = 0; const vie = [];
     for (let q = i; q < n; q++) {
-      const x = p[q], B = new Float64Array(TB + 1).fill(1e9), W = new Int8Array(TB + 1), m = manca(q);
+      const x = p[q], B = new Float64Array(TB + 1).fill(1e9), W = new Int8Array(TB + 1), m = manca(q), t = diTroppo[q];
       for (let k = 0; k <= TB; k++) {
-        let c = A[k] + diTroppo[q], w = -1;
-        if (k) { const e = di(k), base = (x.serve && x.serve !== e.serve ? 3.2 : 0) + (x.chiVicino && x.chiVicino !== e.vicina ? 1.6 : 0) + lato(x, k); for (let z = 0; z < 4 && k - 1 - z >= 0; z++) { const y = A[k - 1 - z] + z * m + base; if (y < c) { c = y; w = z; } } }
+        let c = A[k] + t, w = -1;
+        if (k) { const e = E[k], base = (x.serve && x.serve !== e.serve ? 3.2 : 0) + (x.chiVicino && x.chiVicino !== e.vicina ? 1.6 : 0) + lato(x, k); for (let z = 0; z < 4 && k - 1 - z >= 0; z++) { const y = A[k - 1 - z] + z * m + base; if (y < c) { c = y; w = z; } } }
         B[k] = c; W[k] = w;
       }
       A = B; vie.push(W);
@@ -284,7 +288,7 @@ export function segmenta(p, parita = "oro", quanti = null) {
   const cerca = (conta) => { let meglio = null;
   for (const [regola, ok] of Object.entries(VALIDI)) for (const fermi of [false, true]) {
     const D = Array.from({ length: n + 1 }, () => new Map()), max = quanti ?? 13;
-    const fine = {}; const game = (i, s, v, fatto) => { const R = costi[`${i}${s}${v}`]; for (let j = i + 1; j <= Math.min(oltre[i], i + R.length); j++) { const h = `${i}|${j}|${s}|${v}`, m = (fine[h] ??= chiude(R[j - i - 1], ok, i === 0, j === n)); if (m[0] < 1e5) fatto(j, m); } };
+    const fine = {}; const game = (i, s, v, fatto) => { const h = `${i}${s}${v}`, R = costi[h], F = (fine[h] ??= []); for (let j = i + 1; j <= Math.min(oltre[i], i + R.length); j++) { const m = (F[j - i] ??= chiude(R[j - i - 1], ok, i === 0, j === n)); if (m[0] < 1e5) fatto(j, m); } };
     const stato = (j, s, v, dopo, c, via, g = 1) => { const k = s + v + +dopo + (conta ? g : ""), o = D[j].get(k); if (!o || c < o.c) D[j].set(k, { s, v, dopo, c, via, g }); };
     for (const s of S) for (const v of V) game(0, s, v, (j, m) => { for (const dopo of fermi ? [false] : [true, false]) stato(j, s, v, dopo, m[0] + (regola === parita ? 0 : 3) + (fermi ? 1.2 : dopo ? 0 : 1) + (v === "B" ? 0.3 : 0), { i: 0, j, s, v, k: m[1], z: m[2], prima: null }); });
     for (let i = 1; i < n; i++) for (const o of [...D[i].values()]) for (const cambia of fermi ? [false] : [true, false]) {

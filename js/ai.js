@@ -45,12 +45,15 @@ Guarda queste cose, una per una, e conta solo quello che vale per quasi tutte le
 - luce: "ok", oppure "buio" se le persone si distinguono a fatica, "bruciata" se è quasi tutto bianco
 - fuoco: "ok", oppure "sfocato" se non si riconoscono i giocatori, "sgranato" se si vedono i quadrettoni
 - dritto: false se la linea della rete o il pavimento sono inclinati di più di 15 gradi
-- fermo: false se l'inquadratura cambia molto da un'immagine all'altra
+- fermo: guarda la rete, i pali e le linee, mai le persone. false solo se in almeno tre immagini la rete è in un punto diverso. Giocatori grandi vicino al telefono, o fermi a parlare davanti, non c'entrano: resta true
 - libero: false solo se un oggetto fermo o una mano copre una grossa parte del campo in quasi tutte le immagini. I giocatori che passano vicino al telefono, con braccia e racchette grandi o tagliate, sono normali: resta true
 - riquadro: il rettangolo che contiene in tutte le immagini il pavimento del campo e i giocatori interi, senza cielo, soffitto e luci. In percentuale di una singola immagine: su, giu, sinistra, destra (0 è in alto e a sinistra)
 Esito: "impossibile" se non è una partita di padel, se campo è "no" o se le immagini sono nere o illeggibili. "difetti" se almeno una cosa della lista non va. Altrimenti "bene".
 Rispondi solo con un array JSON con un oggetto: [{"campo":"tutto"|"in parte"|"no","vicino":"si"|"no","luce":"ok"|"buio"|"bruciata","fuoco":"ok"|"sfocato"|"sgranato","dritto":true|false,"fermo":true|false,"libero":true|false,"riquadro":[su,giu,sinistra,destra],"esito":"bene"|"difetti"|"impossibile","difetti":["cosa non va, massimo 8 parole, italiano semplice"],"consiglio":"come riprendere meglio la prossima volta, massimo 14 parole"}]
 Se l'esito è "bene" lascia difetti vuoto e consiglio "".`;
+// Un occhio veloce puo' sbagliarsi: due giocatori grandi davanti al telefono li ha presi per un cambio di inquadratura. Se il telefono ha trovato da solo le linee del campo
+// lungo tutto il video, la ripresa e' ferma, dritta e si vede: i difetti detti dall'AI non fermano piu' niente. Resta fermo solo un video che non e' padel
+export const ferma = (l) => { const sk = l?.scheda, c = Object.values(l?.camere || {}); return !!sk && sk.esito !== "bene" && !sk.ok && !(sk.esito === "difetti" && c.length > 0 && c.every(Boolean)); };
 export function pulisceScheda(r) {
   const x = Array.isArray(r) ? r[0] : r, esito = uno(x?.esito, ["bene", "difetti", "impossibile"]); if (!esito) throw { code: "invalid_json" };
   const difetti = (Array.isArray(x.difetti) ? x.difetti : []).map((d) => String(d).trim().slice(0, 90)).filter(Boolean).slice(0, 4);
@@ -288,7 +291,7 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
     avanza({ fase: "guarda", n: 0, di: 1 });
     try { lavoro.scheda = pulisceScheda(await chiedi(domandaScheda(), [await dalVideo(() => sorgente.sguardo(da, a))], OCCHIO, "low", { passo: "scheda", tipo: "scheda" })); } catch (e) { if (e?.code === "cancelled") throw e; }
   }
-  if (lavoro.scheda && lavoro.scheda.esito !== "bene" && !lavoro.scheda.ok) throw { code: "video" };
+  if (ferma(lavoro)) throw { code: "video" };
   // col telefono in mano si muove tutto, e il campo non si trova guardando cosa si muove: si usa quello visto a occhio, cosi' non si spende per il cielo
   const Q = lavoro.scheda?.riquadro; if (Q && m.area.giu - m.area.su > 85 && Q.giu - Q.su < 80) { area = Q; m = { ...m, area }; vista = vistaCampo(m); }
   if (conFigure && sorgente) figure = await dalVideo(() => sorgente.figure(m.figure, m.nomi)).catch((e) => { if (e?.code === "cancelled") throw e; return null; });

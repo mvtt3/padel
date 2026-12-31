@@ -179,7 +179,7 @@ let corsa = 0;
 export function dopo() {
   const b = $("g3"), c = b ? campo() : null; clearTimeout(corsa); if (b && c) {
     const g = perId(app.dove().split("-")[1]), L = leggi(), nuovo = !b._su; b._su = true; const [a, z] = VISTE3[G.vista === "alto" ? "alto" : VISTE3[g.id] ? g.id : "tre"];
-    c.monta(b, { suGiro: () => { G.girato = true; $("g-gira")?.classList.add("via"); }, suTocco: g.id === "campo" ? (p) => tocco(c, L, p) : null }); if (nuovo) { if (!c._gia) { c._gia = true; c.gira(a - 1.4, 0.5, true); } c.gira(a, z); } c.mostra(scena(L, g));
+    c.monta(b, { suGiro: () => { G.girato = true; $("g-gira")?.classList.add("sparito"); }, suTocco: g.id === "campo" ? (p) => tocco(c, L, p) : null }); if (nuovo) { if (!c._gia) { c._gia = true; c.gira(a - 1.4, 0.5, true); } c.gira(a, z); } c.mostra(scena(L, g));
     if (g.corre && !G.sc.corsa) { G.sc.corsa = 1; if (!document.documentElement.matches(".ferme")) { G.sec = 0; const va = () => { if (!$("g-corsa") || G.sc.corsa !== 1) return; sec(G.sec); if (G.sec < (C.PASSI - 1) * 2) { G.sec += 2; corsa = setTimeout(va, 620); } }; corsa = setTimeout(va, 500); } }
   }
   const gi = $("ggiro"); if (gi) giostra(gi);

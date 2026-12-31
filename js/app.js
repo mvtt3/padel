@@ -7,7 +7,7 @@ import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
 import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
-import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi, domandeDi } from "./dati.js";
+import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, togli, avvisa, TIPI, mieiAvvisi, avvisiInsieme, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi, domandeDi } from "./dati.js";
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
@@ -20,6 +20,8 @@ import * as Ps from "./pass.js";
 import * as Ex from "./esplora.js";
 import * as Gr from "./grafici.js";
 import * as Mu from "./muovi.js";
+import * as Or from "./organizza.js";
+import * as No from "./notifiche.js";
 import * as Bd from "./badge.js";
 import * as Gu from "./guida.js";
 import * as Im from "./impostazioni.js";
@@ -30,7 +32,7 @@ import { numeriPartita } from "./numeri.js";
 import { colpiDi } from "./mappe.js";
 import { REGOLE, FONTE, campoMisure } from "./regolamento.js";
 import { biglietto, campoAlto, raggi } from "./scena.js";
-import { e, num, quando, quandoOra, avatar, bt, nulla, barra, scelte, chips, icona, intesta, marchio, campo, segnapunti, confronto, andamento, linea } from "./ui.js";
+import { e, num, quando, avatar, bt, nulla, barra, scelte, chips, icona, intesta, marchio, campo, segnapunti, confronto, andamento, linea } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 const F = { voce: "overall", scheda: "riassunto", stagione: "pass", uscita: null };
@@ -70,17 +72,18 @@ function cartaNuova() {
 }
 function home() {
   const g = io(), c = car()[g.id], pub = St.pubblicate(S.partite), aperte = mieAperte(), p = passDi(g), r = daRiscattare(g), rec = [...pub].reverse().slice(0, 8);
-  const us = S.uscite.filter((u) => u.quando > Date.now() - 36e5).sort((a, b) => a.quando - b.quando)[0], sf = St.sfide(c);
+  const us = Or.prossime()[0], sf = St.sfide(c);
   const carica = biglietto({ tono: "lime", ic: "film", sopra: pub.length ? "Avete giocato?" : "Si comincia da qui", titolo: "Carica una partita", testo: "I numeri arrivano da soli", va: "carica", tasto: "Scegli i video", tastoIc: "carica", derive: ["palla", "video", "rete", "stella"] });
   const amici = biglietto({ tono: "acqua", ic: "gente", sopra: S.giocatori.length === 1 ? "Sei da solo nella lega" : `Siete in ${S.giocatori.length}`, titolo: "Porta gli amici", testo: "Manda il codice nel gruppo", va: "lega", tasto: "Apri la lega", derive: ["gente", "palla", "stella"] });
-  const prossima = us ? sezione("Prossima partita", cartaUscita(us), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
+  const prossima = us ? sezione("Prossima partita", Or.cartaUscita(us, true), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
   return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata ${lega().nome.length > 11 ? "lungo" : ""}">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
-  ${L.cartaInstalla()}${cartaNuova()}
+  ${L.cartaInstalla()}${cartaNuova()}${No.invito()}
   <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : puoCaricare() ? carica : ""}${us ? prossima : ""}${Ps.carta(g)}${Ps.cartaDoppio(g)}</div>
   <div class="col">${daSolo() ? "" : us ? "" : prossima}${daSolo() ? (c.partite.length ? biglietto({ tono: "acqua", ic: "grafico", sopra: "Solo per te", titolo: "I tuoi progressi", testo: "Partite migliori, errori e mappe", va: "progressi", lato: icona("avanti"), derive: ["grafico", "palla", "stella"] }) : "") : mvpMese()}${rec.length ? sezione("Ultime partite", `<div class="fila">${rec.map(mini).join("")}</div>`, "partite") : ""}
   ${sezione("Sfide della settimana", `<div class="fila">${sf.map(sfidina).join("")}</div>`, "stagione", "Vedi", "tabStagione:sfide")}
   ${biglietto({ tono: "acqua", ic: "bilancia", sopra: "La regola del giorno", titolo: "Lo sapevi?", testo: FATTI[Math.floor(Date.now() / 864e5) % FATTI.length], va: "regole", lato: icona("avanti"), derive: ["bilancia", "rete", "palla", "libro"] })}</div></div></main>`;
 }
+const AV = { letti: 0 }, fa = (t) => { const m = (Date.now() - t) / 6e4; return m < 2 ? "adesso" : m < 60 ? `${Math.floor(m)} min` : m < 1440 ? `${Math.floor(m / 60)} ${m < 120 ? "ora" : "ore"}` : m < 2880 ? "ieri" : m < 10080 ? `${Math.floor(m / 1440)} giorni` : quando(t); };
 const campana = () => { const n = daLeggere(); return `<button class="tondo" data-f="avvisi" aria-label="Avvisi${n ? `, ${n} da leggere` : ""}">${icona("campana")}${n ? `<b>${n}</b>` : ""}</button>`; };
 const mieAperte = () => S.partite.filter((m) => m.stato !== "pubblicata" && puoToccare(m)).sort((a, b) => b.quando - a.quando);
 const dub = (m) => domandeDi(m);
@@ -121,16 +124,19 @@ function riassunto(m, t, a, b) {
 }
 const esploraVista = (m, t) => { const D = D3(m, t); return `${D.tutta ? "" : `<div class="carta riga">${icona("info")}<span class="f1"><b>Mancano le mappe</b><small>${videoDi(m).some((v) => v.quando) ? "Nel video il campo non si vedeva bene" : "Si fanno quando il video viene analizzato"}</small></span></div>`}${D.tutta?.inc ? `<div class="carta riga">${icona("info")}<span class="f1"><b>Maglie uguali</b><small>${["A", "B"].filter((c) => D.tutta.inc.includes(c)).map((c) => coppiaNomi(m, c)).join(", ")}: potrei averli scambiati</small></span></div>` : ""}${Ex.carta(D)}`; };
 const numeriVista = (m, t) => numeriPartita(m, t, D3(m, t));
+// I punti, un game per riquadro. L'app li ha gia' contati tutti: rivederli per dire chi ha chiuso e' in piu', quindi gli scambi stanno dietro "Rivedi"
+const PV = new Set();
 function puntiVista(m, t) {
-  let set = 1, h = "", g = 0;
-  const come = (p) => { const c = p.chi != null ? e(gio(m.giocatori[p.chi]).nome) : "", k = p.colpo && p.colpo !== "non si vede" ? St.NOME_COLPO[p.colpo].toLowerCase() : ""; return p.come === "errore" && p.colpo === "servizio" ? `Doppio fallo${c ? ` di ${c}` : ""}` : p.come === "vincente" ? `Vincente${c ? ` di ${c}` : ""}${k ? `, ${k}` : ""}` : p.come === "errore" ? `Errore${c ? ` di ${c}` : ""}${k ? `, ${k}` : ""}` : "Finale non chiaro"; };
-  t.passi.forEach((p, i) => {
-    if (i === 0 || t.passi[i - 1].evento.game) { g = i; h += `${i ? "</section>" : ""}<section class="carta"><div class="giochi"><h3>${p.tb ? "Tie-break" : `Game ${p.game[0] + p.game[1] + 1}`}${p.set > 1 || t.stato.set.length ? `, set ${p.set}` : ""}</h3><span class="m">${p.tb ? "" : `Serve ${e(gio(m.giocatori[p.battitore]).nome)}`}</span></div>`; }
-    const mia = puoToccare(m), T = mia ? "button" : "div";
-    if (p.stima) { h += `<${T} class="pt" style="--lato:transparent" ${mia ? `data-f="punto:${m.id}:${m.punti.findIndex((x) => x.t === p.t)}"` : ""}><span class="lato" style="background:var(--linea)"></span><span>${p.aggiunto ? "Un punto che nel video non si vede" : `Scambio di ${Math.max(1, Math.round(p.fine - p.t))} secondi`}<br><span class="m">${p.aggiunto ? "Lo dice il conto del game" : "Non rivisto"}</span></span><span class="n"></span></${T}>`; return; }
-    h += `<${T} class="pt ${p.vince === "B" ? "b" : ""}" ${mia ? `data-f="punto:${m.id}:${m.punti.findIndex((x) => x.t === p.t)}"` : ""}><span class="lato"></span><span><span class="riga pt-t"><b class="troncata">${coppiaNomi(m, p.vince)}</b>${p.dubbio ? `<span class="et oro">Dubbio</span>` : ""}${p.pallaBreak && p.vince !== p.serve ? `<span class="et cam">Break</span>` : ""}</span><span class="m troncata" style="display:block">${come(p)}</span></span><span class="n">${p.evento.game ? `${p.dopo.set.length > p.set - 1 && p.evento.set ? p.dopo.set.at(-1).slice(0, 2).join("-") : p.dopo.game.join("-")}` : e(U.chiama(m, { chiamata: chiamaBreve(p.dopo) }))}</span></${T}>`;
-  });
-  return `${puoToccare(m) ? `<p class="m">${t.stimati ? "I totali sono giusti. Per i punti non rivisti si sa la durata, non chi li ha vinti: toccane uno per dirlo." : "Tocca un punto per rivederlo o correggerlo."}</p>` : ""}${h}</section>${puoToccare(m) ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
+  const mia = puoToccare(m), giochi = []; t.passi.forEach((p, i) => { if (!i || t.passi[i - 1].evento.game) giochi.push([]); giochi.at(-1).push(p); });
+  const come = (p) => { const c = p.chi != null ? e(gio(m.giocatori[p.chi]).nome) : "", k = p.colpo && p.colpo !== "non si vede" ? St.NOME_COLPO[p.colpo].toLowerCase() : ""; return p.come === "errore" && p.colpo === "servizio" ? `Doppio fallo${c ? ` di ${c}` : ""}` : p.come === "vincente" ? `Vincente${c ? ` di ${c}` : ""}${k ? `, ${k}` : ""}` : p.come === "errore" ? `Errore${c ? ` di ${c}` : ""}${k ? `, ${k}` : ""}` : p.evento.set ? "Punto del set" : p.evento.game ? "Punto del game" : ""; };
+  const dura = (p) => Math.max(1, Math.round(p.fine - p.t)), T = mia ? "button" : "div", tocca = (p) => (mia ? `data-f="punto:${m.id}:${m.punti.findIndex((x) => x.t === p.t)}"` : "");
+  const riga = (p, n) => p.stima ? `<${T} class="pt solo" ${tocca(p)}><span class="np-t">${n + 1}</span><span>${p.aggiunto ? "Fuori dall'inquadratura" : `Scambio di ${dura(p)} ${dura(p) === 1 ? "secondo" : "secondi"}`}</span>${mia ? icona("avanti", "p") : ""}</${T}>`
+    : `<${T} class="pt ${p.vince === "B" ? "b" : ""}" ${tocca(p)}><span class="lato"></span><span><span class="riga pt-t"><b class="troncata">${coppiaNomi(m, p.vince)}</b>${p.dubbio ? `<span class="et oro">Dubbio</span>` : ""}${p.pallaBreak && p.vince !== p.serve ? `<span class="et cam">Break</span>` : ""}</span><span class="m troncata" style="display:block">${come(p) || `Scambio di ${dura(p)} ${dura(p) === 1 ? "secondo" : "secondi"}`}</span></span><span class="n">${p.evento.game ? `${p.dopo.set.length > p.set - 1 && p.evento.set ? p.dopo.set.at(-1).slice(0, 2).join("-") : p.dopo.game.join("-")}` : e(U.chiama(m, { chiamata: chiamaBreve(p.dopo) }))}</span></${T}>`;
+  const h = giochi.map((G, k) => {
+    const p = G[0], u = G.at(-1), v = u.evento.game, altra = v === "A" ? "B" : "A", n = (c) => G.filter((x) => x.vince === c).length, ap = !t.stimati || PV.has(`${m.id}${k}`), detti = G.map((x, i) => [x, i]).filter(([x]) => !x.stima && x.chi != null), lungo = Math.max(...G.map(dura));
+    return `<section class="carta gioco"><div class="giochi"><span><h3>${p.tb ? "Tie-break" : `Game ${p.game[0] + p.game[1] + 1}`}${t.stato.set.length > 1 || p.set > 1 ? `, set ${p.set}` : ""}</h3>${p.tb ? "" : `<span class="m">Batte ${e(gio(m.giocatori[p.battitore]).nome)}</span>`}</span>${v ? `<span class="gv ${v.toLowerCase()}">${U.coppiaVolti(m, v)}<b class="n">${n(v)}-${n(altra)}</b></span>` : ""}</div>${ap ? G.map(riga).join("") : detti.map(([x, i]) => riga(x, i)).join("")}${t.stimati ? `<div class="riga tra gioco-p"><span class="m">${ap ? "Tocca uno scambio" : `${G.length} scambi, il più lungo ${lungo} s`}</span><button class="chip" data-f="apriGioco:${m.id}${k}" aria-expanded="${ap}">${ap ? "Chiudi" : mia ? "Rivedi" : "Vedi"}</button></div>` : ""}</section>`;
+  }).join("");
+  return `${t.stimati ? `<div class="carta riga"><i class="bollo" style="--sf:var(--ok2);--ink:var(--ok)">${icona("ok")}</i><span class="f1"><b>Ho contato ${t.passi.length} scambi</b><small>${mia ? "Rivederli è facoltativo" : "Uno per uno, game per game"}</small></span></div>` : mia ? `<p class="m">Tocca un punto per rivederlo o correggerlo.</p>` : ""}${h}${mia ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
 }
 import { chiamata } from "./regole.js";
 const chiamaBreve = (s) => { const c = chiamata(s); return c.startsWith("Vantaggio") ? "Vantaggio" : c === "Punto de oro" || c === "Star point" ? "40-40" : c; };
@@ -158,18 +164,12 @@ function profilo(id) {
   ${comp || best ? `<section class="carta pila">${comp ? `<a class="riga" href="#profilo-${comp[0]}" style="text-decoration:none;color:inherit">${avatar(gio(comp[0]))}<span class="f1"><span class="m">Compagno migliore</span><br><b>${e(gio(comp[0]).nome)}</b></span><b class="n">${comp[1].v} su ${comp[1].p}</b></a>` : ""}${best ? `<div class="riga"><span class="av" style="display:grid;place-items:center;color:#fff;background:var(--campo)">${icona("fulmine")}</span><span class="f1"><span class="m">Colpo che chiude di più</span><br><b>${St.NOME_COLPO[best[0]]}</b></span><b class="n">${best[1]}</b></div>` : ""}</section>` : ""}</div></div>${Bd.sezione(c, g)}</main>`;
 }
 
-// ---------- organizza ----------
-const cartaUscita = (u) => { const m = u.chi.includes(S.mio.io), liberi = 4 - u.chi.length; return `<div class="carta pila"><div class="riga tra"><span><b class="d" style="font-size:18px">${quandoOra(u.quando)}</b>${u.posto ? `<br><span class="m">${e(u.posto)}</span>` : ""}</span><span class="et ${liberi ? "cam" : "ok"}">${liberi ? (liberi === 1 ? "Manca uno" : `Mancano ${liberi}`) : "Siete in quattro"}</span></div><div class="riga">${[0, 1, 2, 3].map((i) => (u.chi[i] ? avatar(gio(u.chi[i])) : `<span class="av" style="background:var(--rialzo);display:grid;place-items:center;color:var(--muto)">${icona("piu")}</span>`)).join("")}</div><p class="m">${u.chi.map((x) => e(gio(x).nome)).join(", ")}</p>${scrive() ? `<div class="riga">${m || liberi ? bt(m ? "Non ci sono più" : "Ci sono", `cisono:${u.id}`, `${m ? "" : "v"} f1`, m ? "" : "ok") : ""}${u.da === S.mio.io ? `<button class="tondo" data-f="togliUscita:${u.id}" aria-label="Annulla la partita">${icona("cestino")}</button>` : ""}</div>` : ""}</div>`; };
-function organizza() {
-  const l = S.uscite.filter((u) => u.quando > Date.now() - 36e5).sort((a, b) => a.quando - b.quando);
-  return intesta("Organizza", "home") + `<main>${scrive() ? bt("Proponi una partita", "proponi", "v largo", "calendario") : ""}${l.map(cartaUscita).join("") || `${nulla("Quando si gioca?", "Proponi un giorno, gli altri rispondono qui.", "", io()?.skin)}`}</main>`;
-}
 function regole() {
   return intesta("Il regolamento", "home") + `<main><p>Il riassunto delle regole FIP in vigore dal 1 gennaio 2026. Sono le stesse che contano i punti delle vostre partite.</p><div class="carta">${campoMisure}<p class="m">Si serve da dietro la linea, in diagonale.</p></div><div>${REGOLE.map(([t, n, r], i) => `<details class="regola" ${i ? "" : "open"}><summary><span>${t}<br><span class="m" style="font:400 13.5px var(--t)">${n}</span></span>${icona("giu")}</summary><ul>${r.map((x) => `<li>${x}</li>`).join("")}</ul></details>`).join("")}</div><a class="bt largo" href="${FONTE}" target="_blank" rel="noopener">${icona("libro")}Leggi il testo ufficiale</a></main>`;
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -229,15 +229,21 @@ SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillo
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove, scheda: (x) => { F.scheda = x; } };
 N.foglioMoneta(); Gr.foglio();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
-  async avvisi() { const l = mieiAvvisi(), letti = S.mio.letti || 0; foglio(`<div class="riga tra"><h2>Avvisi</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><div>${l.map((a) => `<a class="el" href="#${e(a.va || "home")}" data-f="chiudi+"><span class="av" style="display:grid;place-items:center;color:#fff">${icona({ partita: "palla", medaglia: "medaglia", uscita: "calendario", analisi: "film", lega: "gente" }[a.tipo])}</span><span class="f1"><span class="riga tra"><b>${e(a.titolo)}</b>${a.quando > letti ? `<span class="et no">Nuovo</span>` : `<span class="m">${quando(a.quando)}</span>`}</span><small>${e(a.testi?.[S.mio.io] || a.testo || "")}</small></span></a>`).join("") || `<p class="vuoto m">Nessun avviso</p>`}</div>`); await salvaMio({ letti: Date.now() }); disegna(); },
+  apriGioco(k) { PV.has(k) ? PV.delete(k) : PV.add(k); disegna(); },
+  async avvisi(x) {
+    const letti = x ? AV.letti : (AV.letti = S.mio.letti || 0), l = avvisiInsieme(letti), nuovi = l.filter((y) => y.nuovo), prima = l.filter((y) => !y.nuovo), pochi = x === "tutti" || prima.length <= 6 ? prima : prima.slice(0, 5);
+    const riga = ({ a, altri, nuovo }) => { const m = a.tipo === "medaglia" && altri.length, t = [a, ...altri].map((y) => y.testi?.[S.mio.io] || y.testo || "").filter(Boolean); return `<a class="el avv ${nuovo ? "" : "letto"}" href="#${e(a.va || "home")}" data-f="chiudi+"><span class="av" style="display:grid;place-items:center;color:#fff">${icona({ partita: "palla", medaglia: "medaglia", uscita: "calendario", analisi: "film", lega: "gente" }[a.tipo])}</span><span class="f1"><span class="riga tra"><b class="troncata">${m ? `${altri.length + 1} novità per te` : e(a.titolo)}</b><span class="m">${fa(a.quando)}</span></span><small class="troncata" style="display:block">${e(m ? t.join(", ") : t[0] || "")}</small></span></a>`; };
+    foglio(`<div class="riga tra"><h2>Avvisi</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${nuovi.length ? `<section><h3 class="lab">Nuovi</h3>${nuovi.map(riga).join("")}</section>` : ""}${pochi.length ? `<section>${nuovi.length ? `<h3 class="lab">Prima</h3>` : ""}${pochi.map(riga).join("")}</section>` : ""}${pochi.length < prima.length ? bt(`Vedi gli altri ${prima.length - pochi.length}`, "avvisi:tutti", "largo") : ""}${l.length ? "" : nulla("Tutto letto", "Qui arrivano le partite, i badge e chi vuole giocare", "", io()?.skin)}`);
+    if (!x) { await salvaMio({ letti: Date.now() }); disegna(); }
+  },
   altroPartita(id) { const m = partita(id), n = videoDi(m).length; foglio(`<h2>Partita</h2><div>${n && n < 3 && (!tab(m).stato.vinta || m.corta) ? `<button class="el" data-f="chiudiSet:${id}">${icona("piu")}<span class="f1"><b>Aggiungi un set</b><br><span class="m">Carica il video del set dopo</span></span></button>` : ""}<a class="el" href="#mano-${id}" data-f="chiudi+">${icona("mano")}<span class="f1"><b>Segna altri punti</b><br><span class="m">Guardando il video</span></span></a>${m.punti.some((p) => p.serve) ? `<button class="el" data-f="rifai:${id}">${icona("coppa")}<span class="f1"><b>Correggi i game</b><small>Chi li ha vinti</small></span></button>` : ""}<button class="el" data-f="regolePartita:${id}">${icona("bilancia")}<span class="f1"><b>Cambia le regole</b><small>40 pari, set e tie-break</small></span></button>${admin() && !daSolo() ? L.ospitiDi(m).map(L.rigaOspite).join("") : ""}${m.stato === "pubblicata" ? `<button class="el" data-f="ritira:${id}">${icona("annulla")}<span class="f1"><b>Ritira</b><br><span class="m">La lega non la vede più</span></span></button>` : ""}<button class="el" style="color:var(--no)" data-f="elimina:${id}">${icona("cestino")}<b class="f1">Elimina</b></button></div>`); },
   chiudiSet(id) { chiudi(); return U.azioni.aggiungiSet(id); },
   regolePartita(id) { const m = partita(id); foglio(`<div class="riga tra"><h2>Regole di questa partita</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${L.sceglieRegole(`rp:${id}`, m.regole)}<p class="m">Il punteggio si rifà da capo.</p>`); },
@@ -247,13 +253,9 @@ const AZIONI = {
   async eliminaSi(id) { if (J.id === id) { J.ctl?.abort(); J.id = null; J.errore = null; } chiudi(); vai("partite"); await togli("partite", id); for (const x of S.tutti.letture.filter((l) => l.partita === id)) await togli("letture", x.id); if (S.tutti.verifiche.some((v) => v.id === id)) await togli("verifiche", id); disegna(); nota("Partita eliminata"); },
   aggiornaOra() { nota("Aggiorno"); setTimeout(() => NUOVA.subito?.(), 250); }, novitaViste() { raccontate(); disegna(); },
   guarda(id) { Ar.vaiA(K.pezzo(id).parte); vai("armadietto"); },
-  proponi() { const d = new Date(Date.now() + 864e5); d.setHours(20, 0, 0, 0); const v = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); foglio(`<h2>Quando si gioca?</h2><label><span class="lab">Giorno e ora</span><input id="u-q" type="datetime-local" value="${v}"></label><label><span class="lab">Dove</span><input id="u-p" type="text" placeholder="Circolo e campo" maxlength="60"></label>${bt("Proponi", "proponiSi", "v largo", "calendario")}`); },
-  async proponiSi() { const q = new Date($("u-q").value).getTime(); if (!(q > Date.now())) return nota("Scegli un giorno futuro"); const u = { id: nuovoId(), quando: q, posto: $("u-p").value.trim(), chi: [S.mio.io], da: S.mio.io }; await salvaUscita(u); await avvisa({ tipo: "uscita", titolo: `${io().nome} vuole giocare`, testo: `${quandoOra(q)}${u.posto ? `, ${u.posto}` : ""}. Ci sei?`, va: "organizza" }); chiudi(); vai("organizza"); disegna(); },
-  async cisono(id) { const u = structuredClone(S.uscite.find((x) => x.id === id)), i = u.chi.indexOf(S.mio.io); if (i >= 0) u.chi.splice(i, 1); else if (u.chi.length < 4) u.chi.push(S.mio.io); await salvaUscita(u); if (i < 0 && u.chi.length === 4) await avvisa({ tipo: "uscita", titolo: "Siete in quattro", testo: `${quandoOra(u.quando)}. ${u.chi.map((x) => gio(x).nome).join(", ")}`, va: "organizza" }); disegna(); },
-  async togliUscita(id) { await togli("uscite", id); disegna(); },
 };
 
-const inCorso = new Set();
+const inCorso = new Set(), PESANTI = new Set(["gmFatto", "setFinito", "setNo", "setBoh", "vince", "ePunto", "nonFinito", "togliPunto", "unisciDopo", "pubblica", "avvia", "riprendi", "loStesso", "cgAvanti", "rp", "passTutti", "prendiPremio", "creaLegaSi", "entraCodiceSi", "creaSoloSi"]);
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-f]"); if (!el || el.disabled) return;
   if (el.dataset.f === "velo0") { if (ev.target === el) chiudi(); return; }
@@ -262,6 +264,8 @@ document.addEventListener("click", async (ev) => {
   const i = el.dataset.f.indexOf(":"), f = i < 0 ? el.dataset.f : el.dataset.f.slice(0, i), a = i < 0 ? "" : el.dataset.f.slice(i + 1);
   // Finche' un'azione non ha finito, un secondo tocco sullo stesso pulsante non la ripete
   const k = el.dataset.f; if (inCorso.has(k)) return;
+  // Il tasto risponde subito: la rotella si vede prima che il lavoro cominci, non dopo. Quelli che aprono qualcosa del telefono devono partire nel tocco stesso
+  const pesa = PESANTI.has(f); if (pesa) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok))); }
   try { const p = AZIONI[f]?.(a, el, ev); if (p?.then) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await p; } } catch (x) { console.error(x); nota(S.store.modo === "server" && x?.message && x?.code ? x.message : x?.code === "quota_exceeded" ? "Lo spazio è finito, elimina qualche partita" : x?.code ? "Non salvato. Controlla la connessione e riprova" : "Qualcosa è andato storto, riprova"); } finally { inCorso.delete(k); if (el.isConnected) el.removeAttribute("aria-busy"); }
 });
 const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); [U, Ge, Gr].map((x) => x.cambi[i < 0 ? d : d.slice(0, i)]).find(Boolean)?.(i < 0 ? "" : d.slice(i + 1), el); };
@@ -269,7 +273,13 @@ const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.
 let cercaT; document.addEventListener("input", (ev) => { const k = ev.target.dataset?.i; if (!k) return; clearTimeout(cercaT); cercaT = setTimeout(() => Ge.cambi[k]?.("", ev.target), ev.target.dataset.subito ? 0 : 140); });
 for (const t of ["input", "change"]) document.addEventListener(t, (ev) => { if ((t === "input") === (ev.target.type === "range")) alCambio(ev.target); });
 // se la pagina si ridisegna mentre si sceglie il video, la scelta non deve andare persa
-document.addEventListener("click", (ev) => { const x = ev.target; if (x.matches?.("input[type=file][data-c]")) x.onchange = () => { if (!x.isConnected) alCambio(x); }; });
+// Tornando dalla galleria il telefono ci mette qualche secondo a passare un video grande: intanto lo si dice
+document.addEventListener("click", (ev) => {
+  const x = ev.target; if (!x.matches?.("input[type=file][data-c]")) return; let via = false, t;
+  const finito = () => { if (via) return; via = true; clearTimeout(t); document.removeEventListener("visibilitychange", torna); removeEventListener("focus", torna); $("prende")?.remove(); }, torna = () => { if (via || document.hidden || $("prende")) return; clearTimeout(t); t = setTimeout(() => { if (via) return; document.body.insertAdjacentHTML("beforeend", `<div id="prende" role="status"><span><i class="girino"></i>Prendo il video</span></div>`); setTimeout(finito, 45000); }, 350); };
+  document.addEventListener("visibilitychange", torna); addEventListener("focus", torna); x.addEventListener("change", finito, { once: true }); x.addEventListener("cancel", finito, { once: true });
+  x.onchange = () => { finito(); if (!x.isConnected) alCambio(x); };
+});
 const INVIO = { ...L.invio, "nuovo-g": null };
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && $("sopra").firstChild) return chiudi();
@@ -320,6 +330,6 @@ const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0])
     tira: () => !["carica", "mano", "domande"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); nota("Aggiornato"); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
-  ascolta(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
+  ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
   await tieniVersione().catch(() => {}); cerca(); document.addEventListener("visibilitychange", () => { if (!document.hidden) cerca(); });
 })();

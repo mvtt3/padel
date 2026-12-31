@@ -128,7 +128,7 @@ export function carta(D) {
 // Dopo il disegno si posa il campo nel riquadro e si mostra la scelta
 export function dopo() {
   const box = document.getElementById("scena"), c3 = box && qui && tela3(); if (!c3) return; const [a, z] = X.vista === "alto" && qui.c.s.gr === "Dove in campo" ? [-Math.PI / 2, 1.45] : [-0.42, 0.62], ora = `${X.vista}${qui.c.s.gr}`;
-  c3.monta(box, { suGiro: () => { girato = true; document.getElementById("ex-gira")?.classList.add("via"); } }); if (vista3 !== ora || !c3._gia) c3.gira(a, z, !c3._gia); c3._gia = true; vista3 = ora; c3.mostra(scena(qui.D, qui.c).tre);
+  c3.monta(box, { suGiro: () => { girato = true; document.getElementById("ex-gira")?.classList.add("sparito"); } }); if (vista3 !== ora || !c3._gia) c3.gira(a, z, !c3._gia); c3._gia = true; vista3 = ora; c3.mostra(scena(qui.D, qui.c).tre);
 }
 let vista3 = "";
 const foglioDi = (t, l, f, att) => `<div class="riga tra"><h2>${t}</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${l.map(([gr, v]) => `${gr ? `<span class="lab">${gr}</span>` : ""}<div class="opz">${v.map(([k, n, ic, d, no]) => `<button class="${String(k) === String(att) ? "on" : ""}" aria-pressed="${String(k) === String(att)}" ${no ? "disabled" : `data-f="${f}:${k}"`}>${ic || ""}<span class="f1"><b>${n}</b>${d ? `<small>${d}</small>` : ""}</span>${String(k) === String(att) ? icona("ok") : ""}</button>`).join("")}</div>`).join("")}`;

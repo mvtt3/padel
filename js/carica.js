@@ -1,10 +1,12 @@
 // Dal video alle statistiche, per chi gioca: carica, chi gioca, analisi, domande, pubblica.
-const No = { aspettando: () => "" };
+import * as No from "./notifiche.js";
 import { chiGioca as creaScelta } from "./chigioca.js";
 import { deriva } from "./scena.js";
 import * as R from "./regole.js";
 import * as St from "./stat.js";
 import * as A from "./ai.js";
+import { tocco } from "./telefono.js";
+import { finisceSet, proponi } from "./giochi.js";
 import { Unita, mmss, secondi } from "./video.js";
 import { V, J, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila } from "./motore.js";
 import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi, domandeDi } from "./dati.js";
@@ -112,8 +114,8 @@ export const pillola = () => { if (!J.id || J.prova || app.dove().startsWith("an
 export function analisi(id) {
   const m = partita(id); if (!m) return null;
   if (m.stato !== "analisi") return domande(id);
-  const mio = J.id === id && !J.prova, corre = mio && J.attivo, sk = !corre && ((mio && J.lavoro?.scheda) || m.lavoro?.scheda);
-  if (sk && sk.esito !== "bene" && !sk.ok) { const mai = sk.esito === "impossibile"; return intesta("Analisi", "partite") + `<main>${fasi(1)}<section class="carta pila"><h2>${mai ? "Questo video non si può analizzare" : "Questo video si vede male"}</h2>${sk.difetti.length ? `<ul class="pila" style="gap:8px;padding-left:20px">${sk.difetti.map((d) => `<li>${e(d[0].toUpperCase() + d.slice(1))}</li>`).join("")}</ul>` : `<p>${mai ? "Non riesco a vedere il campo." : ""}</p>`}<p class="m">${mai ? "Non viene contato nei minuti del mese." : "Posso analizzarlo lo stesso, ma qualche punto potrebbe mancare o essere sbagliato."}</p>${mai ? "" : bt("Analizza lo stesso", `loStesso:${id}`, "largo", "play")}${bt("Cambia video", `cambiaVideo:${id}`, "g largo", "video")}</section>${sk.consiglio ? `<div class="carta riga">${icona("video")}<p class="f1"><b>La prossima volta</b><br><span class="m">${e(sk.consiglio)}</span></p></div>` : ""}</main>`; }
+  const mio = J.id === id && !J.prova, corre = mio && J.attivo, lav = (mio && J.lavoro?.scheda && J.lavoro) || m.lavoro, sk = !corre && lav?.scheda;
+  if (sk && A.ferma(lav)) { const mai = sk.esito === "impossibile"; return intesta("Analisi", "partite") + `<main>${fasi(1)}<section class="carta pila"><h2>${mai ? "Questo video non si può analizzare" : "Questo video si vede male"}</h2>${sk.difetti.length ? `<ul class="pila" style="gap:8px;padding-left:20px">${sk.difetti.map((d) => `<li>${e(d[0].toUpperCase() + d.slice(1))}</li>`).join("")}</ul>` : `<p>${mai ? "Non riesco a vedere il campo." : ""}</p>`}<p class="m">${mai ? "Non viene contato nei minuti del mese." : "Posso analizzarlo lo stesso, ma qualche punto potrebbe mancare o essere sbagliato."}</p>${mai ? "" : bt("Analizza lo stesso", `loStesso:${id}`, "largo", "play")}${bt("Cambia video", `cambiaVideo:${id}`, "g largo", "video")}</section>${sk.consiglio ? `<div class="carta riga">${icona("video")}<p class="f1"><b>La prossima volta</b><br><span class="m">${e(sk.consiglio)}</span></p></div>` : ""}</main>`; }
   if (corre ? J.stato?.fase === "attesa" : inFila(m.lavoro) && !mio) return intesta("Analisi", "partite") + `<main>${fasi(1)}<div class="lavora"><div class="rimb"></div><h2>Il video è arrivato</h2><p>${sfondo ? "Fai pure altro, ti avviso quando è pronto" : No.stato() === "accese" ? "Chiudi pure l'app, ti arriva una notifica" : "Chiudi pure l'app e riaprila tra 15 minuti"}</p></div>${No.aspettando()}<div class="carta riga">${icona("bilancia")}<p class="f1"><b>Lo sapevi?</b><br><span class="m">${mostraDato()}</span></p></div>${bt("Elimina questa partita", `elimina:${id}`, "r largo", "cestino")}</main>`;
   const p = A.percento(corre || mio ? J.stato : null), r = corre ? manca() : null;
   return intesta("Analisi", "partite") + `<main>${fasi(1)}<div class="lavora ${corre ? "" : "fermo"}"><div class="rimb"></div><h2>${corre ? "Analisi in corso" : "Analisi ferma"}</h2>${corre || p ? `<p class="n" style="font-size:60px">${p}%</p>${barra(p, 100, "Analisi")}` : ""}${corre ? `<p class="m">${r ? `Mancano circa ${durata(r)}` : "Preparo il video sul telefono"}</p>${bt("Metti in pausa", "pausa", "s", "pausa")}` : `<p>${e(mio && J.errore ? J.errore : "Si era fermata a metà. Si riparte da dove era arrivata.")}</p>${mancano(m).length ? chiedivideo(id, videoDi(m).length > 1 ? `Riapri il video del set ${mancano(m).join(" e ")}` : "Riapri il video e riprendi", "riprendi", "g") : bt("Riprendi", `riprendi:${id}`, "g largo", "play")}`}</div>
@@ -139,26 +141,28 @@ export const chiama = (m, q) => (q ? q.chiamata.replace("Vantaggio A", `vantaggi
 // i punti ancora da decidere non entrano nel conto: il passo di un punto si cerca tra quelli contati
 const passoDi = (m, t, i) => (m.punti[i]?.v ? t.passi[m.punti.reduce((n, p, k) => n + (k < i && !!p.v), 0)] : undefined);
 // Tutti i game in una volta: si toccano solo quelli vinti dagli altri. Se il risultato del set si sa, si sa anche quanti sono
-const coppiaVolti = (m, c) => `<span class="volti">${(c === "A" ? [0, 1] : [2, 3]).map((i) => avatar(gio(m.giocatori[i]), "pi")).join("")}</span>`;
+export const coppiaVolti = (m, c) => `<span class="volti">${(c === "A" ? [0, 1] : [2, 3]).map((i) => avatar(gio(m.giocatori[i]), "pi")).join("")}</span>`;
 function giochi(m, t, lista) {
   const p = m.punti, fine = p.findIndex((x) => x.finitoSet && passoDi(m, t, p.indexOf(x))?.set === passoDi(m, t, lista[0])?.set), W = fine >= 0 ? p[fine].v : null;
   const tutti = p.map((_, i) => i).filter((i) => p[i].ultimo && passoDi(m, t, i) && passoDi(m, t, i).set === passoDi(m, t, lista[0])?.set), qui = lista.filter((i) => tutti.includes(i)), g = m.regole.gameSet || 6, n = tutti.length;
   const persi = W ? n - (n >= 2 * g ? g + 1 : g) - tutti.filter((i) => !qui.includes(i) && p[i].v !== W).length : null;
   return { qui, W, tutti, persi: persi != null && persi >= 0 && persi <= qui.length ? persi : null, n: Object.fromEntries(tutti.map((i, k) => [i, k + 1])) };
 }
-// Se coi game scelti il set finiva prima, qualcosa non torna: si dice subito, invece di buttare via i game che avanzano
-export function finisceSet(vinti, g = 6) {
-  let a = 0, b = 0;
-  for (let k = 0; k < vinti.length; k++) { const v = vinti[k]; if (v !== "A" && v !== "B") return null; v === "A" ? a++ : b++; const su = Math.max(a, b), giu = Math.min(a, b); if ((su >= g && su - giu >= 2) || su === g + 1) return { n: k + 1, conto: `${su}-${giu}`, ultimo: k === vinti.length - 1 }; }
-  return null;
+// Chi ha vinto ogni game: prima quello toccato, poi quello proposto. Ogni correzione aggiusta anche le proposte che restano
+function scelteDi(m, G) {
+  let da = G.tutti[0]; while (da > 0 && !m.punti[da - 1].ultimo) da--;
+  const l = G.tutti.map((i) => { const P = m.punti.slice(da, i + 1), voti = { A: 0, B: 0 }; da = i + 1; for (const x of P) if (x.serve && x.chiVicino) voti[x.serve === "vicini" ? x.chiVicino : x.chiVicino === "A" ? "B" : "A"]++; return { i, batte: voti.A === voti.B ? null : voti.A > voti.B ? "A" : "B", n: P.length, v: G.qui.includes(i) ? Z.scelte[m.punti[i].t] : m.punti[i].v }; });
+  const via = l.filter((x) => x.v === "x").map((x) => x.i), veri = l.filter((x) => x.v !== "x"), altro = G.W === "A" ? "B" : "A", restano = G.W && G.persi != null ? G.persi - veri.filter((x) => G.qui.includes(x.i) && x.v === altro).length : null;
+  const p = restano < 0 ? null : proponi(veri, { W: via.length ? null : G.W, persi: via.length ? null : restano, g: m.regole.gameSet || 6 });
+  return new Map([...via.map((i) => [i, "x"]), ...veri.map((x, k) => [x.i, x.v || p?.[k] || null])]);
 }
 function vistaGiochi(m, t, G) {
-  const id = m.id, L = G.W && G.chiei != null ? (G.W === "A" ? "B" : "A") : null, sc = (i) => Z.scelte[m.punti[i].t] ?? (L ? G.W : null), fatti = L ? G.qui.filter((i) => sc(i) === L).length : G.qui.filter((i) => sc(i)).length, servono = L ? G.chiei : G.qui.length, p = Z.vede != null && m.punti.find((x) => x.t === Z.vede), video = haVideo(id, m.punti[G.qui[0]].fine);
-  const fs = fatti === servono ? finisceSet(G.tutti.map((i) => (G.qui.includes(i) ? sc(i) : m.punti[i].v)), m.regole.gameSet || 6) : null, male = fs && !fs.ultimo ? fs : null;
-  return intesta("Domande", "partite") + `<main>${fasi(2)}<div class="pila" style="gap:6px"><h2>${L ? (servono === 1 ? "Quale game hanno vinto loro?" : `Quali ${servono} game hanno vinto loro?`) : "Chi ha vinto i game?"}</h2><p class="m">${video ? "Non ti ricordi? Premi play e rivedi" : L ? "Tocca quelli vinti da loro" : "Tocca chi ha vinto"}</p></div>${video ? (p ? riproduttore(p) : "") : chiedivideo(id, "Riapri il video se non ti ricordi")}
-  <section class="carta giochi-l"><div class="gm testa-g"><span></span><span class="due-c"><b class="a">${nomiPila(m, "A")}</b><b class="b">${nomiPila(m, "B")}</b></span></div>${G.tutti.map((i) => { const x = m.punti[i], sa = !G.qui.includes(i), v = sa ? x.v : sc(i); if (sa) return `<div class="gm sa"><span class="riga" style="gap:8px"><i class="tondo">${icona("ok")}</i><span><b>Game ${G.n[i]}</b><br><span class="m">Già segnato</span></span></span><span class="due-c">${["A", "B"].map((c) => `<span class="gs ${c.toLowerCase()} ${v === c ? "on" : ""}">${coppiaVolti(m, c)}</span>`).join("")}</span></div>`; return `<div class="gm ${p === x ? "ora" : ""}"><span class="riga" style="gap:8px">${video ? `<button class="tondo" data-f="gmVede:${x.t}" aria-label="Rivedi la fine del game ${G.n[i]}">${icona("play")}</button>` : ""}<span><b>Game ${G.n[i]}</b><br><span class="m">${mmss(x.fine)}</span></span></span><span class="due-c">${["A", "B"].map((c) => `<button class="gs ${c.toLowerCase()} ${v === c ? "on" : ""}" data-f="gmScegli:${x.t}:${c}" aria-pressed="${v === c}" aria-label="Game ${G.n[i]} a ${nomiCoppia(m, c)}">${coppiaVolti(m, c)}</button>`).join("")}${x.ultimissimo ? `<button class="et ${v === "x" ? "on" : ""}" style="grid-column:1/-1" data-f="gmScegli:${x.t}:x" aria-pressed="${v === "x"}">Non era finito</button>` : ""}</span></div>`; }).join("")}</section>
+  const id = m.id, V = scelteDi(m, G), sc = (i) => V.get(i), mio = (i) => Z.scelte[m.punti[i].t] != null, L = G.W && G.persi != null && !G.qui.some((i) => sc(i) === "x") ? (G.W === "A" ? "B" : "A") : null, fatti = L ? G.qui.filter((i) => sc(i) === L).length : G.qui.filter((i) => sc(i)).length, servono = L ? G.persi : G.qui.length, p = Z.vede != null && m.punti.find((x) => x.t === Z.vede), video = haVideo(id, m.punti[G.qui[0]].fine);
+  const pieno = G.qui.every((i) => sc(i)), fs = pieno ? finisceSet(G.tutti.map((i) => (G.qui.includes(i) ? sc(i) : m.punti[i].v)), m.regole.gameSet || 6) : null, male = fs && !fs.ultimo ? fs : null, pronto = pieno && fatti === servono && !male;
+  return intesta("Domande", "partite") + `<main>${fasi(2)}<div class="pila" style="gap:6px"><h2>${pieno ? "Controlla i game" : "Chi ha vinto i game?"}</h2><p class="m">${pieno ? "Li ho già messi, tocca dove ho sbagliato" : "Tocca chi ha vinto"}</p></div>${video ? (p ? riproduttore(p) : "") : chiedivideo(id, "Riapri il video se non ti ricordi")}
+  <section class="carta giochi-l"><div class="gm testa-g"><span></span><span class="due-c"><b class="a">${nomiPila(m, "A")}</b><b class="b">${nomiPila(m, "B")}</b></span></div>${G.tutti.map((i) => { const x = m.punti[i], sa = !G.qui.includes(i), v = sa ? x.v : sc(i); if (sa) return `<div class="gm sa"><span class="riga" style="gap:8px"><i class="tondo">${icona("ok")}</i><span><b>Game ${G.n[i]}</b><br><span class="m">Già segnato</span></span></span><span class="due-c">${["A", "B"].map((c) => `<span class="gs ${c.toLowerCase()} ${v === c ? "on" : ""}">${coppiaVolti(m, c)}</span>`).join("")}</span></div>`; return `<div class="gm ${p === x ? "ora" : ""}"><span class="riga" style="gap:8px">${video ? `<button class="tondo" data-f="gmVede:${x.t}" aria-label="Rivedi la fine del game ${G.n[i]}">${icona("play")}</button>` : ""}<span><b>Game ${G.n[i]}</b><br><span class="m">${mmss(x.fine)}</span></span></span><span class="due-c">${["A", "B"].map((c) => `<button class="gs ${c.toLowerCase()} ${v === c ? (mio(i) ? "on" : "on forse") : ""}" data-f="gmScegli:${x.t}:${c}" aria-pressed="${v === c}" aria-label="Game ${G.n[i]} a ${nomiCoppia(m, c)}">${coppiaVolti(m, c)}</button>`).join("")}${x.ultimissimo ? `<button class="et ${v === "x" ? "on" : ""}" style="grid-column:1/-1" data-f="gmScegli:${x.t}:x" aria-pressed="${v === "x"}">Non era finito</button>` : ""}</span></div>`; }).join("")}</section>
   ${male ? `<div class="carta riga avv-g">${icona("attento")}<p class="f1"><b>Qualche game non torna</b><br><span class="m">Così il set finiva ${male.conto} al game ${male.n}, ma dopo ${G.tutti.length - male.n === 1 ? "ce n'è ancora uno" : `ce ne sono ancora ${G.tutti.length - male.n}`}. Cambiane qualcuno.</span></p></div>` : ""}
-  ${bt(male ? "Controlla i game" : fatti === servono ? "Fatto" : L ? `${fatti > servono ? "Sono troppi: " : ""}${fatti} di ${servono}` : `${fatti} di ${servono}`, `gmFatto:${id}`, fatti === servono && !male ? "g largo" : "largo", fatti === servono && !male ? "ok" : "", fatti === servono && !male ? "" : "disabled")}<button class="m" style="min-height:44px;justify-self:center;text-decoration:underline" data-f="gmUno:${id}">Preferisco rivederli uno per uno</button></main>`;
+  ${bt(male ? "Controlla i game" : pronto ? "Tutto giusto" : L ? `${fatti > servono ? "Sono troppi: " : ""}${fatti} di ${servono} vinti da loro` : `${fatti} di ${servono}`, `gmFatto:${id}`, pronto ? "g largo" : "largo", pronto ? "ok" : "", pronto ? "" : "disabled")}<button class="m" style="min-height:44px;justify-self:center;text-decoration:underline" data-f="gmUno:${id}">Preferisco rivederli uno per uno</button></main>`;
 }
 // Il risultato del set lo sanno tutti: si propone quello contato, e se non e' quello si sceglie. Da li' l'app rimette a posto i game
 function fineSet(m, p, i) {
@@ -278,12 +282,12 @@ export const azioni = {
     p.v = p.certo = v; delete p.dubbio; delete p.stima; if (p.ultimissimo) p.finito = true; await rigiudica(m); app.disegna();
   },
   gmVede(t) { Z.vede = Number(t); app.disegna(); }, gmUno(id) { Z.uno = id; app.disegna(); },
-  gmScegli(a) { const [t, c] = a.split(":"); Z.scelte[t] = Z.scelte[t] === c ? undefined : c; app.disegna(); },
+  gmScegli(a, el) { const [t, c] = a.split(":"); Z.scelte[t] = Z.scelte[t] === c ? undefined : c; tocco(); for (const x of el?.parentNode.children || []) x.classList.toggle("on", x === el); el?.classList.remove("forse"); requestAnimationFrame(() => setTimeout(app.disegna)); },
   async gmFatto(id) {
     const m = structuredClone(partita(id)), G = giochi(m, tab(m), m.punti.map((_, i) => i).filter((i) => m.punti[i].dubbio && !saltati.has(`${id}-${m.punti[i].t}`)));
     // se i game dicono che il set e' finito, vale quello e non il "non era finito" di prima
-    if (finisceSet(G.tutti.map((i) => (G.qui.includes(i) ? Z.scelte[m.punti[i].t] ?? G.W : m.punti[i].v)), m.regole.gameSet || 6)?.ultimo) for (const i of G.tutti) delete m.punti[i].setNo;
-    for (const i of G.qui) { const p = m.punti[i], v = Z.scelte[p.t] ?? G.W; if (v === "x") { p.finito = false; delete p.dubbio; delete p.certo; continue; } if (!v) continue; p.v = p.certo = v; delete p.dubbio; delete p.stima; if (p.ultimissimo) p.finito = true; }
+    const V = scelteDi(m, G); if (finisceSet(G.tutti.map((i) => (G.qui.includes(i) ? V.get(i) : m.punti[i].v)), m.regole.gameSet || 6)?.ultimo) for (const i of G.tutti) delete m.punti[i].setNo;
+    for (const i of G.qui) { const p = m.punti[i], v = V.get(i); if (v === "x") { p.finito = false; delete p.dubbio; delete p.certo; continue; } if (!v) continue; p.v = p.certo = v; delete p.dubbio; delete p.stima; if (p.ultimissimo) p.finito = true; }
     Object.assign(Z, { id: null, scelte: {}, vede: null }); await rigiudica(m); app.disegna();
   },
   async ePunto(a) { const [id, i] = a.split(":"), m = structuredClone(partita(id)); m.punti[i].confermato = true; delete m.punti[i].sospetto; await rigiudica(m); app.disegna(); },

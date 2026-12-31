@@ -110,12 +110,20 @@ export function quota(l = lega()) {
 }
 
 // ---------- avvisi ----------
+// La lista si pulisce da sola: un mese al massimo, e di una partita proposta non serve piu' niente quando e' passata o non c'e' piu'
+const GIORNO = 864e5, MESE = 30 * GIORNO;
+const scaduto = (a) => { if (a.quando < Date.now() - MESE) return true; if (a.tipo !== "uscita") return false; const u = a.uscita && S.uscite.find((x) => x.id === a.uscita); return u ? u.quando < Date.now() - 2 * 36e5 : a.quando < Date.now() - (a.uscita ? 0 : 3 * GIORNO); };
 export async function avvisa(a) {
   await metti("avvisi", { id: nuovoId(), quando: Date.now(), lega: S.mio.lega, da: S.mio.io, ...a });
-  for (const v of [...S.avvisi].sort((p, q) => q.quando - p.quando).slice(60)) leva("avvisi", v.id).catch(() => {});
+  for (const v of [...S.avvisi].sort((p, q) => q.quando - p.quando).filter((v, i) => i >= 60 || v.quando < Date.now() - MESE)) leva("avvisi", v.id).catch(() => {});
 }
 export const TIPI = [["partita", "Statistiche pronte"], ["analisi", "Analisi dei tuoi video"], ["medaglia", "Badge e livelli"], ["uscita", "Chi vuole giocare"], ["lega", "Chi entra nella lega"]];
-export const mieiAvvisi = () => S.avvisi.filter((a) => (!a.per || a.per.includes(S.mio.io)) && a.tranne !== S.mio.io && S.mio.spenti?.[a.tipo] !== true).sort((a, b) => b.quando - a.quando);
+export const mieiAvvisi = () => S.avvisi.filter((a) => (!a.per || a.per.includes(S.mio.io)) && a.tranne !== S.mio.io && S.mio.spenti?.[a.tipo] !== true && !scaduto(a)).sort((a, b) => b.quando - a.quando);
+// Della stessa partita proposta vale l'ultima notizia, e i badge della stessa settimana stanno in una riga
+export function avvisiInsieme(letti) {
+  const r = []; for (const a of mieiAvvisi()) { const nuovo = a.quando > letti, k = a.uscita ? `u${a.uscita}` : a.tipo === "medaglia" ? `m${nuovo}${St.lunedi?.(a.quando) ?? Math.floor(a.quando / (7 * GIORNO))}` : null, q = k && r.find((x) => x.k === k); if (q) { q.altri.push(a); q.nuovo ||= nuovo; } else r.push({ k, a, altri: [], nuovo }); }
+  return r;
+}
 export const daLeggere = () => mieiAvvisi().filter((a) => a.quando > (S.mio.letti || 0)).length;
 
 // Pubblicare: la partita entra nei conti e ognuno riceve il suo avviso

@@ -125,3 +125,10 @@
 @media(orientation:landscape) and (max-height:520px){.scel-t{display:none}.scel header{padding-block:calc(8px + var(--alto)) 6px}.scel-p{padding-top:6px}.scel-p>div{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 8px}.scel-p>div>span{margin:0}.scel-v{width:34px;height:34px}.scel-g{max-width:64px;gap:2px}.scel footer{padding-top:6px}.scel footer .bt{min-height:40px}}
 @media(max-width:345px){.scel h1{font-size:18.5px}.scel-q button{padding:0 8px}.scel-p>div>div{gap:1px}.scel-g small{font-size:11.5px;letter-spacing:-.04em}}
 @media(max-height:640px){.scel-v{width:42px;height:42px}.scel-t{padding-top:7px}}
+
+/* i punti: un game per riquadro */
+.gioco .giochi{align-items:center}.gv{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:18px;color:#fff;background:linear-gradient(150deg,#5c88ff,var(--a) 60%)}.gv.b{background:linear-gradient(150deg,#ff9a55,#e85c10 65%)}.gv .volti{display:flex}.gv .volti>*+*{margin-left:-10px}.gv b{font-size:17px}.gioco-p{padding-top:10px;min-height:52px}.pt.solo{min-height:48px;padding:6px 0;grid-template-columns:28px 1fr auto}.pt.solo .ic{opacity:.45}.np-t{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;background:var(--tenue);color:var(--campo2);font:700 12.5px/1 var(--t)}
+/* gli avvisi letti stanno indietro */
+.foglio section>.lab{display:block;margin:4px 0 2px}.avv.letto .av{filter:grayscale(1);opacity:.55}.avv.letto b{font-weight:600}.avv .m{white-space:nowrap;flex:none}.avv .riga.tra{gap:10px}
+
+#prende{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1a120899}#prende span{display:flex;align-items:center;gap:12px;padding:16px 22px;border-radius:22px;background:var(--carta);font:700 17px/1.2 var(--t);box-shadow:var(--ombra)}

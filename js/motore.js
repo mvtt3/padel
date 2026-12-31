@@ -35,16 +35,22 @@ export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, 
 export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
 // L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
+const segna = (m, g) => { if (g) { m.ordine = g.ordine; m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); return m; };
 export function sistema(m) {
-  if (m.punti.some((p) => p.serve || p.vince)) {
-    m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null);
-    const g = A.giudica(m.punti, configDi(m));
-    if (g) { m.ordine = g.ordine; m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } }
-  }
-  m.punti = m.punti.map(asciutto);
-  return m;
+  let g = null; if (m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null); g = A.giudica(m.punti, configDi(m)); }
+  return segna(m, g);
 }
-export const rigiudica = (m) => salvaPartita(sistema(m));
+// Lo stesso conto fuori dalla schermata. Se il telefono non ce la fa si fa qui, come prima
+const conti = { w: null, n: 0, attese: new Map() };
+async function sistemaFuori(m) {
+  if (!m.punti.some((p) => p.serve || p.vince)) return segna(m, null);
+  try {
+    if (!conti.w) { conti.w = new Worker(new URL("./conti-lavoro.js", import.meta.url), { type: "module" }); conti.w.onmessage = ({ data }) => { conti.attese.get(data.n)?.(data); conti.attese.delete(data.n); }; conti.w.onerror = () => { for (const f of conti.attese.values()) f({ errore: "spento" }); conti.attese.clear(); conti.w = null; }; }
+    const n = ++conti.n, { inizi, vicini, primo, regole, singolo } = configDi(m), r = await new Promise((ok) => { const x = setTimeout(() => ok({ errore: "lento" }), 25000); conti.attese.set(n, (d) => { clearTimeout(x); ok(d); }); conti.w.postMessage({ n, punti: m.punti, parita: m.regole?.parita, cfg: { inizi, vicini, primo, regole, singolo }, foto: m.config?.foto ?? null }); });
+    if (r.errore) throw new Error(r.errore); m.punti = r.punti; return segna(m, r.g);
+  } catch { return sistema(m); }
+}
+export const rigiudica = async (m) => salvaPartita(await sistemaFuori(m));
 
 // ---------- i file ----------
 export async function apriFile(files) {

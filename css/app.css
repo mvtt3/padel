@@ -355,6 +355,9 @@ html,body{overscroll-behavior-y:contain}
 .bt[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:3px solid var(--forte);border-right-color:transparent;animation:gira .7s linear infinite}
 .bt.v[aria-busy=true]::after,.bt.g[aria-busy=true]::after{border-color:var(--pi);border-right-color:transparent}.bt.g[aria-busy=true]::after{border-color:#14171f;border-right-color:transparent}
 .tipo[aria-busy=true],.via[aria-busy=true],.el[aria-busy=true]{opacity:.6}
+.grande[aria-busy=true],.tipo[aria-busy=true],.chip[aria-busy=true]{position:relative}.grande[aria-busy=true]>*,.chip[aria-busy=true]{opacity:.35}
+.grande[aria-busy=true]::after,.tipo[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:gira .7s linear infinite}
+.lento [aria-busy=true]::after,.ferme [aria-busy=true]::after{animation:gira .8s linear infinite!important}
 .zona.da-toccare{box-shadow:0 0 0 3px var(--palla);cursor:crosshair}
 
 .av.max{width:84px;height:84px;box-shadow:0 0 0 4px #fff}
@@ -379,7 +382,7 @@ html,body{overscroll-behavior-y:contain}
 .giochi-l{padding:6px 14px 10px}.gm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--linea)}.gm.testa-g{border:0;padding:6px 0 4px}.gm.ora{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--campo) 8%,transparent),transparent)}
 .due-c{display:grid;grid-template-columns:1fr 1fr;gap:8px}.testa-g b{font-size:12.5px;line-height:1.2;text-align:center;overflow-wrap:anywhere}.testa-g .a{color:var(--a2)}.testa-g .b{color:var(--terra)}
 .gs{min-height:52px;border-radius:18px;display:grid;place-items:center;background:var(--carta);box-shadow:inset 0 0 0 1.5px var(--linea);transition:transform .12s ease-out,background .15s}.gs .volti{display:flex}.gs .volti>*+*{margin-left:-10px}.gs:not(.on) .volti{opacity:.38;filter:saturate(.4)}
-.gs.on.a{background:linear-gradient(150deg,#5c88ff,var(--a) 60%)}.gs.on.b{background:linear-gradient(150deg,#ff9a55,#e85c10 65%)}.gs.on{box-shadow:inset 0 -4px 0 #0000002b}.gs:active{transform:scale(.95)}.gm .et.on{background:var(--testo);color:var(--carta)}
+.gs.on.a{background:linear-gradient(150deg,#5c88ff,var(--a) 60%)}.gs.on.b{background:linear-gradient(150deg,#ff9a55,#e85c10 65%)}.gs.on{box-shadow:inset 0 -4px 0 #0000002b}.gs.forse.a{background:color-mix(in srgb,var(--a) 20%,var(--carta));box-shadow:inset 0 0 0 2.5px var(--a)}.gs.forse.b{background:color-mix(in srgb,#e85c10 18%,var(--carta));box-shadow:inset 0 0 0 2.5px #e85c10}.gs:active{transform:scale(.95)}.gm .et.on{background:var(--testo);color:var(--carta)}
 @media(max-width:340px){.gm{grid-template-columns:1fr;gap:6px}}
 
 /* le mappe del campo, su fondo notte come la mappa di tiro di PitchEye */
