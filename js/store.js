@@ -114,7 +114,7 @@ async function lettore(_, o) {
   const immagini = await Promise.all(o.images.map(in64));
   for (let k = 0; ; k++) {
     try { const x = await chiama("leggi", { partita: lettore.partita, prova: lettore.prova, passo: o.compito.passo, compito: o.compito, modello: o.model, sforzo: o.effort, immagini, ...(o.fila ? { fila: true } : {}) }, { ms: 280000, segnale: o.signal }); return { ...x, truncated: false, modelApplied: x.modello }; }
-    catch (e) { const pieno = e.code === "rate_limited"; if (k >= (pieno ? 7 : 3) || !(passa(e) && e.code !== "spenta" || pieno)) throw e.code === "rete" ? { code: "upstream_error" } : e; await new Promise((ok) => setTimeout(ok, [2000, 8000, 20000, 30000, 45000, 60000, 60000][k] * (0.8 + Math.random() * 0.5))); if (o.signal?.aborted) throw { code: "cancelled" }; }
+    catch (e) { const pieno = e.code === "rate_limited" || e.stato === 546 || e.stato === 503; /* 546: tante analisi insieme, il server di Supabase chiede di aspettare */ if (k >= (pieno ? 7 : 3) || !(passa(e) && e.code !== "spenta" || pieno)) throw e.code === "rete" ? { code: "upstream_error" } : e; await new Promise((ok) => setTimeout(ok, [2000, 8000, 20000, 30000, 45000, 60000, 60000][k] * (0.8 + Math.random() * 0.5))); if (o.signal?.aborted) throw { code: "cancelled" }; }
   }
 }
 // In fila a meta' prezzo: si lascia la domanda e si ritira la risposta quando e' pronta. Se la rete manca si riprova con calma
