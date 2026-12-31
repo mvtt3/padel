@@ -1,11 +1,15 @@
 // I suoni di PitchEye: piccoli effetti quando si tocca e una musica leggera di sottofondo. Tutto si spegne dalle impostazioni.
 import { casa } from "./store.js";
+import { leggi, scrivi } from "./ricordo.js";
 const BASE = new URL("audio/", casa || new URL("..", import.meta.url)).href, CHIAVE = "padel-suoni";
 const PEZZI = { tap: [0.05, 0.3443], tick: [0.5943, 0.0831], nav: [0.8773, 0.6501], select: [1.7274, 0.8834], open: [2.8108, 1.3295], close: [4.3403, 0.9843], on: [5.5247, 0.747], off: [6.4716, 0.6325], success: [7.3041, 1.7629], error: [9.267, 0.7599], reward: [10.2269, 2.7131], play: [13.14, 0.442], notify: [13.782, 1.3284], back: [15.3104, 0.6184] };
 const FORTE = { tick: 0.7, notify: 0.8 }, GIRO = 53.333333, MUSICA = 0.12, EFFETTI = 0.55;
-let pref = { musica: true, effetti: true }; try { pref = { ...pref, ...JSON.parse(localStorage.getItem(CHIAVE) || "{}") }; } catch {}
+const salvate = () => { const p = { musica: true, effetti: true }; try { return { ...p, ...JSON.parse(leggi(CHIAVE) || "{}") }; } catch { return p; } };
+let pref = salvate();
+// Appena si sa cosa era stato scelto davvero (vedi ricordo.js)
+export function riprendiSuoni() { pref = salvate(); if (!pref.musica) ferma(); }
 export const suoni = () => pref;
-export function scegliSuoni(k, si) { pref = { ...pref, [k]: si }; try { localStorage.setItem(CHIAVE, JSON.stringify(pref)); } catch {} if (k === "musica") si ? avvia() : ferma(); }
+export function scegliSuoni(k, si) { pref = { ...pref, [k]: si }; const x = scrivi(CHIAVE, JSON.stringify(pref)); if (k === "musica") si ? avvia() : ferma(); return x; }
 let ctx = null, fx = null, letto = null, foglio = null, inArrivo = null, canzone = null, cArrivo = null, daDove = 0, nodo = null, basso = false, dietro = false, voci = 0, riposo = 0, dopo = 0; const ultimi = new Map();
 async function prendi(l) { for (const f of l) try { const r = await fetch(BASE + f); if (r.ok) return await ctx.decodeAudioData(await r.arrayBuffer()); } catch {} return null; }
 function contesto() {

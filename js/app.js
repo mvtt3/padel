@@ -1,8 +1,9 @@
 import * as St from "./stat.js";
 import * as K from "./skin.js";
 import { apri } from "./store.js";
-import { tocco, guscio, barraScura, tastoIndietro, sfondo } from "./telefono.js";
-import { buio } from "./tema.js";
+import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra } from "./telefono.js";
+import { pronto } from "./ricordo.js";
+import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
 import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
@@ -20,7 +21,7 @@ import * as Gu from "./guida.js";
 import * as Im from "./impostazioni.js";
 import * as Ar from "./armadietto.js";
 import { attaccaMonete } from "./gira.js";
-import { suona, ascolta } from "./suoni.js";
+import { suona, ascolta, riprendiSuoni } from "./suoni.js";
 import { numeriPartita } from "./numeri.js";
 import { colpiDi } from "./mappe.js";
 import { REGOLE, FONTE, campoMisure } from "./regolamento.js";
@@ -284,6 +285,7 @@ addEventListener("hashchange", () => {
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
 const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0]) || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
 (async () => {
+  await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); Im.applicaAnimazioni();
   const s = (S.store = await apri());
   S.mio = await s.mio();
   s.linea = (si) => { if (S.scollegato === !si) return; S.scollegato = !si; if (!fermo()) disegna(); };

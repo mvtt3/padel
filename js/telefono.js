@@ -1,4 +1,5 @@
 // Quello che cambia quando l'app e' installata: schermo acceso, vibrazione, condivisione, avvisi del telefono, installazione.
+import { leggi, scrivi } from "./ricordo.js";
 const cap = globalThis.Capacitor;
 export const guscio = !!cap?.isNativePlatform?.();
 export const chiedi = (p, m, o = {}) => (guscio ? cap.nativePromise(p, m, o) : Promise.reject(new Error("web")));
@@ -13,8 +14,8 @@ export async function acceso(si) {
 }
 // tornando sull'app lo schermo acceso va richiesto di nuovo
 globalThis.document?.addEventListener?.("visibilitychange", () => { if (!document.hidden && sveglia) acceso(true); });
-let vib = true; try { vib = localStorage.getItem("padel-vibra") !== "no"; } catch {}
-export const vibra = () => vib; export function scegliVibra(si) { vib = si; try { localStorage.setItem("padel-vibra", si ? "si" : "no"); } catch {} }
+let vib = leggi("padel-vibra") !== "no"; export const riprendiVibra = () => { vib = leggi("padel-vibra") !== "no"; };
+export const vibra = () => vib; export function scegliVibra(si) { vib = si; return scrivi("padel-vibra", si ? "si" : "no"); }
 export const tocco = (forza = "LIGHT") => { if (!vib) return; if (guscio) chiedi("Haptics", "impact", { style: forza }).catch(() => {}); else navigator.vibrate?.(8); };
 // true = condiviso o annullato da chi guarda, false = qui non si puo', si copia
 export async function condividi(testo, url) {

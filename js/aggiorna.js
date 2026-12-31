@@ -3,12 +3,13 @@
 import { guscio, chiedi } from "./telefono.js";
 import { casa, conServer } from "./store.js";
 import { NOVITA } from "./novita.js";
+import { leggi, scrivi } from "./ricordo.js";
 
 const meta = (n) => Number(document.querySelector(`meta[name="${n}"]`)?.content || 0);
 const prendi = async (f) => { const r = await chiedi("CapacitorHttp", "request", { url: `${casa}${f}?t=${Date.now()}`, method: "GET", responseType: "text", connectTimeout: 15000, readTimeout: 60000 }); if (r.status !== 200) throw new Error(`${f} ${r.status}`); return typeof r.data === "string" ? JSON.parse(r.data) : r.data; };
 // apk = serve l'app nuova (dal sito, un domani dallo store). pagine = la versione nuova e' pronta e aspetta un momento tranquillo. subito() la mette adesso
 export const NUOVA = { apk: false, pagine: null, novita: null, subito: null };
-const VISTE = "padel-novita", ricorda = { leggi: () => { try { return localStorage.getItem(VISTE); } catch { return "-"; } }, scrivi: (x) => { try { localStorage.setItem(VISTE, x); } catch {} } };
+const VISTE = "padel-novita", ricorda = { leggi: () => leggi(VISTE), scrivi: (x) => scrivi(VISTE, x) };
 // Le novita' si mostrano una volta a chi l'app la usava gia'. Chi entra oggi per la prima volta non ha niente di "nuovo" da leggere
 export const daRaccontare = () => ricorda.leggi() !== NOVITA.id;
 export const raccontate = () => ricorda.scrivi(NOVITA.id);

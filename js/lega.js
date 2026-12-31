@@ -1,4 +1,5 @@
 // La lega: crearla, entrarci col codice, dire chi sei, gestirla.
+import { leggi as ricorda, scrivi as segna } from "./ricordo.js";
 import { deriva } from "./scena.js";
 import * as St from "./stat.js";
 import { PARTITA } from "./ai.js";
@@ -28,7 +29,7 @@ const sulTelefono = () => conServer && !daSchermata() && (iphone() || android())
 const comeInstallare = (codice) => `<div class="riga tra"><h2>Metti l'app sul telefono</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div>${iphone() ? "" : `<a class="bt g largo" href="${APK}" download>${icona("scarica")}Scarica l'app</a>`}<ol class="passi-inst">${[...(iphone() ? ["Apri questa pagina con Safari", `Tocca Condividi ${icona("carica", "p")} nella barra in basso`, "Scorri, scegli Aggiungi alla schermata Home e tocca Aggiungi"] : ["Tocca Scarica l'app e, quando ha finito, apri il file", "Se il telefono lo chiede, consenti l'installazione da questa fonte", "Tocca Installa. Se compare un avviso di Play Protect, scegli Installa comunque"]), codice ? `Apri l'app nuova, tocca <b>Entra con il codice</b> e scrivi <b class="n">${e(codice)}</b>` : "Apri l'app dalla schermata del telefono"].map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${bt("Ho capito", "chiudi", "largo")}`;
 export function cartaInstalla(sempre) {
   if (!sulTelefono()) return "";
-  try { if (!sempre && Date.now() - Number(localStorage.getItem("padel-installa") || 0) < 7 * 864e5) return ""; } catch {}
+  if (!sempre && Date.now() - Number(ricorda("padel-installa") || 0) < 7 * 864e5) return "";
   return `<section class="carta pila"><div class="riga">${marchio.replace("<svg", '<svg style="width:40px;height:40px;flex:none"')}<b class="f1">${sempre ? "Prima metti l'app sul telefono" : "Metti l'app sul telefono"}</b>${sempre ? "" : `<button class="tondo" style="box-shadow:none;width:36px" data-f="dopoInstalla" aria-label="Non adesso">${icona("chiudi", "p")}</button>`}</div>${bt(android() ? "Scarica l'app" : "Come si fa", "installa", "v largo", android() ? "scarica" : "telefono")}</section>`;
 }
 
@@ -85,7 +86,7 @@ export const azioni = {
   async copiaInvito() { const l = lega(), t = `Entra nella lega ${l.nome} su PitchEye Padel, il codice è ${l.codice}`, u = `${CASA}#unisciti-${l.codice}`; tocco(); if (!(await condividi(t, u))) return incolla(`${t} ${u}`, "Invito copiato, incollalo nel gruppo"); },
   // chi e' gia' dentro col browser si porta il profilo nell'app con un codice suo
   async installa() { const c = io() ? await S.store.cambio?.().catch(() => null) : S.tutti.leghe.find((x) => x.id === F.entra)?.codice; app.foglio(comeInstallare(c)); },
-  dopoInstalla() { try { localStorage.setItem("padel-installa", Date.now()); } catch {} app.disegna(); },
+  dopoInstalla() { segna("padel-installa", String(Date.now())); app.disegna(); },
   menuLega() { const l = lega(); app.foglio(`<h2>Gestisci la lega</h2><label><span class="lab">Nome</span><input id="l-nome" type="text" maxlength="40" value="${e(l.nome)}"></label>${bt("Salva il nome", "nomeLega", "v largo")}<div><button class="el" data-f="codiceNuovo">${icona("chiave")}<span class="f1"><b>Cambia il codice</b><br><span class="m">Quello vecchio smette di funzionare</span></span></button><button class="el" style="color:var(--no)" data-f="eliminaLega">${icona("cestino")}<b class="f1">Elimina la lega</b></button></div>`); },
   async nomeLega() { const n = $("l-nome").value.trim(); if (!n) return app.nota("Scrivi il nome"); await salvaLega({ ...lega(), nome: n }); app.chiudi(); app.disegna(); },
   async codiceNuovo() { await salvaLega({ ...lega(), codice: unCodice() }); app.chiudi(); app.disegna(); app.nota("Codice cambiato"); },

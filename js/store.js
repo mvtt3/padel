@@ -1,4 +1,5 @@
 // I dati: condivisi nel database della pagina, oppure solo su questo dispositivo se il database non c'e'.
+import { leggi, scrivi, pronto } from "./ricordo.js";
 const attesa = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), ms))]);
 export const usa = (nome, ms = 12000) => (SERVER ? Promise.resolve(nome === "sample" ? lettore : null) : globalThis.claude?.use ? attesa(globalThis.claude.use(nome).catch(() => null), ms) : Promise.resolve(null));
 
@@ -22,7 +23,8 @@ function locale() {
 const SERVER = globalThis.document?.querySelector?.('meta[name="padel-server"]')?.content || "";
 const magazzino = { leggi(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, scrivi(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 let chiave = null;
-function laChiave() { chiave ??= magazzino.leggi("padel-chiave"); if (!chiave) { chiave = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join(""); magazzino.scrivi("padel-chiave", chiave); } return chiave; }
+const inTesta = (k) => { try { return JSON.parse(leggi(k)); } catch { return null; } };
+function laChiave() { chiave ??= inTesta("padel-chiave"); if (!chiave) { chiave = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join(""); scrivi("padel-chiave", JSON.stringify(chiave)); } return chiave; }
 function scade(ms, altro) { const c = new AbortController(); setTimeout(() => c.abort(), ms); if (altro?.aborted) c.abort(); altro?.addEventListener("abort", () => c.abort(), { once: true }); return c.signal; }
 export const conServer = !!SERVER;
 // Le pagine e il server possono stare in due posti diversi: l'indirizzo delle pagine lo dice "padel-casa"
@@ -37,11 +39,11 @@ export async function chiama(op, d = {}, { ms = 25000, segnale } = {}) {
 }
 const passa = (e) => e.code === "rete" || e.stato >= 500;
 async function remoto() {
-  const C = magazzino.leggi("padel-cache") || {}, R = C.docs || {}, ascolti = {}, coda = magazzino.leggi("padel-coda") || [];
-  let da = C.da || 0, mio = C.mio || {}, tutto = false, giro = null, vivo = Date.now(), timer;
+  const C = magazzino.leggi("padel-cache") || {}, R = C.docs || {}, ascolti = {}, coda = inTesta("padel-coda") || [];
+  let codaScritta = JSON.stringify(coda), da = C.da || 0, mio = C.mio || {}, tutto = false, giro = null, vivo = Date.now(), timer;
   const righe = (c) => Object.entries(R[c] || {}).map(([id, d]) => ({ id, ...structuredClone(d) }));
   const avvisa = (c) => (ascolti[c] || []).forEach((f) => f(righe(c)));
-  const conserva = () => { if (!tutto) magazzino.scrivi("padel-cache", { da, mio, docs: R, dentro: s.dentro, uid: s.uid, spazi: s.spazi, capo: s.capo, motori: s.motori, gateway: s.gateway }); magazzino.scrivi("padel-coda", coda); };
+  const conserva = () => { if (!tutto) magazzino.scrivi("padel-cache", { da, mio, docs: R, dentro: s.dentro, uid: s.uid, spazi: s.spazi, capo: s.capo, motori: s.motori, gateway: s.gateway }); const t = JSON.stringify(coda); if (t !== codaScritta) { codaScritta = t; scrivi("padel-coda", t); } };
   // `inizio` e' quando e' partita la richiesta: quello che ho cambiato io dopo vale di piu' di quello che arriva
   const tocchi = {}, tocca = (c, id) => { tocchi[`${c}/${id}`] = Date.now(); }, mioPiuNuovo = (c, id, inizio) => (tocchi[`${c}/${id}`] || 0) >= inizio;
   const metti = (docs, inizio = Infinity) => { const mossi = new Set(); for (const x of docs) { const r = (R[x.raccolta] ??= {}); if (mioPiuNuovo(x.raccolta, x.id, inizio) || coda.some((q) => q.raccolta === x.raccolta && q.id === x.id)) continue; if (x.tolto) { if (x.id in r) { delete r[x.id]; mossi.add(x.raccolta); } } else if (JSON.stringify(r[x.id]) !== JSON.stringify(x.dati)) { r[x.id] = x.dati; mossi.add(x.raccolta); } } return mossi; };
@@ -118,7 +120,7 @@ lettore.ritira = async (fila, segnale) => { try { return (await chiama("ritira",
 Object.assign(lettore, { compiti: true, insieme: 3, limits: async () => ({ images: { maxCount: 7 } }) });
 
 export async function apri() {
-  if (SERVER) return remoto();
+  if (SERVER) { await pronto; return remoto(); }
   const [db, user] = await Promise.all([usa("db"), usa("user")]);
   if (!db) return locale();
   const uid = user ? await user.id().catch(() => null) : null;
