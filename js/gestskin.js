@@ -22,7 +22,7 @@ const rarita = (f, v) => pill(f, v, [["", "Tutte"], ...RAR.map((r) => [r, `<i cl
 const trova = (q) => { const s = q.trim().toLowerCase(); return (n) => !s || n.toLowerCase().includes(s); };
 
 // ---------- dove sta un pezzo ----------
-const stagioni = () => { const l = []; let t = Date.now(); for (let i = 0; i < 5; i++) { const s = St.stagione(t); l.push(s); t = s.a + 864e5; } return l; };
+const stagioni = () => { const l = []; let t = Date.now(); for (let i = 0; i < 6; i++) { const s = St.stagione(t); l.push(s); t = s.a + 864e5; } return l; };
 function doveNelPass(id) { for (const s of stagioni().slice(0, 2)) { const t = V.pistaDi(s.id, R()); for (const k of ["base", "premium"]) { const i = t[k].findIndex((x) => x.p === id); if (i >= 0) return { st: s, k, l: i + 1 }; } } return null; }
 const DOVE = { "": "Da solo", shop: "Solo shop", sempre: "Sempre in vendita", gratis: "Gratis per tutti", nascosto: "Nascosto" };
 
@@ -72,12 +72,12 @@ function foglioPezzo(id) {
 }
 
 // ---------- il pass ----------
-const stagione = () => stagioni().find((s) => s.id === P.st) || (stagioni()[0].id < "2027-1" ? stagioni()[1] : stagioni()[0]);
+const stagione = () => stagioni().find((s) => s.id === P.st) || stagioni()[stagioni()[0].id === "2026-4" ? 1 : 0];
 const bozzaP = () => { const s = stagione(); if (P.bp?.id === s.id) return P.bp; return (P.bp = { id: s.id, tocco: false, ...structuredClone(V.pistaDi(s.id, R())) }); };
 const premio = (x) => (x.p && K.pezzo(x.p) ? { d: K.pigro(K.pezzo(x.p)), t: K.pezzo(x.p).nome, r: K.pezzo(x.p).rarita } : x.x2 ? { d: x2(44), t: "Punti doppi", r: "" } : x.s ? { d: `<span class="gso">?</span>`, t: "A sorpresa", r: "" } : { d: moneta(38), t: `${x.g} gettoni`, r: "" });
 function pass() {
   const S = stagioni(), s = stagione(), b = bozzaP(), t = b[P.pista], tre = V.completiDi(s.id, { pass: { [s.id]: b } }), conta = (f) => t.filter(f).length;
-  return `<p class="m" style="max-width:74ch">Trenta livelli e due file di premi, come su PitchEye. Le stagioni cambiano da sole ogni tre mesi: se non tocchi niente vale quello che vedi qui.</p>
+  return `<p class="m" style="max-width:74ch">Trenta livelli e due file di premi, come su PitchEye. Il pass cambia da solo ogni mese: se non tocchi niente vale quello che vedi qui.</p>
   ${strisce("gsStag", s.id, S.map((x) => ({ id: x.id, nome: x.nome, sotto: tra(V.giornoDi(x.da), V.giornoDi(x.a)), fase: x.da <= Date.now() ? "adesso" : "" })))}
   <div class="g2 inv"><section class="carta pila gfe"><h2>${e(s.nome)}</h2><div class="gtr">${tre.slice(0, 2).map((c) => `<span class="gco ${K.completo(c).rarita}"><span class="gcp">${K.pigroC(c)}</span><b>${e(K.completo(c).nome)}</b></span>`).join("") || `<p class="m">Solo pezzi sciolti.</p>`}</div>${[["Pezzi", conta((x) => x.p)], ["Racchette", conta((x) => K.pezzo(x.p)?.parte === "pala")], ["Bonus ×2", conta((x) => x.x2)], ["A sorpresa", conta((x) => x.s)], ["Gettoni in tutto", t.reduce((n, x) => n + (x.g || 0), 0)]].map(([a, n]) => `<div class="riga tra"><span class="m">${a}</span><b class="n">${migliaia(n)}</b></div>`).join("")}${bt("Scegli le due skin", "gsTre", "largo", "gruccia")}${bt("Salva il pass", "gsPassSalva", `v largo ${b.tocco ? "" : "spento"}`)}${R().pass?.[s.id] ? bt("Torna a quello automatico", "gsPassVia", "largo") : ""}</section>
   <section class="pila">${pill("gsPista", P.pista, [["base", "Gratis"], ["premium", "Premium"]])}<div class="gli">${t.map((x, i) => { const q = premio(x); return `<button class="glv ${q.r}" data-f="gsLiv:${i + 1}" aria-label="Livello ${i + 1}, ${e(q.t)}"><span class="n">${i + 1}</span><span class="gcp">${q.d}</span><b>${e(q.t)}</b></button>`; }).join("")}</div></section></div>`;

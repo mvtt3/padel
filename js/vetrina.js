@@ -10,11 +10,17 @@ export const inizioDi = (g) => { let t = Date.parse(`${g}T00:00:00Z`) - 36e5; fo
 
 // ---------- il pass ----------
 export const LIVELLI = 30, DOPPIONE = 25;
-// Ogni stagione: due skin a pezzi (la prima gratis, la seconda nel Premium), due racchette e due bonus x2. L'anno dopo si riparte dal gestionale o da quello scritto qui
-const STAGIONI = { 1: ["banchisa", "neve", "p-cielo", "p-cristallo"], 2: ["serra", "alveare", "p-fragola", "p-vetrata"], 3: ["onda", "pinna", "p-limone", "p-sole"], 4: ["radura", "torneo", "p-nonno", "p-tempesta"] };
+// Un pass al mese: due skin a pezzi (la prima gratis, la seconda nel Premium), due racchette e due bonus x2. Da aprile sono provvisori, l'anno dopo si riparte da qui o dal gestionale
+const MESI = {
+  1: ["banchisa", "neve", "p-cielo", "p-cristallo"], 2: ["specchio", "coriandoli", "p-fragola", "p-vetrata"], 3: ["serra", "alveare", "p-limone", "p-sole"], 4: ["sottobosco", "radura", "p-nonno", "p-tempesta"],
+  5: ["frontiera", "trono", "p-quadretti", "p-galassia"], 6: ["margherita", "arena", "p-bersaglio", "p-fuoco"], 7: ["onda", "pinna", "p-turchese", "p-cristallo"], 8: ["cono", "abisso", "p-zebra", "p-coppa"],
+  9: ["lento", "provetta", "p-diamante", "p-circuito"], 10: ["nebbia", "mezzanotte", "p-arcobaleno", "p-carbonio"], 11: ["tramezzo", "silenzio", "p-cuore", "p-legno"], 12: ["fornello", "torneo", "p-cielo", "p-coppa"],
+};
+// queste non girano nello shop: si vincono e basta
+const RISERVATE = new Set([1, 2, 3, 7].flatMap((m) => MESI[m].slice(0, 2)).concat([1, 2, 3, 4].flatMap((m) => MESI[m].slice(2))));
 const ORDINE = ["polso", "scarpe", "sotto", "capo", "maglia", "schiena", "pala", "testa"];
 const GRATIS = [1, 5, 9, 14, 19, 24, 28, 30], PREMIUM = [1, 4, 8, 12, 16, 20, 25, 30], RACCHETTA = [11, 10], X2 = [7, 14], SORPRESE = [[3, 16, 22, 26], [3, 6, 18, 23, 27]];
-const vecchia = (id) => id < "2027-1", scritte = (id) => STAGIONI[id.split("-")[1]] || [];
+const vecchia = (id) => /^\d+-\d$/.test(id), scritte = (id) => MESI[Number(id.split("-")[1])] || [];
 export const completiDi = (id, R) => { const t = R?.pass?.[id]; if (t) { const n = {}; for (const x of [...(t.base || []), ...(t.premium || [])]) { const c = x?.p && pezzo(x.p)?.completo; if (c) n[c] = (n[c] || 0) + 1; } return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([c]) => c); } return vecchia(id) ? [] : scritte(id).slice(0, 2); };
 export const racchetteDi = (id, R) => { const t = R?.pass?.[id]; return t ? [...(t.base || []), ...(t.premium || [])].map((x) => x?.p && pezzo(x.p)).filter((p) => p?.parte === "pala" && !p.completo).map((p) => p.id) : vecchia(id) ? [] : scritte(id).slice(2); };
 // Una pista e' una lista di trenta premi: { p: id del pezzo }, { g: gettoni }, { s: 1 } la sorpresa, { x2: 1 } il bonus che raddoppia i punti
@@ -32,7 +38,6 @@ export function riempi([a, b, ra, rb]) {
   [t.base, t.premium].forEach((f, i) => { for (const l of SORPRESE[i]) f[l - 1] = { s: 1 }; f[X2[i] - 1] = { x2: 1 }; const r = pezzo([ra, rb][i]); if (r) f[RACCHETTA[i] - 1] = { p: r.id }; });
   metti(t.base, a, GRATIS); metti(t.premium, b, PREMIUM); return t;
 }
-const delPass = new Set(Object.values(STAGIONI).flatMap((x) => x.slice(2)));
 export const sorprese = () => PEZZI.filter((p) => !p.completo && p.prezzo && p.parte !== "pala" && p.via !== "nascosto" && (p.rarita === "comune" || p.rarita === "raro"));
 export function premi(livello, id, R) {
   const t = pistaDi(id, R), S = sorprese(), fai = (x, k) => (x?.p && pezzo(x.p) ? { pezzo: pezzo(x.p) } : x?.x2 ? { doppio: true } : x?.s && S.length ? { sorpresa: S[(livello * 5 + k) % S.length] } : { gettoni: x?.g || 20 });
@@ -43,16 +48,18 @@ export const nelPass = (R, ora = Date.now()) => { const a = stagione(ora), q = s
 
 // ---------- lo shop ----------
 // Cambia ogni lunedi'. Sempre una skin comune e una rara, due volte al mese un'epica, una volta al mese una leggendaria, e sei racchette. Sedici settimane, poi si ricomincia
-const INIZIO = "2026-12-28", GIRO = ["brace", "shogun", "nilo", "cenere", "orbita", "incanto", "abisso", "aurora", "trono", "mezzanotte", "coriandoli", "torneo", "corsaro", "fiordo", "arena", "palco", "silenzio", "provetta", "cretaceo", "rettilineo", "bullone", "radura", "specchio", "fornello", "margherita", "cono", "siesta", "nebbia", "glassa", "frontiera", "tramezzo", "sottobosco", "lento", "sirena"];
+const INIZIO = "2026-12-28", GIRO = ["brace", "shogun", "nilo", "cenere", "orbita", "incanto", "abisso", "aurora", "trono", "mezzanotte", "silenzio", "torneo", "corsaro", "fiordo", "arena", "palco", "provetta", "cretaceo", "rettilineo", "bullone", "radura", "sirena", "fornello", "margherita", "cono", "siesta", "nebbia", "glassa", "frontiera", "tramezzo", "sottobosco", "lento"];
 const RACCHETTE = ["p-cuore", "p-galassia", "p-quadretti", "p-zebra", "p-fuoco", "p-bersaglio", "p-circuito", "p-arcobaleno", "p-coppa", "p-diamante", "p-legno", "p-rosa", "p-carbonio", "p-turchese", "p-lime"];
-const posto = (l, id) => { const i = l.indexOf(id); return i < 0 ? 99 : i; }, giro = (l, i) => (l.length ? [l[((i % l.length) + l.length) % l.length]] : []);
+const posto = (l, id) => { const i = l.indexOf(id); return i < 0 ? 99 : i; };
 export function settimana(R, ora = Date.now()) {
-  const da = lunedi(ora), w = Math.round((Date.parse(`${giornoDi(da + 432e5)}T12:00:00Z`) - Date.parse(`${INIZIO}T12:00:00Z`)) / 6048e5), m = Math.floor(w / 4), k = ((w % 4) + 4) % 4, pass = nelPass(R, da), riservati = new Set(Object.values(STAGIONI).slice(0, 3).flatMap((x) => x.slice(0, 2)));
-  const di = (r) => COMPLETI.filter((c) => c.rarita === r && !riservati.has(c.id) && !pezziDi(c.id).some((p) => pass.has(p.id) || p.via === "nascosto" || p.via === "gratis")).sort((a, b) => posto(GIRO, a.id) - posto(GIRO, b.id)).map((c) => c.id);
-  const rac = PEZZI.filter((p) => p.parte === "pala" && !p.completo && p.prezzo && !delPass.has(p.id) && !pass.has(p.id) && p.via !== "nascosto").sort((a, b) => posto(RACCHETTE, a.id) - posto(RACCHETTE, b.id)).map((p) => p.id);
-  const completi = [...(k === 3 ? giro(di("leggendario"), m) : []), ...(k === 0 ? giro(di("epico"), m * 2) : k === 2 ? giro(di("epico"), m * 2 + 1) : []), ...giro(di("raro"), w), ...giro(di("comune"), w)];
+  const da = lunedi(ora), w = Math.round((Date.parse(`${giornoDi(da + 432e5)}T12:00:00Z`) - Date.parse(`${INIZIO}T12:00:00Z`)) / 6048e5), m = Math.floor(w / 4), k = ((w % 4) + 4) % 4, pass = nelPass(R, da), visti = new Set();
+  // si prende quella a cui tocca; se in questo momento si vince nel pass, la prossima
+  const giro = (l, i, occupata) => { for (let j = 0; j < l.length; j++) { const x = l[(((i + j) % l.length) + l.length) % l.length]; if (!visti.has(x) && !occupata(x)) { visti.add(x); return [x]; } } return []; };
+  const nelP = (c) => pezziDi(c).some((p) => pass.has(p.id)), di = (r) => COMPLETI.filter((c) => c.rarita === r && !RISERVATE.has(c.id) && !pezziDi(c.id).some((p) => p.via === "nascosto" || p.via === "gratis")).sort((a, b) => posto(GIRO, a.id) - posto(GIRO, b.id)).map((c) => c.id);
+  const rac = PEZZI.filter((p) => p.parte === "pala" && !p.completo && p.prezzo && !RISERVATE.has(p.id) && p.via !== "nascosto").sort((a, b) => posto(RACCHETTE, a.id) - posto(RACCHETTE, b.id)).map((p) => p.id);
+  const completi = [...(k === 3 ? giro(di("leggendario"), m, nelP) : []), ...(k === 0 ? giro(di("epico"), m * 2, nelP) : k === 2 ? giro(di("epico"), m * 2 + 1, nelP) : []), ...giro(di("raro"), w, nelP), ...giro(di("comune"), w, nelP)];
   // le racchette sono sempre sei: quelle delle skin della settimana e poi le altre, a turno
-  return { w, da, completi, racchette: [...new Set(Array.from({ length: Math.max(0, 6 - completi.length) }, (_, i) => giro(rac, w * 4 + i)[0]).filter(Boolean))] };
+  return { w, da, completi, racchette: Array.from({ length: Math.max(0, 6 - completi.length) }, (_, i) => giro(rac, w * 4 + i, (x) => pass.has(x))[0]).filter(Boolean) };
 }
 export function vetrina(R, ora = Date.now()) {
   const oggi = giornoDi(ora), mie = (R?.shop || []).filter((d) => d.pezzi?.length && d.dal <= oggi && d.al >= oggi).sort((a, b) => a.al.localeCompare(b.al));

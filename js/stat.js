@@ -129,7 +129,7 @@ export function carriera(partite, giocatori) {
   const prime = new Set();
   for (const m of p) {
     const tab = tabellino(m);
-    const ids = m.giocatori, file = ids.map((id) => per[id]?.fila || 0), st = stagione(m.quando).id, prima = !prime.has(st); prime.add(st);
+    const ids = m.giocatori, file = ids.map((id) => per[id]?.fila || 0), st = trimestre(m.quando), prima = !prime.has(st); prime.add(st);
     const f = ids.map((id) => per[id]?.forza ?? 1000), media = (x) => { const l = x.filter((g) => ids[g] !== NESSUNO); return l.reduce((n, g) => n + f[g], 0) / (l.length || 1); };
     const a = media([0, 1]), b = media([2, 3]);
     const atteso = 1 / (1 + 10 ** ((b - a) / 400));
@@ -156,7 +156,7 @@ export function carriera(partite, giocatori) {
   }
   for (const id in per) { per[id].tot = somma(per[id].partite.map((x) => x.r)); per[id].ovr = overall(per[id].tot); }
   // chi ha chiuso il mese e la stagione da primo: serve una lega vera, almeno quattro persone che hanno giocato
-  for (const [nome, chiave, min] of [["mesi", (q) => { const d = new Date(q); return `${d.getFullYear()}-${d.getMonth()}`; }, 3], ["stagioni", (q) => stagione(q).id, 6]]) {
+  for (const [nome, chiave, min] of [["mesi", (q) => { const d = new Date(q); return `${d.getFullYear()}-${d.getMonth()}`; }, 3], ["stagioni", trimestre, 6]]) {
     const gruppi = {}, oggi = chiave(Date.now()); for (const x of Object.values(per)) for (const y of x.partite) { const k = chiave(y.m.quando); if (k !== oggi) ((gruppi[k] ??= {})[x.id] ??= []).push(y); }
     for (const g of Object.values(gruppi)) { const l = Object.entries(g); if (l.filter(([, y]) => y.length >= 2).length < 4) continue; const [id] = l.filter(([, y]) => y.length >= min).map(([k, y]) => [k, y.reduce((n, z) => n + z.r.voto, 0) / y.length, y.filter((z) => z.vinta).length]).sort((a, b) => b[1] - a[1] || b[2] - a[2])[0] || []; if (id) per[id][nome] = (per[id][nome] || 0) + 1; }
   }
@@ -258,15 +258,21 @@ export function giornatePass(c, stagione, x2 = []) {
     if (!giorni.has(g)) { settimane[w] = (settimane[w] || 0) + 1; const piena = settimane[w] > PASS.giorni; giorni.set(g, { n: piena ? PASS.tetto : 0, punti: piena ? 0 : PASS.giorno + (settimane[w] === 1 ? PASS.prima : 0) }); }
     const q = giorni.get(g); if (++q.n <= PASS.tetto) q.punti += PASS.partita;
   }
-  const date = [...giorni.keys()].sort((a, b) => a - b); let attesa = null;
-  for (const t of [...x2].sort((a, b) => a - b)) { const g = date.find((d) => d >= mezzanotte(t) && !giorni.get(d).doppia); if (g != null) giorni.get(g).doppia = true; else if (t >= stagione.da && t <= stagione.a) attesa = t; }
+  // si guardano tutte le giornate, anche degli altri mesi: un bonus gia' usato a gennaio non torna a febbraio
+  const tutte = [...new Set((c?.partite || []).map((x) => mezzanotte(x.m.quando)))].sort((a, b) => a - b), doppie = new Set(); let attesa = null;
+  for (const t of [...x2].sort((a, b) => a - b)) { const g = tutte.find((d) => d >= mezzanotte(t) && !doppie.has(d)); if (g != null) doppie.add(g); else attesa = t; }
+  for (const [g, q] of giorni) if (doppie.has(g)) q.doppia = true;
   return { giorni, attesa };
 }
 export const puntiPass = (c, stagione, x2) => [...giornatePass(c, stagione, x2).giorni.values()].reduce((n, q) => n + q.punti * (q.doppia ? 2 : 1), 0);
+// I trimestri contano per i badge
+export const trimestre = (ora = Date.now()) => { const d = new Date(ora); return `${d.getFullYear()}-${Math.floor(d.getMonth() / 3) + 1}`; };
+// Il pass dura un mese, come su PitchEye. Quello dell'autunno 2026 era ancora di tre mesi e tiene il suo nome
+const PASS_NOMI = ["Sotto zero", "Carnevale", "Primi fiori", "Sole e vetro", "Maggio a rete", "Por tres", "Racchetta e mare", "Estate piena", "Si ricomincia", "Foglie in campo", "Luci accese", "Natale indoor"];
 export function stagione(ora = Date.now()) {
-  const d = new Date(ora), t = Math.floor(d.getMonth() / 3), a = d.getFullYear();
-  const nomi = ["Inverno indoor", "Primavera sul vetro", "Estate por tres", "Autunno di rete"];
-  return { id: `${a}-${t + 1}`, nome: nomi[t], da: new Date(a, t * 3, 1).getTime(), a: new Date(a, t * 3 + 3, 1).getTime() - 1 };
+  const d = new Date(ora), a = d.getFullYear(), m = d.getMonth();
+  if (a < 2027) { const t = Math.floor(m / 3); return { id: `${a}-${t + 1}`, nome: ["Inverno indoor", "Primavera sul vetro", "Estate por tres", "Autunno di rete"][t], da: new Date(a, t * 3, 1).getTime(), a: new Date(a, t * 3 + 3, 1).getTime() - 1 }; }
+  return { id: `${a}-${String(m + 1).padStart(2, "0")}`, nome: PASS_NOMI[m], da: new Date(a, m, 1).getTime(), a: new Date(a, m + 1, 1).getTime() - 1 };
 }
 
 // ---------- sfide della settimana ----------
