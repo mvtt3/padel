@@ -344,8 +344,8 @@ html.con-base44{--giu:62px}
 /* i gesti */
 html,body{overscroll-behavior-y:contain}
 #app>main,#app>.testa{touch-action:pan-y pinch-zoom}
-#tira{position:fixed;z-index:55;left:50%;top:calc(var(--alto) - 46px);width:40px;height:40px;transform:translate3d(-50%,0,0);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;border-radius:50%;background:var(--notte);display:grid;place-items:center;box-shadow:0 4px 14px #0005}
-#tira svg{width:28px;height:28px}#tira.gira svg{animation:gira .7s linear infinite}
+#tira{position:fixed;z-index:19;left:50%;top:var(--alto);transform:translate3d(-50%,-50px,0);opacity:0;pointer-events:none}#tira span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--carta);box-shadow:0 6px 18px -4px #0004}#tira i{display:grid;place-items:center}
+#tira svg{width:24px;height:24px;display:block}#tira.gira svg{animation:gira .9s linear infinite}.tirata .vai-liv{visibility:hidden}
 @keyframes gira{to{transform:rotate(360deg)}}
 .gest .riga.tra.wrap{row-gap:10px}
 @media(max-width:300px){.scelte.c2:has(>.grande){grid-template-columns:minmax(0,1fr)}}

@@ -206,18 +206,22 @@ function capoNudo(d) {
 }
 const capo = (d) => d.v || `<g transform="translate(399 ${{ fascia: 376, visiera: 372, cappello: 392, occhiali: 452, corona: 396 }[d.f]}) scale(${d.f === "occhiali" ? "2.5 2.3" : "2.180 2"}) translate(-200 -146)">${fine(capoNudo(d), .5)}</g>`;
 
-export function personaggio(skin, { vista = "intero", classe = "", titolo = "" } = {}) {
+// Questi stavano tutti dalla parte della racchetta e ci finivano dietro: si mettono dall'altra spalla. Misurato con ogni racchetta: test/coperti.py
+const SPECCHIO = new Set(["corsaro", "sottobosco", "cono", "frontiera", "neve", "serra", "rettilineo", "tramezzo", "pinna", "sirena"].map((x) => `${x}-schiena`));
+const dietro = (p, k, id) => (!p?.[k] ? "" : SPECCHIO.has(id) ? `<g transform="translate(798 0) scale(-1 1)">${p[k]}</g>` : p[k]);
+
+export function personaggio(skin, { vista = "intero", classe = "", titolo = "", fermo = false } = {}) {
   const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && colora(PER_ID[v[k]], v.tinte[v[k]]);
   // cappelli alti, orecchie e mantelli chiedono un po' di spazio in piu'
   const alto = [d("capo"), d("testa")].some((x) => x?.alto), largo = !!d("schiena");
   const box = { intero: d("pala") ? (alto || largo ? "0 28 918 1306" : "46 146 846 1158") : alto || largo ? "0 28 798 1306" : "46 146 722 1158", busto: alto || largo ? "49 40 700 793" : "100 146 600 680", testa: alto ? "119 50 560 560" : v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
   const polso = d("polso") ? polsino(d("polso")) : "";
-  const corpo = `${d("schiena")?.die || ""}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${d("schiena")?.dav || ""}${coppia(polso)}${mano}${d("pala") ? impugna(d("pala")) : `<g transform="translate(798 0) scale(-1 1)">${mano}</g>`}`;
-  return `<svg class="pg ${classe}" viewBox="${box}" style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
+  const corpo = `${dietro(d("schiena"), "die", v.schiena)}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${dietro(d("schiena"), "dav", v.schiena)}${coppia(polso)}${mano}${d("pala") ? impugna(d("pala")) : `<g transform="translate(798 0) scale(-1 1)">${mano}</g>`}`;
+  return `<svg class="pg ${classe}" viewBox="${fermo ? "50 28 850 1306" : box}" ${fermo ? 'preserveAspectRatio="xMidYMax meet" ' : ""}style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
 }
 export function anteprima(p, tinta) {
   const u = "a" + ++conta, d = colora(p, tinta);
-  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", corona: "250 160 300 190" }[d.f], () => capo(d)], viso: [d.f ? "160 370 480 180" : { "v-cerotto": "430 460 150 150", "v-baffi": "240 440 318 174" }[p.id] || "160 340 478 190", () => capo(d)], pelle: ["70 556 658 512", () => `<g style="--p:${d.c}"><use href="#fg-corpo"/>${coppia(mano)}</g>`], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => `${d.die || ""}${d.dav || ""}`] }[p.parte];
+  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", corona: "250 160 300 190" }[d.f], () => capo(d)], viso: [d.f ? "160 370 480 180" : { "v-cerotto": "430 460 150 150", "v-baffi": "240 440 318 174" }[p.id] || "160 340 478 190", () => capo(d)], pelle: ["70 556 658 512", () => `<g style="--p:${d.c}"><use href="#fg-corpo"/>${coppia(mano)}</g>`], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => dietro(d, "die", p.id) + dietro(d, "dav", p.id)] }[p.parte];
   if (p.completo) c[0] = RIQUADRI[p.id] || "0 0 798 1328"; else if (p.parte === "pala") c[0] = d.v ? "-108 -224 216 286" : "-104 -210 208 272";
   return `<svg class="pz" viewBox="${c[0]}" aria-hidden="true">${c[1]()}</svg>`;
 }

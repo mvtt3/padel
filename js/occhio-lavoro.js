@@ -1,5 +1,5 @@
 // Gira a parte, cosi' il telefono resta fluido: trova il campo e dice dove sono i giocatori. Niente parte verso internet.
-import { trovaCampo, proietta, aTerra } from "./campo.js";
+import { trovaCampo, proietta, aTerra, buona, regge } from "./campo.js";
 let rete = null, ort = null; const N = 416;
 
 function mediana(fogli, W, H) {
@@ -26,12 +26,14 @@ async function persone(px, soglia) {
   for (const x of b) if (t.every((y) => { const w = Math.min(x[2], y[2]) - Math.max(x[0], y[0]), h = Math.min(x[3], y[3]) - Math.max(x[1], y[1]); return w <= 0 || h <= 0 || (w * h) / ((x[2] - x[0]) * (x[3] - x[1]) + (y[2] - y[0]) * (y[3] - y[1]) - w * h) < 0.5; })) t.push(x);
   return t;
 }
-// Il colore della maglia: il petto, senza la testa e le braccia
-function petto(px, b) {
+// Il colore della maglia: il petto, senza la testa e le braccia. E quello dei pantaloncini: con due maglie uguali sono loro a dire chi e' chi
+const tinta = (px, b, y0, y1, x0, x1) => {
   const w = b[2] - b[0], h = b[3] - b[1], l = [[], [], []];
-  for (let y = b[1] + h * 0.2; y < b[1] + h * 0.45; y += Math.max(1, h * 0.03)) for (let x = b[0] + w * 0.32; x < b[0] + w * 0.68; x += Math.max(1, w * 0.05)) { const i = 4 * (Math.round(y) * N + Math.round(x)); if (i < 0 || i + 2 >= px.length || x < 0 || x >= N) continue; for (let k = 0; k < 3; k++) l[k].push(px[i + k]); }
+  for (let y = b[1] + h * y0; y < b[1] + h * y1; y += Math.max(1, h * 0.03)) for (let x = b[0] + w * x0; x < b[0] + w * x1; x += Math.max(1, w * 0.05)) { const i = 4 * (Math.round(y) * N + Math.round(x)); if (i < 0 || i + 2 >= px.length || x < 0 || x >= N) continue; for (let k = 0; k < 3; k++) l[k].push(px[i + k]); }
   return l.map((a) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0);
-}
+};
+const petto = (px, b) => tinta(px, b, 0.2, 0.45, 0.32, 0.68), gambe = (px, b) => tinta(px, b, 0.5, 0.62, 0.3, 0.7);
+const dodici = (c) => (c[0] >> 4) * 256 + (c[1] >> 4) * 16 + (c[2] >> 4), PANTA = 1 << 24; // maglia nei dodici bit bassi, pantaloncini nei dodici sopra: chi legge solo la maglia non si accorge di niente
 // Nella striscia oltre la rete finisce anche il busto di chi sta vicino: se un riquadro e' quasi tutto dentro a uno vicino, e' lui, non un avversario
 const suo = (q, vicini) => vicini.some((v) => { const w = Math.min(q[2], v[2]) - Math.max(q[0], v[0]), h = Math.min(q[3], v[3]) - Math.max(q[1], v[1]); return w > 0 && h > 0 && w * h > 0.6 * (q[2] - q[0]) * (q[3] - q[1]); });
 // Un fotogramma: i due vicini e i due lontani, in decimetri, col colore della maglia. geo = come sono stati ritagliati
@@ -39,13 +41,13 @@ async function guarda({ vicino, lontano, geo, cam, W, H }) {
   const trovati = [], vicini = [], metti = (b, px, bb) => {
     const u = (b[0] + b[2]) / 2; let p = aTerra(cam, u, b[3], W, H);
     if (b[3] > H - 4) { const q = aTerra(cam, u, b[1], W, H, 1.75); if (q && q[1] > -0.8 && q[1] < 8 && Math.abs(cam.z - 1.75) > 0.25) p = q; else p = p && [p[0], Math.max(0.3, Math.min(p[1], 2.5))]; }
-    if (!p || p[0] < -0.4 || p[0] > 10.4 || p[1] < -0.8 || p[1] > 20.3) return; trovati.push({ x: p[0], y: p[1], s: b[4], u, c: petto(px, bb), fuori: b[3] > H - 4 });
+    if (!p || p[0] < -0.4 || p[0] > 10.4 || p[1] < -0.8 || p[1] > 20.3) return; trovati.push({ x: p[0], y: p[1], s: b[4], u, c: petto(px, bb), g: b[3] > H - 4 ? null : gambe(px, bb), fuori: b[3] > H - 4 });
   };
   for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k, b[4]]; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (q[3] > H - 4 || (p && p[1] < 10)) { vicini.push(q); metti(q, vicino, b); } }
   const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0; L.push([[b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0, b[4]], b]); }
   const tenuti = []; for (const [q, b] of L) { if (suo(q, vicini) || tenuti.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0]))) continue; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (p && p[1] >= 10) { tenuti.push(q); metti(q, lontano, b); } }
   const due = (l) => l.sort((a, b) => b.s - a.s).slice(0, 2);
-  return [...due(trovati.filter((p) => p.y < 10)), ...due(trovati.filter((p) => p.y >= 10))].map((p) => [Math.round(Math.max(0, Math.min(10, p.x)) * 10), Math.round(Math.max(0, Math.min(20, p.y)) * 10), (p.c[0] >> 4) * 256 + (p.c[1] >> 4) * 16 + (p.c[2] >> 4)]);
+  return [...due(trovati.filter((p) => p.y < 10)), ...due(trovati.filter((p) => p.y >= 10))].map((p) => [Math.round(Math.max(0, Math.min(10, p.x)) * 10), Math.round(Math.max(0, Math.min(20, p.y)) * 10), dodici(p.c) + (p.g ? PANTA + dodici(p.g) * 4096 : 0)]);
 }
 // La foto per dire chi gioca: dove sono i quattro giocatori e che colore hanno addosso. In percento, cosi' vale a ogni misura
 async function foto({ vicino, lontano, geo, cam, W, H, kv }) {
@@ -66,10 +68,12 @@ async function foto({ vicino, lontano, geo, cam, W, H, kv }) {
 }
 self.onmessage = async ({ data: d }) => {
   try {
-    if (d.op === "campo") { const v = mediana(d.fogli.map((x) => new Uint8ClampedArray(x)), d.W, d.H), cam = trovaCampo(v, d.W, d.H);
+    if (d.op === "campo") { const fogli = d.fogli.map((x) => new Uint8ClampedArray(x)), v = mediana(fogli, d.W, d.H), cam = trovaCampo(v, d.W, d.H), k = fogli.length; let parti = null;
+      // se qualcuno ha urtato il telefono, tutto insieme le righe sono sdoppiate: si guarda un terzo di video alla volta
+      if (k >= 12 && fogli.length) { const terzi = [0, 1, 2].map((i) => mediana(fogli.slice(Math.floor((i * k) / 3), Math.ceil(((i + 1) * k) / 3) + (i < 2 ? 1 : 0)), d.W, d.H)); if (!cam || !buona(cam) || terzi.some((x) => !regge(cam, x, d.W, d.H))) { parti = terzi.map((x) => { const c = trovaCampo(x, d.W, d.H); return c && buona(c) ? c : null; }); if (!parti.some(Boolean)) parti = null; } }
       // quanta luce c'e' nella parte bassa, dove sta il campo
       let luce = 0, n = 0; for (let i = Math.floor(d.W * d.H * 0.4) * 3; i < v.length; i += 97) { luce += v[i]; n++; }
-      return self.postMessage({ id: d.id, cam, luce: Math.round(luce / n) }); }
+      return self.postMessage({ id: d.id, cam, parti, luce: Math.round(luce / n) }); }
     if (d.op === "accendi") { await accendi(d.base); return self.postMessage({ id: d.id, ok: true }); }
     if (d.op === "foto") return self.postMessage({ id: d.id, chi: await foto({ ...d, vicino: new Uint8ClampedArray(d.vicino), lontano: d.lontano && new Uint8ClampedArray(d.lontano) }) });
     if (d.op === "guarda") return self.postMessage({ id: d.id, chi: await guarda({ ...d, vicino: new Uint8ClampedArray(d.vicino), lontano: new Uint8ClampedArray(d.lontano) }) });

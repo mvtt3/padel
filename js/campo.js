@@ -31,12 +31,25 @@ function mappe(rgb, W, H) {
   }
   return { o, v };
 }
-const TETTO = 45;
+// Ogni riga chiara allargata di k pixel in su e in giu'
+const grosse = (o, W, H, k) => { const r = new Float32Array(o.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 0; for (let d = -k; d <= k; d++) { const q = y + d; if (q >= 0 && q < H && o[q * W + x] > m) m = o[q * W + x]; } r[y * W + x] = m; } return r; };
+const TETTO = 45, FITTO = Array.from({ length: 46 }, (_, i) => 0.25 * 1.063 ** i);
 const leggi = (R, W, H, x, y, vert) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) return null; const i = y * W + x, p = vert ? 1 : W; return Math.min(TETTO, Math.max(R[i], R[i - p], R[i + p])) / TETTO; };
 
 // rgb = pixel del campo vuoto, 3 byte ciascuno. Restituisce la camera e quanto e' sicura (0-1), o null
 export function trovaCampo(rgb, W, H) {
-  const { o, v } = mappe(rgb, W, H);
+  const R = mappe(rgb, W, H), a = cercaCampo(rgb, W, H, R, false); if (a && buona(a)) return a;
+  const b = cercaCampo(rgb, W, H, R, true); return b && buona(b) && b.voto > 3.3 && b.voci.servizio > 0.85 ? b : a; // non si e' trovato al primo giro: si guarda piu' fitto, ma ci si crede solo se torna tutto
+}
+// Il campo e' stato trovato davvero? Servono la linea del servizio, quella centrale, il nastro della rete e almeno una sponda
+export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.voci.nastro > 0.5 && c.voci.sinistra + c.voci.destra > 0.15 && c.voto > 2.9;
+// Una posizione gia' trovata va bene anche per quest'altra immagine? Se il telefono si e' spostato durante la partita le righe non cadono piu' li'
+export const regge = (c, rgb, W, H) => { const { o, v } = mappe(rgb, W, H), x = punteggio(c, o, v, rgb, W, H, true); return x.servizio > 0.6 && x.centro > 0.6 && x.nastro > 0.45 && x.tot > (c.voto ?? 3) * 0.78; };
+// La posizione del telefono in quel momento: di solito una sola, se si e' spostato ce n'e' una per ogni pezzo di video
+export const camAl = (c, t) => c?.parti?.find(([a, b]) => t >= a && t < b)?.[2] || c;
+function cercaCampo(rgb, W, H, { o, v }, fitto) {
+  // il nastro della rete e' sottile: da vicino si vede, ma basta mancarlo di poco e sembra che non ci sia. Al secondo giro prima lo si cerca ingrossato, poi si lima su quello vero
+  const og = fitto ? grosse(o, W, H, 7) : o;
   // 1. la linea del servizio: la riga bianca lunga piu' in basso
   const righe = [];
   for (let l = Math.round(H * 0.42); l < H * 0.97; l += 2) for (let r = Math.max(H * 0.42, l - H * 0.12); r < Math.min(H * 0.97, l + H * 0.12); r += 2) {
@@ -56,17 +69,21 @@ export function trovaCampo(rgb, W, H) {
       linee.push([s / 24, x0, k]);
     }
     linee.sort((a, b) => b[0] - a[0]); if (linee[0][0] < 0.2) continue;
-    const [, x0, k] = linee[0], T = [x0, riga(x0)], pend = (r - l) / (W * 0.84);
+    // a pari merito (una linea larga va bene con tante pendenze, e anche il palo del vetro e' chiaro) si prende il centro di ogni gruppo, e si provano piu' gruppi
+    const gruppi = []; for (const q of linee) { if (q[0] < linee[0][0] * 0.93) break; const g = gruppi.find((g) => Math.abs(g[0][1] - q[1]) <= W * 0.03); g ? g.push(q) : gruppi.length < 6 && gruppi.push([q]); }
+    const centri = gruppi.map((g) => { const c = g.filter((q) => q[0] >= g[0][0] * 0.98); return [1, 2].map((j) => c.reduce((n, q) => n + q[j], 0) / c.length); }).sort((a, b) => Math.abs(a[0] - W / 2) - Math.abs(b[0] - W / 2)).slice(0, fitto ? 4 : 2).flatMap(([x, k]) => (fitto ? [[x, k], [x, k - 0.07], [x, k + 0.07]] : [[x, k]]));
+    const pend = (r - l) / (W * 0.84);
+    for (const [x0, k] of centri) { const T = [x0, riga(x0)];
     // 3. tutte le camere possibili che vedono quelle due linee li': vince quella che spiega anche rete, sponde e fondo
-    for (const f of [0.36, 0.42, 0.48, 0.55, 0.62, 0.7, 0.78, 0.88, 1]) for (const z of [0.25, 0.4, 0.6, 0.8, 1, 1.25, 1.5, 1.8, 2.1, 2.5, 2.9, 3.4]) for (const y of [-2.6, -1.6, -0.9, -0.4, -0.1]) {
+    for (const f of [0.36, 0.42, 0.48, 0.55, 0.62, 0.7, 0.78, 0.88, 1]) for (const z of fitto ? FITTO : [0.25, 0.4, 0.6, 0.8, 1, 1.25, 1.5, 1.8, 2.1, 2.5, 2.9, 3.4]) for (const y of [-2.6, -1.6, -0.9, -0.4, -0.1]) {
       const c = risolvi({ f, x: 5, y, z, giu: 0.2, gira: 0, storto: 0 }, T, k, pend, W, H); if (!c || c.x < -1 || c.x > 11 || c.giu < -0.15 || c.giu > 0.8 || Math.abs(c.gira) > 0.5 || Math.abs(c.storto) > 0.2) continue;
-      prove.push({ c, s: punteggio(c, o, v, rgb, W, H) });
-    }
+      prove.push({ c, s: punteggio(c, og, v, rgb, W, H) });
+    } }
   }
   if (!prove.length) return null;
   // le migliori, diverse tra loro, si limano un po'; la vincente si lima fino in fondo
-  prove.sort((a, b) => b.s - a.s); const scelte = []; for (const q of prove) { if (scelte.length >= 14) break; if (scelte.every((p) => Math.abs(Math.log(p.c.f / q.c.f)) > 0.1 || Math.abs(Math.log(p.c.z / q.c.z)) > 0.14)) scelte.push(q); }
-  const voto = (c) => punteggio(c, o, v, rgb, W, H), poi = scelte.map((q) => { const c = affina(q.c, voto, 260); return { c, s: voto(c) }; }).sort((a, b) => b.s - a.s);
+  prove.sort((a, b) => b.s - a.s); const scelte = []; for (const q of prove) { if (scelte.length >= (fitto ? 30 : 14)) break; if (scelte.every((p) => Math.abs(Math.log(p.c.f / q.c.f)) > 0.1 || Math.abs(Math.log(p.c.z / q.c.z)) > 0.14)) scelte.push(q); }
+  const voto = (c) => punteggio(c, o, v, rgb, W, H), poi = scelte.map((q) => { const c = affina(fitto ? affina(q.c, (x) => punteggio(x, og, v, rgb, W, H), 120) : q.c, voto, 260); return { c, s: voto(c) }; }).sort((a, b) => b.s - a.s);
   const fine = affina(poi[0].c, voto, 900);
   const voci = punteggio(fine, o, v, rgb, W, H, true);
   return { ...fine, voto: voci.tot, voci };

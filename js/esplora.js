@@ -73,11 +73,11 @@ function valore(D, s, g, q) {
     case "servizio": return pz(k.servitiVinti, k.serviti);
     case "turni": return k.turni ? { v: k.tenuti / k.turni, txt: `${k.tenuti} su ${k.turni}`, sotto: "tenuti" } : null;
     case "stai": case "rete": return tot >= 4 ? { v: z[0] / tot, txt: `${Math.round((100 * z[0]) / tot)}%`, sotto: "a rete" } : null;
-    case "fine": { const f = mp?.gf?.[g], n = f ? f.reduce((a, b) => a + b, 0) : 0, r = f ? f.slice(0, 40).reduce((a, b) => a + b, 0) : 0; return n >= 3 ? { v: r / n, txt: `${Math.round((100 * r) / n)}%`, sotto: "a rete" } : null; }
+    case "fine": { const f = mp?.gf?.[g], n = f ? f.reduce((a, b) => a + b, 0) : 0, r = f ? f.slice(0, 50).reduce((a, b) => a + b, 0) : 0; return n >= 3 ? { v: r / n, txt: `${Math.round((100 * r) / n)}%`, sotto: "a rete" } : null; }
     case "vinci": { const w = mp.v[g], n = w.reduce((a, b) => a + b[0], 0), v = w.reduce((a, b) => a + b[1], 0); return pz(v, n, 3); }
     case "colpi": return k.vincenti + k.errori ? { v: k.vincenti / (k.vincenti + k.errori), txt: `${k.vincenti} e ${k.errori}`, sotto: "vincenti, errori" } : null;
     case "dist": { const d = mp?.dr?.[g]; return d?.[1] >= 4 ? { v: 1 - d[0] / d[1] / 100, txt: `${num(d[0] / d[1] / 10, 1)} m`, sotto: "dalla rete", meno: true } : null; }
-    case "corsa": { const c = mp?.corsa?.[g]; if (!(c?.[1] >= 10)) return null; const x = (60 * c[0]) / c[1]; return { v: Math.min(1, x / 90), txt: `${Math.round(x)} m`, sotto: "al minuto" }; }
+    case "corsa": { const c = mp?.corsa?.[g]; if (!(c?.[1] >= 40)) return null; const x = (60 * c[0]) / c[1]; return { v: Math.min(1, x / 90), txt: `${Math.round(x)} m`, sotto: "al minuto" }; }
     case "vincenti": return { v: k.vincenti / Math.max(1, ...D.chi.map((i) => conta(D.passi, i, q).vincenti)), txt: String(k.vincenti), sotto: k.vincenti === 1 ? "vincente" : "vincenti" };
     case "errori": return { v: k.errori / Math.max(1, ...D.chi.map((i) => conta(D.passi, i, q).errori)), txt: String(k.errori), sotto: k.errori === 1 ? "errore" : "errori", meno: true };
     case "voto": return { v: (D.voto(g) - 3) / 7, txt: num(D.voto(g), 1), sotto: "voto" };
@@ -87,7 +87,7 @@ function valore(D, s, g, q) {
 
 // ---------- il campo in 3D (lo disegna campo3d.js) ----------
 // Dalla scelta alla scena: collina per il tempo, blocchi per zone e confronti, spilli per i colpi
-const GRIGIO = "#77716a", D3 = [[0, 4], [4, 7], [7, 10]];
+const GRIGIO = "#77716a", D3 = [[0, 5], [5, 7], [7, 10]];
 function scena(D, { s, g, q }) {
   const mp = D.tutta && D.mp(q, g);
   if (s.id === "stai" || s.id === "fine") { const h = mp ? (s.id === "stai" ? mp.g : mp.gf)[g] : []; return { vuota: !h.some(Boolean), tre: { mia: h, tinta: g === D.mio || D.solo ? "lime" : g < 2 ? "blu" : "terra" } }; }
@@ -117,7 +117,7 @@ function frase(D, { s, g, q }) {
 const menuSel = (cosa, et, v) => `<button class="sel" data-f="exApri:${cosa}" aria-haspopup="dialog"><span><small>${et}</small><b>${v}</b></span>${icona("giu", "p")}</button>`;
 export function carta(D) {
   const c = scelta(D), solo = !!D.solo; if (!c) return ""; qui = { D, c }; const { s, g, q, qq } = c, sc = scena(D, c), campo = s.gr === "Dove in campo", alto = campo && X.vista === "alto", mp = D.tutta && D.mp(q, g);
-  const z = campo && mp && s.id !== "colpi" ? (s.id === "fine" && mp.gf ? [mp.gf[g].slice(0, 40), mp.gf[g].slice(40, 70), mp.gf[g].slice(70)].map((x) => x.reduce((a, b) => a + b, 0)) : mp.z[g]) : null, tz = z?.reduce((a, b) => a + b, 0) || 1;
+  const z = campo && mp && s.id !== "colpi" ? (s.id === "fine" && mp.gf ? [mp.gf[g].slice(0, 50), mp.gf[g].slice(50, 70), mp.gf[g].slice(70)].map((x) => x.reduce((a, b) => a + b, 0)) : mp.z[g]) : null, tz = z?.reduce((a, b) => a + b, 0) || 1;
   const righe = solo ? "" : (s.coppia ? [D.chi[0], D.chi.find((x) => x >= 2)] : D.chi).map((k) => { const v = valore(D, s, k, q), nome = s.coppia ? (k < 2 ? D.coppie[0] : D.coppie[1]) : D.gioc(k).nome; return `<button class="cfr ${k === g && !s.coppia ? "on" : ""}" ${s.coppia ? "disabled" : `data-f="exChi:${k}"`} aria-pressed="${k === g}">${s.coppia ? "" : avatar(D.gioc(k), "pi")}<span class="f1"><span class="riga tra"><b class="troncata">${e(nome)}</b><span class="n">${v ? v.txt : "-"}</span></span><i class="ba"><i style="width:${v ? Math.max(3, Math.round(100 * v.v)) : 0}%;background:${k === g && !s.coppia ? LIME : k < 2 ? BLU : ARA}"></i></i></span></button>`; }).join("");
   return `<section class="notte pila esplora" id="esplora">${menuSel("stat", "Statistica", s.nome)}<div class="sel-due ${solo || !campo ? "una" : ""}">${solo || !campo ? "" : menuSel("chi", "Chi", e(D.gioc(g).nome))}${qq.length > 1 ? menuSel("quando", "Quando", qq.find(([k]) => k === q)[1]) : ""}</div>
   <p class="dico">${sc.vuota ? "Ancora pochi dati per dirlo" : frase(D, c)}</p>

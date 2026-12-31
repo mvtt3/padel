@@ -1,6 +1,6 @@
 // Mentre il video si prepara per l'analisi, il telefono guarda anche dove stanno i giocatori. E' gratis: lo fa da solo.
 // Se il telefono e' lento salta qualche fotogramma, senza rallentare il resto. Se qualcosa non va, la partita esce lo stesso senza mappe.
-import { proietta } from "./campo.js";
+import { proietta, buona, camAl } from "./campo.js";
 import { casa } from "./store.js";
 import { Sorgente } from "./video.js";
 const N = 416;
@@ -38,14 +38,18 @@ export class Occhio {
       g.drawImage(v, 0, 0, W, H); fogli.push(g.getImageData(0, 0, W, H).data.buffer);
     }
     c.width = c.height = 0;
-    const { cam, luce } = await this.chiedi({ op: "campo", fogli, W, H }, fogli, 60000).catch(() => ({}));
-    this.luce = luce; if (cam && buona(cam)) this.camere[quale] = { ...cam, voci: undefined, W, H }; return this.camere[quale];
+    const { cam, luce, parti } = await this.chiedi({ op: "campo", fogli, W, H }, fogli, 90000).catch(() => ({})), pulita = (c) => ({ ...c, voci: undefined, W, H });
+    this.luce = luce; const intera = cam && buona(cam) ? pulita(cam) : null;
+    // telefono spostato a meta' partita: ogni terzo di video ha la sua posizione, dove non si e' trovata vale quella del terzo piu' vicino
+    if (parti) { const T = parti.map((c, i) => c || parti[i - 1] || parti[i + 1] || parti[0] || parti[2]).map(pulita); this.camere[quale] = { ...(intera || T[0]), parti: T.map((c, i) => [i ? da + (i * (a - da)) / 3 : -1e9, i < 2 ? da + ((i + 1) * (a - da)) / 3 : 1e9, c]) }; }
+    else if (intera) this.camere[quale] = intera;
+    return this.camere[quale];
   }
   // Il fotogramma intero per chi e' vicino, e la meta' lontana ingrandita per gli altri due
   ritagli(v, cam, quale) {
     const g = this.ga, VW = v.videoWidth, VH = v.videoHeight; g.fillStyle = "#727272"; g.fillRect(0, 0, N, N);
     if (!cam) { const kv = Math.min(N / VW, N / VH); g.drawImage(v, 0, 0, VW * kv, VH * kv); return { vicino: g.getImageData(0, 0, N, N).data.buffer, lontano: null, cam: null, W: VW, H: VH, kv }; }
-    const { W, H } = cam, sx = VW / W, sy = VH / H, geo = (this.geo ??= {})[quale] ??= misure(cam);
+    const { W, H } = cam, sx = VW / W, sy = VH / H, G = (this.geo ??= new Map()), geo = G.get(cam) || G.set(cam, misure(cam)).get(cam);
     g.drawImage(v, 0, 0, W * geo.kv, H * geo.kv); const vicino = g.getImageData(0, 0, N, N).data.buffer;
     g.fillRect(0, 0, N, N); for (const [x, y] of [[geo.x0, 0], [geo.x1, geo.meta]]) g.drawImage(v, x * sx, geo.y0 * sy, geo.l * sx, geo.h * sy, 0, y, geo.l * geo.kl, geo.alta); return { vicino, lontano: g.getImageData(0, 0, N, N).data.buffer, geo, cam, W, H };
   }
@@ -56,7 +60,7 @@ export class Occhio {
       s = await Sorgente.apri(p.file, p); await o.apri(); const fine = Math.min(p.durata - 1, entro), tc = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }), tg = tc.getContext("2d", { willReadFrequently: true });
       const TEMPI = [6, 12, 3, 18, 25, 32, 40, 48, 56, 64, 9, 15, 21, 28, 36, 44, 52, 60, 1, 34, 23, 46, 30, 58].filter((x) => x < fine);
       for (const [n, t] of TEMPI.entries()) {
-        if (vai && !vai()) break; if ((await s.vai(t, 1.1)) === false) break; const d = o.ritagli(s.v, cam, 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino, d.lontano].filter(Boolean)); for (const c of chi) c.c = addosso(tg, s.v, c); const tt = s.v.timestamp != null ? s.v.timestamp / 1e6 : t, img = Object.assign(document.createElement("canvas"), { width: Math.min(1280, s.v.videoWidth) }); img.height = Math.round((img.width * s.v.videoHeight) / s.v.videoWidth); img.getContext("2d").drawImage(s.v, 0, 0, img.width, img.height);
+        if (vai && !vai()) break; if ((await s.vai(t, 1.1)) === false) break; const d = o.ritagli(s.v, camAl(cam, t), 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino, d.lontano].filter(Boolean)); for (const c of chi) { c.c = addosso(tg, s.v, c); c.g = c.y1 > 0.985 ? null : addosso(tg, s.v, c, true); } const tt = s.v.timestamp != null ? s.v.timestamp / 1e6 : t, img = Object.assign(document.createElement("canvas"), { width: Math.min(1280, s.v.videoWidth) }); img.height = Math.round((img.width * s.v.videoHeight) / s.v.videoWidth); img.getContext("2d").drawImage(s.v, 0, 0, img.width, img.height);
         if (l.some((f) => Math.abs(f.t - tt) < 0.4)) continue; l.push({ t: tt, img, tutti: chi }); quattro(l);
         if (l.length > 5) ecco?.(ordina(l)); const pieni = l.filter((x) => x.chi.length >= 4); if (n >= 5 && pieni.filter((x) => x.voto > 11).length >= 4) break;
       }
@@ -67,7 +71,7 @@ export class Occhio {
   }
   // Chiamato a ogni fotogramma gia' aperto per l'analisi
   spia(t, v, quale) {
-    const cam = this.camere[quale]; if (!cam || this.occupato || this.spento) return;
+    const cam = camAl(this.camere[quale], t); if (!cam || this.occupato || this.spento) return;
     this.occupato = true;
     const d = this.ritagli(v, cam, quale); this.chiedi({ op: "guarda", ...d }, [d.vicino, d.lontano]).then(({ chi }) => { if (chi.length) this.tracce.push([Math.round(t * 10) / 10, ...chi.flat()]); this.guasti = 0; }, () => { if ((this.guasti = (this.guasti || 0) + 1) > 3) this.spegni("guasti"); }).finally(() => { this.occupato = false; });
   }
@@ -78,6 +82,13 @@ export class Occhio {
       if (this.chiuso || this.spento) return; if (visti.has(t)) continue; visti.add(t); const q = u.dove(t).i, cam = this.camere[q]; if (!cam) continue;
       try { if ((await u.vai(t, 0.55)) === false) continue; if (this.chiuso || this.spento) return; this.spia(t, u.v, q); await this.finito(200); } catch { return; } ogni?.();
     }
+  }
+  // Quando gli scambi si sanno, si guarda l'inizio di qualcuno in ogni game, un attimo prima e un attimo dopo la battuta: e' li' che si vede chi batte. Prima i primi scambi di ogni game
+  async battute(u, punti, gia, basta = null, entro = 60000) {
+    const da = performance.now(), presi = [...gia, ...this.tracce.map((p) => p[0])]; this.chiuso = false; if (this.spento) return;
+    for (const [giro, dopo] of [[0, 0.3], [1, 0.3], [0, -0.6], [1, -0.6], [2, 0.3], [3, 0.3], [2, -0.6]]) { if (basta?.()) return; let k = -1; for (const p of punti) {
+      k = p.nuovo ? 0 : k + 1; const t = p.t + dopo; if (k !== giro || p.aggiunto || t < 0 || presi.some((x) => Math.abs(x - t) < 0.45)) continue; if (performance.now() - da > entro || this.spento) return;
+      const q = u.dove(t).i, cam = this.camere[q]; if (!cam) continue; try { if ((await u.vai(t, 0.4)) === false) continue; presi.push(t); this.spia(t, u.v, q); await this.finito(100); } catch { return; } } }
   }
   async finito(volte = 40) { for (let i = 0; this.occupato && i < volte; i++) await new Promise((ok) => setTimeout(ok, 100)); }
 }
@@ -96,18 +107,17 @@ export function quattro(l) {
   return l;
 }
 // Il colore della maglia preso dal video intero: il petto, e tra i colori che ci sono il piu' presente
-function addosso(g, v, q) {
+function addosso(g, v, q, gambe = false) {
   const W = v.videoWidth, H = v.videoHeight, w = (q.x1 - q.x0) * W, h = (q.y1 - q.y0) * H, l = Math.min(w, h * 0.42), cx = ((q.x0 + q.x1) / 2) * W;
-  g.drawImage(v, cx - l * 0.24, q.y0 * H + h * 0.2, l * 0.48, h * 0.24, 0, 0, 26, 26); const d = g.getImageData(0, 0, 26, 26).data, m = new Map();
+  g.drawImage(v, cx - l * 0.24, q.y0 * H + h * (gambe ? 0.5 : 0.2), l * 0.48, h * (gambe ? 0.12 : 0.24), 0, 0, 26, 26); const d = g.getImageData(0, 0, 26, 26).data, m = new Map();
   for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5); (m.get(k) || m.set(k, []).get(k)).push(i); }
   const cima = [...m.values()].sort((a, b) => b.length - a.length)[0], c0 = [0, 1, 2].map((j) => cima.reduce((t, i) => t + d[i + j], 0) / cima.length), vicini = []; // i colori quasi uguali al piu' presente contano insieme
   for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - c0[0]) + Math.abs(d[i + 1] - c0[1]) + Math.abs(d[i + 2] - c0[2]) < 75) vicini.push(i);
   return [0, 1, 2].map((j) => Math.round(vicini.reduce((t, i) => t + d[i + j], 0) / vicini.length));
 }
 // Lo stesso, su una foto gia' presa
-export function coloreDi(img, q) { const c = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }); const g = c.getContext("2d", { willReadFrequently: true }); Object.defineProperties(img, { videoWidth: { value: img.width, configurable: true }, videoHeight: { value: img.height, configurable: true } }); return addosso(g, img, q); }
+export function coloreDi(img, q, gambe = false) { const c = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }); const g = c.getContext("2d", { willReadFrequently: true }); Object.defineProperties(img, { videoWidth: { value: img.width, configurable: true }, videoHeight: { value: img.height, configurable: true } }); return addosso(g, img, q, gambe); }
 // Le linee si vedono abbastanza da fidarsi dei metri
-export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.voci.nastro > 0.5 && c.voci.sinistra + c.voci.destra > 0.15 && c.voto > 2.9;
 // Il ritaglio della meta' lontana: larga e bassa, si taglia in due pezzi messi uno sopra l'altro cosi' i giocatori restano grandi
 function misure(c) {
   const { W, H } = c, P = []; for (const x of [0, 10]) for (const y of [10, 20]) for (const z of [0, 2.3]) { const p = proietta(c, x, y, z, W, H); if (p) P.push(p); }

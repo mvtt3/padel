@@ -15,7 +15,7 @@ export function guida() {
   ${voce("Il voto della partita", ["Va da 4 a 10 e si parte da 6.", ["Sale con i punti vinti e con più vincenti che errori.", "Conta come vai sul 40 pari e sulle palle break.", "Chi vince la partita ha mezzo punto in più."]])}
   ${voce("Da dove arrivano i dati", ["Tutto dal video che carichi.", ["Il telefono prende un fotogramma al secondo e trova il campo e i giocatori.", "L'analisi guarda i fotogrammi e trova ogni scambio: quando comincia, chi batte, da che parte.", "Chi batte e da che lato dicono dove finiscono i game.", "Tu confermi il risultato e chi ha vinto i game: bastano pochi tocchi."]])}
   ${voce("Quanto è preciso", minuti)}
-  ${voce("Le mappe del campo", ["Le righe del campo dicono dov'è ognuno, in metri. L'errore è di qualche decina di centimetri.", ["A rete vuol dire entro 4 metri, in fondo oltre i 7.", "Se due compagni hanno la maglia uguale potrei scambiarli.", "Se le righe non si vedono la partita esce lo stesso, senza mappe."]])}
+  ${voce("Le mappe del campo", ["Le righe del campo dicono dov'è ognuno, in metri. L'errore è di qualche decina di centimetri.", ["A rete vuol dire entro 5 metri, in fondo oltre i 7.", "Se due compagni hanno la maglia uguale potrei scambiarli.", "Se le righe non si vedono la partita esce lo stesso, senza mappe."]])}
   ${voce("Quello che non sappiamo", ["Se non dici chi ha vinto ogni punto, dentro un game i punti si contano ma non si sa in che ordine. Per questo alcune statistiche restano vuote invece di essere inventate."])}</div>${altre("guida")}</main>`;
 }
 export function privacy() {

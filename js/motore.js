@@ -1,4 +1,6 @@
 // Il lavoro dietro le quinte: apre i video, fa partire l'analisi, tiene il punteggio in ordine.
+import { conBatte } from "./regole.js";
+import { battitori, correggi } from "./mappe.js";
 import { Occhio } from "./occhio.js";
 import * as A from "./ai.js";
 import { Sorgente, Unita } from "./video.js";
@@ -32,10 +34,18 @@ export const nomeRicetta = (s) => ricettaDi(s)?.nome || (s ? `${A.modello(s.legg
 
 export const durataTot = (m) => videoDi(m).reduce((n, v) => n + v.durata, 0);
 export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: videoDi(m).reduce((r, v) => [...r, r.at(-1) + v.durata], [0]).slice(0, -1) });
-export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
+export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
 // L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
-const segna = (m, g) => { if (g) { m.ordine = g.ordine; m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); return m; };
+const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); return m; };
+// Chi dei due batte lo si capisce dal video. Quello che non e' chiaro si chiede, facendo vedere la clip
+export function chiBatteDaSe(m, battute = []) {
+  if (m.batte !== null || m.singolo) return m; let b = null; try { b = battitori({ ...m, tracce: [...(m.tracce || []), ...battute].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("battuta", e); } if (!b) return m; m.batteVoti = [b.A.voti, b.A.su, b.B.voti, b.B.su];
+  if (b.A.g != null && b.B.g != null) { m.batte = [b.A.g, b.B.g]; m.ordine = conBatte(m.ordine, m.batte); m.batteVisto = true; delete m.batteSo; } else m.batteSo = { ...(b.A.g != null ? { A: b.A.g } : {}), ...(b.B.g != null ? { B: b.B.g } : {}) };
+  return m;
+}
+// Quale coppia e' vicina e da che lato si batte: dove il telefono ha visto bene le posizioni, corregge quello che ha letto l'AI
+export function lettiMeglio(m, punti, tracce) { if (m.singolo || !tracce?.length) return punti; try { return correggi({ ...m, punti, tracce: [...tracce].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("letture", e); return punti; } }
 export function sistema(m) {
   let g = null; if (m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null); g = A.giudica(m.punti, configDi(m)); }
   return segna(m, g);
@@ -98,13 +108,17 @@ export async function lavora(m, lavoro, prova = false) {
     await salvaLettura({ id: nuovoId(), lega: m.lega ?? S.mio.lega, partita: m.id, quando: Date.now(), scelta: lavoro.scelta, prova: !!prova, pezzo, costo: lavoro.costo, letti: lavoro.letti, scritti: lavoro.scritti, ms: lavoro.ms, vero: !!lavoro.vero, chiamate: lavoro.chiamate, altri: lavoro.altri, punti: r.punti.map((p) => ({ t: p.t, fine: p.fine, v: p.v, come: p.come || null, chi: p.chi ?? null, dubbio: p.dubbio || undefined })) });
     // aperta su due telefoni: se l'altro ha gia' finito, qui non si tocca niente
     if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); fineSfondo(); if (occhio) { occhio.chiuso = true; occhio.spegni("fine"); } return SVEGLIA.cambia(true); }
-    if (occhio && !occhio.chiuso) { occhio.chiuso = true; if (V.sorgente) V.sorgente.spia = null; await occhio.ripasso; await occhio.finito(); raccogli(); occhio.spegni("fine"); }
+    let battute = []; // servono solo a capire chi batte: nelle mappe conterebbero due volte l'inizio degli scambi
+    if (occhio && !occhio.chiuso) { occhio.chiuso = true; if (V.sorgente) V.sorgente.spia = null; await occhio.ripasso; await occhio.finito(); raccogli(); if (!m.singolo && V.partita === m.id && V.sorgente) { // appena si e' capito chi batte in tutte e due le coppie si smette di guardare
+      const bozza = await sistemaFuori({ ...structuredClone({ ...m, tracce: [] }), punti: structuredClone(r.punti) }), capito = () => { try { const b = battitori({ ...bozza, tracce: [...(lavoro.tracce || []), ...occhio.tracce].sort((x, y) => x[0] - y[0]) }); return b?.A.g != null && b.B.g != null; } catch { return false; } };
+      await occhio.battute(V.sorgente, r.punti, (lavoro.tracce || []).map((q) => q[0]), capito).catch(() => {}); battute = occhio.tracce; } occhio.spegni("fine"); }
     if (!prova) {
       const x = structuredClone(partita(m.id) || m);
-      x.punti = [...(x.punti || []).filter((p) => p.t < pezzo.da - 1 || p.t > pezzo.a), ...r.punti].sort((a, b) => a.t - b.t);
+      const letti = lettiMeglio(x, r.punti, [...(lavoro.tracce || []), ...battute]);
+      x.punti = [...(x.punti || []).filter((p) => p.t < pezzo.da - 1 || p.t > pezzo.a), ...letti].sort((a, b) => a.t - b.t);
       // delle posizioni si tengono solo quelle durante gli scambi
       if (lavoro.tracce?.length) { const dentro = (t) => r.punti.some((p) => t >= p.t - 1.5 && t <= p.fine + 0.5); x.tracce = [...(x.tracce || []).filter((q) => q[0] < pezzo.da - 1 || q[0] > pezzo.a), ...lavoro.tracce.filter((q) => dentro(q[0]))].sort((a, b) => a[0] - b[0]); x.camere = { ...x.camere, ...lavoro.camere }; }
-      sistema(x); x.stato = "domande"; delete x.lavoro;
+      await sistemaFuori(x); chiBatteDaSe(x, battute); x.stato = "domande"; delete x.lavoro;
       await salvaPartita(x);
       const n = domandeDi(x);
       await avvisa({ tipo: "analisi", titolo: "Analisi finita", testo: n ? `Rispondi a ${n === 1 ? "una domanda" : `${n} domande`} e la partita è pronta` : "La partita è pronta, pubblicala per la lega", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });

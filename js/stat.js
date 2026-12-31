@@ -24,6 +24,8 @@ function inTesta(s) {
 
 const vuote = () => ({ partite: 0, vinte: 0, punti: 0, puntiVinti: 0, vincenti: 0, errori: 0, serviti: 0, servitiVinti: 0, risposti: 0, rispostiVinti: 0, gameServizio: 0, gameTenuti: 0, breakAvute: 0, breakFatte: 0, break: 0, breakContro: 0, breakSalvate: 0, decisivi: 0, decisiviVinti: 0, ace: 0, doppiFalli: 0, set: 0, setVinti: 0, game: 0, gameVinti: 0, durata: 0, scambi: 0, lungo: 0, serie: 0, colpi: {}, sbagli: {}, mvp: 0, voto: 0, senzaNome: 0 });
 
+// null = da chiedere, "boh" = nessuno lo sa, [0 o 1, 2 o 3] = chi dei due batte per primo. Le partite di prima non ce l'hanno e restano com'erano
+export const nonSaChiBatte = (m) => m.batte === null || m.batte === "boh";
 export function tabellino(m) {
   const { passi, stato, vinta } = sviluppa(m);
   const t = m.giocatori.map(vuote);
@@ -70,6 +72,7 @@ export function tabellino(m) {
   const mvp = passi.length && stimati <= passi.length / 3 ? t.map((r, g) => [r.voto, g]).filter(([, g]) => m.giocatori[g] !== NESSUNO).sort((a, b) => b[0] - a[0])[0][1] : null;
   if (mvp != null) t[mvp].mvp = 1;
   const squadre = ["A", "B"].map((c) => ({ ...somma(dentro(c).map((g) => t[g])), vincenti: passi.filter((p) => p.come === "vincente" && p.vince === c).length, errori: passi.filter((p) => p.come === "errore" && p.vince !== c).length }));
+  if (nonSaChiBatte(m)) { t.forEach((r) => { r.serviti = r.servitiVinti = r.gameServizio = r.gameTenuti = 0; }); for (const p of passi) p.battitore = null; }
   return { giocatori: t, mvp, stimati, passi, stato, vinta, risultato: risultato(stato), squadre, anonimi: passi.filter((p) => p.chi == null && p.come !== "non si vede").length, nascosti: passi.filter((p) => p.come === "non si vede" && !p.stima && (p.visto || !p.ultimo)).length };
 }
 
@@ -170,7 +173,7 @@ export const CLASSIFICHE = [
   { id: "vittorie", nome: "Vittorie", vale: (c) => c.tot.vinte || null, testo: (v) => String(v), spiega: "Partite vinte" },
   { id: "voto", nome: "Voto", vale: (c) => (c.partite.length ? c.tot.voto / c.partite.length : null), testo: (v) => v.toFixed(1).replace(".", ","), spiega: "Media dei voti partita" },
   { id: "vincenti", nome: "Vincenti", vale: (c) => c.tot.vincenti || null, testo: (v) => String(v), spiega: "Colpi che gli avversari non hanno rimandato" },
-  { id: "saldo", nome: "Saldo", vale: (c) => (c.partite.length ? c.tot.vincenti - c.tot.errori : null), testo: (v) => (v > 0 ? "+" + v : String(v)), spiega: "Vincenti meno errori" },
+  { id: "saldo", nome: "Saldo", vale: (c) => (c.tot.vincenti + c.tot.errori ? c.tot.vincenti - c.tot.errori : null), testo: (v) => (v > 0 ? "+" + v : String(v)), spiega: "Vincenti meno errori" },
   { id: "servizio", nome: "Servizio", vale: (c) => (c.tot.serviti >= 4 ? perc(c.tot.servitiVinti, c.tot.serviti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando serve, da 4 servizi in su" },
   { id: "risposta", nome: "Risposta", vale: (c) => (c.tot.risposti >= 4 ? perc(c.tot.rispostiVinti, c.tot.risposti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando servono gli altri" },
   { id: "decisivi", nome: "Punti pesanti", vale: (c) => { const n = c.tot.decisivi + c.tot.breakAvute + c.tot.breakContro; return n >= 3 ? perc(c.tot.decisiviVinti + c.tot.breakFatte + c.tot.breakSalvate, n) : null; }, testo: (v) => v + "%", spiega: "Punti secchi, palle break giocate e salvate" },

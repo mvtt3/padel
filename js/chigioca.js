@@ -8,6 +8,8 @@ import { proietta } from "./campo.js";
 import { tocco } from "./telefono.js";
 
 const $ = (id) => document.getElementById(id), diff = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+// quanto due persone sono vestite uguali: la maglia, e i pantaloncini quando si vedono
+const veste = (a, b) => (a.g && b.g ? diff(a.c, b.c) * 0.6 + diff(a.g, b.g) * 0.6 : diff(a.c, b.c));
 const sopra = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w <= 0 || h <= 0 ? 0 : (w * h) / ((a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - w * h); };
 const LATI = ["Vicino al telefono", "Oltre la rete"];
 
@@ -21,7 +23,7 @@ export function chiGioca({ bozza, app, nomeDi, posti }) {
     for (const i of posti()) { const s = C.segni[i]; if (fatto(i) && s?.foto === f) r.set(s, i); }
     for (const [d, P] of lati().entries()) {
       const liberi = P.filter((i) => fatto(i) && C.segni[i] && ![...r.values()].includes(i)), qui = l.filter((q) => !!q.dietro === !!d && !r.has(q)); if (!liberi.length || !qui.length) continue;
-      const prova = liberi.flatMap((i) => qui.map((q) => [diff(C.segni[i].c, q.c), i, q])).sort((a, b) => a[0] - b[0]);
+      const prova = liberi.flatMap((i) => qui.map((q) => [veste(C.segni[i], q), i, q])).sort((a, b) => a[0] - b[0]);
       for (const [n, i, q] of prova) { if (r.has(q) || [...r.values()].includes(i)) continue; const altra = Math.min(...prova.filter((x) => x[2] !== q && x[1] === i).map((x) => x[0]), ...prova.filter((x) => x[2] === q && x[1] !== i).map((x) => x[0]), 999); if (n < 60 && altra - n > 18) r.set(q, i); }
     }
     return { l, r };
@@ -85,7 +87,7 @@ export function chiGioca({ bozza, app, nomeDi, posti }) {
       if (ev.target.closest(".chie") || !f || C.cerca) return; const b = im.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height; if (x < 0 || x > 1 || y < 0 || y > 1) return; ev.stopPropagation();
       const vic = f.tutti.filter((q) => x > q.x0 - 0.02 && x < q.x1 + 0.02 && y > q.y0 - 0.03 && y < q.y1 + 0.03).sort((p, q) => Math.abs(p.x0 + p.x1 - 2 * x) - Math.abs(q.x0 + q.x1 - 2 * x))[0]; if (vic) return apri(vic, f, true);
       // nessuno di riconosciuto li': un riquadro della misura giusta per quella distanza
-      const cam = C.parti[0]?.esame?.cam, rete = (cam && proietta(cam, 5, 10, 0.3, cam.W, cam.H)?.[1] / cam.H) || 0.5, dietro = y < rete, pari = f.chi.filter((q) => !!q.dietro === dietro), h = pari.length ? pari.reduce((n, q) => n + q.y1 - q.y0, 0) / pari.length : dietro ? 0.13 : 0.42, w = (h * 0.42 * f.img.height) / f.img.width, q = { x0: Math.max(0, x - w / 2), x1: Math.min(1, x + w / 2), y0: Math.max(0, y - h * 0.4), y1: Math.min(1, y + h * 0.6), dietro, s: 0.3, mano: true }; q.c = coloreDi(f.img, q); apri(q, f, true);
+      const cam = C.parti[0]?.esame?.cam, rete = (cam && proietta(cam, 5, 10, 0.3, cam.W, cam.H)?.[1] / cam.H) || 0.5, dietro = y < rete, pari = f.chi.filter((q) => !!q.dietro === dietro), h = pari.length ? pari.reduce((n, q) => n + q.y1 - q.y0, 0) / pari.length : dietro ? 0.13 : 0.42, w = (h * 0.42 * f.img.height) / f.img.width, q = { x0: Math.max(0, x - w / 2), x1: Math.min(1, x + w / 2), y0: Math.max(0, y - h * 0.4), y1: Math.min(1, y + h * 0.6), dietro, s: 0.3, mano: true }; q.c = coloreDi(f.img, q); q.g = coloreDi(f.img, q, true); apri(q, f, true);
     };
   }
   return { vista, azioni, dopo, mancano, fatto, ritratto };

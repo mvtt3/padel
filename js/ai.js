@@ -67,9 +67,9 @@ export const domandaPunti = (m, da, a) => `${BASE(m)}
 Le immagini sono fogli di fotogrammi in ordine di lettura (da sinistra a destra, poi la riga sotto), uno al secondo, dal minuto ${mmss(da)} al ${mmss(a)}. L'orario giallo in alto a sinistra di ogni fotogramma è il tempo del video.
 Trova tutti gli scambi giocati. Uno scambio comincia quando qualcuno batte: chi batte sta dietro, vicino al fondo del suo campo, fa rimbalzare la palla e la colpisce sotto la vita, mentre ${m.singolo ? "l'altro è fermo in attesa dall'altra parte" : "gli altri tre sono fermi in attesa, uno di loro a rete"}. Finisce quando la palla muore e tutti smettono di correre, camminano, raccolgono la palla o tornano al posto. Un giocatore può uscire dalla porta e rigiocarla da fuori: lo scambio continua.
 La palla è piccola e spesso non si vede: non ti serve, guarda come si muovono i giocatori. Tra uno scambio e l'altro di solito passano da 8 a 40 secondi. In un game batte sempre la stessa persona, un punto da destra e uno da sinistra. Due battute di fila dallo stesso lato, a pochi secondi, sono prima e seconda palla: segna solo la seconda.
-Questo è un primo passaggio: i tempi vanno bene anche con 2 secondi di errore e un controllo dopo toglie gli sbagli, quindi segna anche gli scambi di cui sei solo abbastanza sicuro. Non segnare il riscaldamento, i palleggi, i momenti in cui camminano, parlano, si passano o raccolgono le palle, il cambio campo. Se il primo scambio è già in corso o l'ultimo non finisce, lasciali fuori.
-Rispondi solo con un array JSON, un oggetto per scambio: {"inizio":"m:ss","fine":"m:ss","serve":"vicini"|"lontani"|null,"lato":"destra"|"sinistra"|null,"coppia_vicina":"A"|"B"|null,"sicurezza":0-100}
-serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi batte. Se non c'è nessuno scambio rispondi [].`;
+Questo è un primo passaggio: i tempi vanno bene anche con 2 secondi di errore e un controllo dopo toglie gli sbagli, quindi segna anche gli scambi di cui sei solo abbastanza sicuro. Non segnare il riscaldamento, i palleggi, i momenti in cui camminano, parlano, si passano o raccolgono le palle, il cambio campo. Se il primo scambio è già in corso lascialo fuori. Se le immagini finiscono mentre si gioca ancora, segna lo stesso l'ultimo scambio con la fine uguale all'ultimo orario e aggiungi "aperto":true.
+Rispondi solo con un array JSON, un oggetto per scambio: {"inizio":"m:ss","fine":"m:ss","serve":"vicini"|"lontani"|null,"lato":"destra"|"sinistra"|null,"coppia_vicina":"A"|"B"|null,"sicurezza":0-100,"vince":"vicini"|"lontani","certo":0-100}
+serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi batte. vince = chi ha vinto lo scambio, certo = quanto ne sei sicuro, 50 se tiri a indovinare: guarda gli ultimi secondi e quelli subito dopo. Chi perde si ferma a guardare la palla che gli passa o gli muore dietro, allarga le braccia, abbassa la testa, va a raccoglierla sotto la rete dopo averla messa lì. Chi vince si gira subito, si dà il cinque, torna al posto. Se non c'è nessuno scambio rispondi [].`;
 
 // Due pezzi vicini dallo stesso lato sono lo stesso punto, o una prima palla sbagliata e la seconda. Se si batte da due lati diversi sono due punti, anche a pochi secondi:
 // chi gioca svelto riparte subito. Se invece e' uno scambio solo letto in due pezzi, se ne accorge l'arbitro dal conto del game
@@ -77,7 +77,7 @@ serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi b
 export const serrato = (punti) => { const g = punti.slice(1).map((p, i) => p.t - punti[i].fine).sort((a, b) => a - b); return g.length >= 5 && g[g.length >> 1] < 3.5; };
 export function ricuci(punti) {
   const r = [], montato = serrato(punti);
-  for (const p of punti) { const u = r.at(-1), g = u ? p.t - u.fine : 99, altro = p.lato && u?.lato && p.lato !== u.lato; if (u && (montato ? g <= 1 && !altro && p.serve === u.serve : g <= 1 || (!altro && g <= (p.lato ? 5.5 : 6.5)))) { u.fine = Math.max(u.fine, p.fine); u.serve ||= p.serve; u.lato ||= p.lato; } else r.push({ ...p }); }
+  for (const p of punti) { const u = r.at(-1), g = u ? p.t - u.fine : 99, altro = p.lato && u?.lato && p.lato !== u.lato; if (u && (montato ? g <= 1 && !altro && p.serve === u.serve : g <= 1 || (!altro && g <= (p.lato ? 5.5 : 6.5)))) { u.fine = Math.max(u.fine, p.fine); u.serve ||= p.serve; u.lato ||= p.lato; if (p.w) { u.w = p.w; u.wc = p.wc; } } else r.push({ ...p }); }
   return r;
 }
 
@@ -90,9 +90,10 @@ Rispondi solo con un array JSON, un oggetto per punto e nello stesso ordine: {"n
 come = "vincente" se gli avversari non riescono a rimandarla, "errore" se l'ultimo colpo finisce in rete o fuori. giocatore = chi ha fatto il vincente o l'errore, null se non lo distingui con certezza dal compagno. sicurezza = quanto sei sicuro di chi vince, sotto 70 se tiri a indovinare.`;
 
 const uno = (v, lista) => (lista.includes(v) ? v : null);
-export function puliscePunti(r, da, a) {
+// ultima = l'ultimo pezzo del video: li' lo scambio ancora aperto conta, perche' spesso si smette di registrare proprio sull'ultimo punto. Negli altri pezzi lo legge intero quello dopo
+export function puliscePunti(r, da, a, ultima = true) {
   if (!Array.isArray(r)) throw { code: "invalid_json" };
-  return r.map((p) => ({ t: secondi(p?.inizio), fine: secondi(p?.fine), serve: uno(p?.serve, ["vicini", "lontani"]), lato: uno(p?.lato, ["destra", "sinistra"]), nuovo: p?.nuovo_game === true, chiVicino: uno(p?.coppia_vicina, ["A", "B"]), ...(p?.sicurezza != null && Number(p.sicurezza) < 45 ? { forse: true } : {}) }))
+  return r.filter((p) => ultima || p?.aperto !== true).map((p) => ({ t: secondi(p?.inizio), fine: secondi(p?.fine), serve: uno(p?.serve, ["vicini", "lontani"]), lato: uno(p?.lato, ["destra", "sinistra"]), nuovo: p?.nuovo_game === true, chiVicino: uno(p?.coppia_vicina, ["A", "B"]), ...(p?.sicurezza != null && Number(p.sicurezza) < 45 ? { forse: true } : {}), ...(uno(p?.vince, ["vicini", "lontani"]) ? { w: p.vince, wc: Math.max(0, Math.min(100, Math.round(Number(p.certo)) || 50)) } : {}) }))
     .filter((p) => p.t >= da - 2 && p.fine > p.t && p.fine <= a + 3 && p.fine - p.t < 180);
 }
 export function pulisceFinali(r, quanti) {
@@ -118,6 +119,9 @@ export function unisci(gruppi, pezzi = null) {
   return r.sort((a, b) => a.t - b.t);
 }
 
+// Chi vince, detto di passaggio mentre si cercano gli scambi (w, sicuro wc): vale poco preso da solo, ma sommato su tutto il game aiuta.
+// Misurato su tre set veri: sotto 60 indovina 40 volte su 75, fra 60 e 70 42 su 59, da 70 in su 28 su 33
+export const svelta = (c) => (c >= 70 ? 0.83 : c >= 60 ? 0.7 : 0.52);
 export const fiducia = (sic) => Math.min(0.95, 0.5 + Math.max(0, sic - 40) * 0.0082);
 
 // Prima di chiedere si mettono in ordine i game: si uniscono gli scambi divisi in due, si tolgono le prime palle sbagliate, si rimettono i punti che il video non fa vedere.
@@ -212,6 +216,11 @@ export function giudica(quali, m) {
     // un vincente e' della coppia che fa il punto, un errore dell'altra: se non torna il giocatore non e' affidabile
     if (p.chi != null && p.come !== "non si vede" && !p.chiCerto && p.v && coppiaDi(p.chi) !== (p.come === "vincente" ? p.v : altra(p.v))) { p.chi = null; if (p.corretto) p.come = "non si vede"; }
   });
+  // Chi ha vinto i game e' deciso. Quello che l'AI ha detto di passaggio sui singoli scambi (w) serve solo a mettere i punti nell'ordine piu' probabile dentro ogni game: non decide mai un game
+  if (punti.some((p) => p.w && !p.vince)) {
+    const x = arbitra(oss.map((o, i) => (punti[i].w && !punti[i].vince && !o.certo && !chiave.includes(i) ? { ...o, vicini: punti[i].w === "lontani" ? 1 - svelta(punti[i].wc) : svelta(punti[i].wc) } : chiave.includes(i) && punti[i].v ? { ...o, certo: punti[i].v } : o)), m.regole, part);
+    if (x && chiave.every((i) => x.passi[i]?.vince === passi[i].vince)) punti.forEach((p, i) => { if (p.v && x.passi[i] && !oss[i].certo && !chiave.includes(i)) p.v = x.passi[i].vince; });
+  }
   // quattro punti e il game e' di chi ha fatto l'ultimo: sono tutti suoi, non e' una stima
   for (const i of chiave) { if (punti[i].dubbio) continue; let k = i; while (k > 0 && stesso(passi[k - 1], passi[i])) k--; if (i - k === 3 && !passi[i].tb) for (let j = k; j <= i; j++) punti[j].stima = false; }
   return { ordine: e.stato.ordine, vicini: passi[0]?.vicini ?? "A", stato: e.stato, letti: passi.length, regola };
@@ -318,14 +327,14 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
       for (let giro = 0; aspetto().length; giro++) {
         avanza({ fase: "attesa", n: fatte(), di: finestre.length });
         const q = aspetto(), r = await sample.ritira(q.map(([t]) => lavoro.fila[t]), segnale); fermo();
-        q.forEach(([t, fin], i) => { const x = r[i]; if (!x) return; delete lavoro.fila[t]; if (x.guasto) return; try { lavoro.finestre[t] = puliscePunti(conto(x, s.trova, s.sforzo), t, fin); } catch (e) { if (e?.code !== "invalid_json") throw e; } });
+        q.forEach(([t, fin], i) => { const x = r[i]; if (!x) return; delete lavoro.fila[t]; if (x.guasto) return; try { lavoro.finestre[t] = puliscePunti(conto(x, s.trova, s.sforzo), t, fin, fin === finestre.at(-1)[1]); } catch (e) { if (e?.code !== "invalid_json") throw e; } });
         if (r.some(Boolean)) await salva();
         if (aspetto().length) { await dormi(giro < 10 ? 15000 : 40000); fermo(); }
       }
     }
     avanza({ fase: "cerca", n: fatte(), di: finestre.length });
     await inFila(finestre.filter(([t]) => !lavoro.finestre[t]), async ([t, fin]) => {
-      lavoro.finestre[t] = puliscePunti(await chiedi(domandaPunti(m, t, fin), await guarda1(t, fin), s.trova, s.sforzo, compito(t, fin)), t, fin);
+      lavoro.finestre[t] = puliscePunti(await chiedi(domandaPunti(m, t, fin), await guarda1(t, fin), s.trova, s.sforzo, compito(t, fin)), t, fin, fin === finestre.at(-1)[1]);
       avanza({ fase: "cerca", n: fatte(), di: finestre.length });
     });
     lavoro.punti = unisci(finestre.map(([t]) => lavoro.finestre[t]), finestre);

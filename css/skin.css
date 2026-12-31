@@ -132,3 +132,10 @@
 .foglio section>.lab{display:block;margin:4px 0 2px}.avv.letto .av{filter:grayscale(1);opacity:.55}.avv.letto b{font-weight:600}.avv .m{white-space:nowrap;flex:none}.avv .riga.tra{gap:10px}
 
 #prende{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1a120899}#prende span{display:flex;align-items:center;gap:12px;padding:16px 22px;border-radius:22px;background:var(--carta);font:700 17px/1.2 var(--t);box-shadow:var(--ombra)}
+
+.batte-v{display:grid;place-items:center;margin-bottom:6px}.batte-v .av{box-shadow:0 0 0 3px #ffffff40}
+
+.podio .libero{display:grid;justify-items:center;text-align:center;color:inherit;position:relative}.podio .vuoto-p{display:grid!important;place-items:center;font:800 54px/1 var(--d);color:var(--muto);opacity:.35}.podio .libero .gr{filter:grayscale(1);opacity:.55}.podio .gr small{font-size:12px;font-weight:600;line-height:1.15;opacity:.8}
+
+/* nell'armadietto il personaggio sta sempre nello stesso posto e della stessa misura, con o senza racchetta, e non finisce sotto i riquadri ai lati */
+.palco{--t:min(58px,calc((var(--palco) - 24px)/5 - 8px))}.arm-p.fermo{width:calc(100% - 2*(var(--t)*1.06 + 18px))}#app .arm-p.fermo .pg{width:100%;overflow:visible}.palco:not(.di-rac) .terra{margin-left:-118px}
