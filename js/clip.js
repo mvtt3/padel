@@ -23,9 +23,9 @@ export function precisi(id) {
   if (!haVideo(id)) return intesta("Punto per punto", `partita-${id}`) + `<main><section class="carta vuoto">${icona("video")}<p>Per rivedere gli scambi mi serve il video.</p></section>${chiedivideo(id)}</main>`;
   if (Q?.id !== id) { const G = salvo(m); Q = { id, G, no: new Set(), detti: new Map(), salvati: 0, ora: null, parte: precisione(G), meta: precisione(G) < META - 0.01 ? META : 1.01, n: quante(G, precisione(G) < META - 0.01 ? META : 0.99) }; }
   scegli(); const x = precisione(Q.G), p = Q.ora?.p, g = p && Q.G.find((y) => y.punti.includes(p));
-  if (!p) return `<div class="cl cl-fine"><div>${anello(x, "gran")}<h1>${x >= 0.985 ? "Punti sistemati" : "Molto meglio"}</h1><p>${Q.detti.size ? `Sei partito dal ${perc(Q.parte)}%. Hai visto ${Q.detti.size} clip, il resto è venuto da sé.` : "Qui non c'è altro da rivedere."}</p></div><div class="pila">${bt("Fatto", "clFine", "g largo", "ok")}${prossima(Q.G, (y) => Q.no.has(y.t)) ? bt("Continua ancora", "clAncora", "largo") : ""}</div></div>`;
+  if (!p) return `<div class="clpt cl-fine"><div>${anello(x, "gran")}<h1>${x >= 0.985 ? "Punti sistemati" : "Molto meglio"}</h1><p>${Q.detti.size ? `Sei partito dal ${perc(Q.parte)}%. Hai visto ${Q.detti.size} clip, il resto è venuto da sé.` : "Qui non c'è altro da rivedere."}</p></div><div class="pila">${bt("Fatto", "clFine", "g largo", "ok")}${prossima(Q.G, (y) => Q.no.has(y.t)) ? bt("Continua ancora", "clAncora", "largo") : ""}</div></div>`;
   const vic = g.vicini || "A", lon = vic === "A" ? "B" : "A", fatte = Q.detti.size + Q.no.size;
-  return `<div class="cl"><header class="riga tra"><button class="tondo" data-f="clFine" aria-label="Chiudi">${icona("chiudi")}</button><span class="cl-t"><b>Chi ha vinto lo scambio?</b><small>Game ${g.n}, scambio ${g.punti.indexOf(p) + 1} di ${g.punti.length}</small></span>${anello(x)}</header>
+  return `<div class="clpt"><header class="riga tra"><button class="tondo" data-f="clFine" aria-label="Chiudi">${icona("chiudi")}</button><span class="cl-t"><b>Chi ha vinto lo scambio?</b><small>Game ${g.n}, scambio ${g.punti.indexOf(p) + 1} di ${g.punti.length}</small></span>${anello(x)}</header>
   <div class="cl-v"><video id="cl-0" muted playsinline></video><video id="cl-1" muted playsinline></video><span class="cl-b"><i id="cl-p"></i></span></div>
   <div class="cl-s">${coppia(m, lon, "Oltre la rete")}${coppia(m, vic, "Vicini al telefono")}<div class="riga"><button class="chip f1" data-f="clPrima">Da prima</button><button class="chip f1" data-f="clLento" id="cl-l">Rallenta</button><button class="chip f1" data-f="clBoh">Non si capisce</button></div><span class="cl-q"><i style="width:${Math.round((100 * fatte) / Math.max(1, fatte + quante(Q.G, Math.min(Q.meta, 0.99))))}%"></i></span></div></div>`;
 }
@@ -41,7 +41,7 @@ export function dopo() {
 }
 // Si cambia solo quello che cambia: i due video restano al loro posto
 function avanti() {
-  Q.prima = 0; const da = precisione(Q.G); scegli(); const r = document.querySelector(".cl"); if (!Q.ora || !r) return app.disegna();
+  Q.prima = 0; const da = precisione(Q.G); scegli(); const r = document.querySelector(".clpt"); if (!Q.ora || !r) return app.disegna();
   const t = document.createElement("template"); t.innerHTML = precisi(Q.id); const n = t.content.firstElementChild; r.querySelector("header").replaceWith(n.querySelector("header")); r.querySelector(".cl-s").replaceWith(n.querySelector(".cl-s")); dopo(); prepara(); return da;
 }
 function prepara() { if (!Q?.ora) return; const fuori = [$("cl-0"), $("cl-1")].find((x) => x && !x.classList.contains("su")); if (!fuori) return; const x = prossima(Q.G, (y) => Q.no.has(y.t) || y === Q.ora.p); if (x) metti(fuori, x.p); }
