@@ -57,7 +57,9 @@ export class Occhio {
       for (const t of [6, 12, 3, 18, 25, 32, 40, 48, 56, 64].filter((x) => x < fine)) {
         if (vai && !vai()) break; if ((await s.vai(t, 1.1)) === false) break; const d = o.ritagli(s.v, cam, 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino, d.lontano].filter(Boolean)); for (const c of chi) c.c = addosso(tg, s.v, c); const tt = s.v.timestamp != null ? s.v.timestamp / 1e6 : t, img = Object.assign(document.createElement("canvas"), { width: Math.min(1280, s.v.videoWidth) }); img.height = Math.round((img.width * s.v.videoHeight) / s.v.videoWidth); img.getContext("2d").drawImage(s.v, 0, 0, img.width, img.height);
         const v = chi.filter((c) => !c.dietro), w = chi.filter((c) => c.dietro), intero = (c) => (c.y1 > 0.985 ? 0.6 : 1) * (c.x0 < 0.005 || c.x1 > 0.995 ? 0.5 : 1), lontani = (a) => (a.length < 2 ? 0 : Math.min(1, Math.abs(a[0].x0 + a[0].x1 - a[1].x0 - a[1].x1) / (a[0].x1 - a[0].x0 + a[1].x1 - a[1].x0)));
-        l.push({ t: tt, img, chi, voto: v.length * 2 + w.length * 2 + v.reduce((n, c) => n + c.s * intero(c), 0) + w.reduce((n, c) => n + c.s, 0) + lontani(v) + lontani(w) });
+        // chi sta oltre la rete non deve finire dietro a uno vicino: il ritaglio mostrerebbe l'altro
+        const sotto = (c) => Math.max(0, ...v.map((q) => (Math.max(0, Math.min(c.x1, q.x1) - Math.max(c.x0, q.x0)) * Math.max(0, Math.min(c.y1, q.y1) - Math.max(c.y0, q.y0))) / ((c.x1 - c.x0) * (c.y1 - c.y0) || 1)));
+        l.push({ t: tt, img, chi, voto: v.length * 2 + w.length * 2 + v.reduce((n, c) => n + c.s * intero(c), 0) + w.reduce((n, c) => n + c.s, 0) + lontani(v) + lontani(w) - 2 * w.reduce((n, c) => n + sotto(c), 0) });
         ecco?.([...l].sort((a, b) => b.voto - a.voto)); if (l.filter((x) => x.voto > 11.2).length >= 3) break;
       }
     } catch (x) { console.warn("foto", x?.message || x); } finally { o.spegni("fine"); s?.chiudi(); }

@@ -1,4 +1,7 @@
 import { CORPO_MAGLIA, foglio } from "./figura.js";
+import { G, spec, racchetta } from "./atelier.js";
+import { COMPLETI } from "./completi.js";
+import { RIQUADRI } from "./riquadri.js";
 // Il personaggio: testa di pallina, guanti, pala. Tutto disegnato qui, nessuna immagine esterna.
 export const PARTI = [
   { id: "testa", nome: "Testa" },
@@ -8,11 +11,12 @@ export const PARTI = [
   { id: "pala", nome: "Pala" },
   { id: "capo", nome: "Capo", vuota: true },
   { id: "polso", nome: "Polso", vuota: true },
+  { id: "schiena", nome: "Schiena", vuota: true },
 ];
 export const RARITA = { comune: "Comune", raro: "Raro", epico: "Epico", leggendario: "Leggendario" };
 
 const P = (id, parte, nome, rarita, dove, d) => ({ id, parte, nome, rarita, ...dove, d });
-const base = { base: true }, libero = {}, costa = (prezzo) => ({ prezzo }), pass = (livello, premium = false) => ({ livello, premium });
+const base = { base: true }, libero = { libero: true }, costa = (prezzo) => ({ prezzo }), pass = (livello, premium = false) => ({ livello, premium });
 export const PEZZI = [
   P("t-classica", "testa", "Pallina", "comune", base, { c: "#dcec3a", o: "#a9bd1c", s: "#fbfff0" }),
   P("t-arancio", "testa", "Allenamento", "comune", libero, { c: "#ff9a3d", o: "#d96f14", s: "#fff4e6" }),
@@ -86,10 +90,27 @@ export const PEZZI = [
   P("w-blu", "polso", "Polsino blu", "comune", costa(80), { c: "#1c55dc", o: "#1240ad" }),
   P("w-oro", "polso", "Polsino d'oro", "epico", costa(400), { c: "#ffd23c", o: "#c98f00" }),
 ];
+// I completi dell'atelier: un tema, un pezzo per parte. L'id del pezzo e' tema-parte
+for (const c of COMPLETI) for (const [parte, [nome, d, x]] of Object.entries(c.pezzi)) PEZZI.push({ id: `${c.id}-${parte}`, parte, nome, rarita: c.rarita, completo: c.id, d, ...x });
+// I prezzi sono quelli di PitchEye: dipendono dalla fascia e dalla parte
+export const PREZZI = { comune: { testa: 50, maglia: 50, sotto: 40, scarpe: 50, pala: 50, capo: 40, polso: 25, schiena: 40 }, raro: { testa: 70, maglia: 70, sotto: 55, scarpe: 70, pala: 70, capo: 55, polso: 35, schiena: 55 }, epico: { testa: 100, maglia: 100, sotto: 80, scarpe: 100, pala: 100, capo: 80, polso: 50, schiena: 80 }, leggendario: { testa: 150, maglia: 150, sotto: 120, scarpe: 150, pala: 150, capo: 120, polso: 75, schiena: 120 } };
+for (const p of PEZZI) { p.prima = { nome: p.nome, rarita: p.rarita, libero: !!p.libero }; p.prezzo = p.base || p.libero ? null : PREZZI[p.rarita][p.parte]; }
+for (const c of COMPLETI) c.prima = { nome: c.nome, rarita: c.rarita };
+// Quello che si e' deciso dal gestionale vale piu' di quello scritto qui: nome, fascia, prezzo, dove si trova
+let cambi = "";
+export function applica(R) {
+  const k = JSON.stringify([R?.pezzi || {}, R?.completi || {}]); if (k === cambi) return; cambi = k;
+  for (const c of COMPLETI) { const x = R?.completi?.[c.id] || {}; c.nome = x.nome || c.prima.nome; c.rarita = PREZZI[x.rarita] ? x.rarita : c.prima.rarita; }
+  for (const p of PEZZI) { const x = R?.pezzi?.[p.id] || {}; p.nome = x.nome || p.prima.nome; p.rarita = PREZZI[x.rarita] ? x.rarita : p.prima.rarita; p.via = x.via || null; p.libero = x.via ? x.via === "gratis" : p.prima.libero; p.prezzo = p.base || p.libero ? null : Number(x.prezzo) > 0 ? Number(x.prezzo) : PREZZI[p.rarita][p.parte]; }
+}
+export const completo = (id) => COMPLETI.find((c) => c.id === id);
+export const pezziDi = (id) => PEZZI.filter((p) => p.completo === id);
+export const addosso = (id, sopra = {}) => ({ ...sopra, ...Object.fromEntries(pezziDi(id).map((p) => [p.parte, p.id])) });
+export { COMPLETI };
 const PER_ID = Object.fromEntries(PEZZI.map((p) => [p.id, p]));
 export const pezzo = (id) => PER_ID[id];
 export const BASE = Object.fromEntries(PARTI.map((p) => [p.id, PEZZI.find((x) => x.parte === p.id && x.base)?.id ?? null]));
-export const gratis = (p) => p.base || (p.prezzo == null && p.livello == null);
+export const gratis = (p) => !!(p.base || p.libero);
 export const possiede = (g, p) => gratis(p) || (g.pezzi || []).includes(p.id);
 export const vestito = (g) => { const v = { ...BASE, ...(g?.skin || {}) }; for (const k in v) if (v[k] && !PER_ID[v[k]]) v[k] = BASE[k]; return v; };
 
@@ -107,9 +128,17 @@ function palla(d, u) {
     lava: `<path d="M150 210l110-40 60-90 70 60 90-70 60 100 120 30M230 540l90-60 80 50 90-40 90 60" fill="none" stroke="#ff7a1a" stroke-width="24" stroke-linejoin="round" stroke-linecap="round"/><path d="M150 210l110-40 60-90 70 60 90-70 60 100 120 30M230 540l90-60 80 50 90-40 90 60" fill="none" stroke="#ffd23c" stroke-width="8" stroke-linejoin="round"/>`,
     oro: `<path d="M262 122q50-40 120-48" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" opacity=".9"/>`,
   }[d.t] || "";
+  if (d.x || d.die || d.dav) return ricca(d, u);
   return `<g transform="translate(399 611) scale(.7) translate(-399 -611)"><clipPath id="${u}h"><path d="${PALLA}"/></clipPath><path d="${PALLA}" fill="${d.c}"/><g clip-path="url(#${u}h)"><path d="M87 326q40 210 312 214t312-214v300H87z" fill="${d.o}"/>${t}<path d="M268 262Q399 312 530 262 520 290 508 296 502 330 508 356L516 380Q530 392 538 405H494L399 424 304 405H260Q268 392 282 380L290 356Q296 330 290 296 278 290 268 262Z" fill="#000" opacity=".2"/><path d="${CUCITURE}" fill="none" stroke="${NERO}" stroke-width="44"/><path d="${CUCITURE}" fill="none" stroke="${d.s}" stroke-width="25"/></g><use href="#fg-occhi"/><path d="${PALLA}" fill="none" stroke="${NERO}" stroke-width="13"/></g>`;
 }
 
+// la testa dei completi: stessa pallina e stesso sguardo, con la pelle, le orecchie e le corna del tema
+function ricca(d, u) {
+  const base = palla({ c: d.c, o: d.o, s: d.s }, u), dentro = d.x ? `<clipPath id="${u}k"><path d="M399 215C519.400 215 617.400 301.800 617.400 411.500S519.400 609.300 399 609.300 180.600 521.100 180.600 411.500 278.600 215 399 215Z"/></clipPath>` : "";
+  // la pelle va sopra al colore e sotto a sguardo e contorno: si infila dopo il primo gruppo ritagliato
+  const i = base.indexOf('<g clip-path="url(#' + u + 'h)">'), j = base.indexOf(">", i) + 1;
+  return `${d.die || ""}${dentro}${d.x ? base.slice(0, j) + `<g transform="translate(399 611) scale(1.428571) translate(-399 -611)">${d.x}</g>` + base.slice(j) : base}${d.dav || ""}`;
+}
 function maglia(d) {
   const k = d.k;
   const t = {
@@ -120,19 +149,21 @@ function maglia(d) {
     onda: `<path d="M160 748q56-36 112 0t112 0 112 0 112 0 112 0v110H160z" fill="${k}"/><path d="M160 712q56-36 112 0t112 0 112 0 112 0 112 0" fill="none" stroke="#fff" stroke-width="11"/>`,
     fulmine: `<path d="M424 630l-74 92h44l-22 78 80-102h-48z" fill="${k}"/>`,
   }[d.t] || "";
-  return `<path d="${CORPO_MAGLIA}" fill="${d.c}"/><g clip-path="url(#fg-t)">${t}<use href="#fg-maglia-ombre"/></g><use href="#fg-maglia-bordi" style="--b:${d.b}"/>`;
+  return `<path d="${CORPO_MAGLIA}" fill="${d.c}"/><g clip-path="url(#fg-t)">${t}${d.x || ""}<use href="#fg-maglia-ombre"/></g><use href="#fg-maglia-bordi" style="--b:${d.b}"/>${d.dav || ""}`;
 }
 function sotto(d) {
+  if (d.v) return d.v;
   if (d.f !== "gonna") return `<use href="#fg-sotto" style="--c:${d.c}"/>`;
   const f = "M288 806H510L556 944Q399 994 242 944Z";
   return `<path d="${f}" fill="${d.c}"/><path d="M448 806h62l46 138q-40 16-84 22zM330 806l-22 156M399 806v168" fill="${d.o}" stroke="${d.o}" stroke-width="6" opacity=".75"/><path d="${f}" fill="none" stroke="${NERO}" stroke-width="8" stroke-linejoin="round"/>`;
 }
-const scarpa = (d) => `<g stroke="${NERO}" stroke-linejoin="round" stroke-linecap="round"><path d="M316 1094v-28c0-10 40-10 40 0v28z" fill="${d.o}" stroke-width="4.5"/><path d="M292 1078c-1 32-2 57-3 74-6 20-11 48-11 84h116c0-36-5-64-11-84-1-17-2-42-3-74-18 10-70 10-88 0z" fill="${d.c}" stroke-width="5.5"/><path d="M296 1086c-1 26-2 50-3 67-6 20-10 44-11 80h14c-1-40 0-90 4-146zM372 1088c5 50 7 96 4 145h15c-1-34-5-60-11-80-1-17-2-41-3-68z" fill="#000" fill-opacity=".22" stroke="none"/><path d="M318 1088h36v108c0 8-36 8-36 0z" fill="${d.o}" stroke="none"/><path d="M280 1212c24-22 88-22 112 0" fill="none" stroke-width="4.5"/>${[1104, 1126, 1148, 1170].map((y) => `<path d="M321 ${y}h30" stroke-width="12"/><path d="M321 ${y}h30" stroke="${d.k}" stroke-width="6.5"/>`).join("")}<path d="M281 1232h110c5 0 7 4 7 9v25c0 9-7 14-17 14h-90c-10 0-17-5-17-14v-25c0-5 2-9 7-9z" fill="#fff" stroke-width="5.5"/><path d="M281 1257h110" stroke-width="3" stroke-opacity=".3"/></g>`;
+const scarpa = (d) => d.v || `<g stroke="${NERO}" stroke-linejoin="round" stroke-linecap="round"><path d="M316 1094v-28c0-10 40-10 40 0v28z" fill="${d.o}" stroke-width="4.5"/><path d="M292 1078c-1 32-2 57-3 74-6 20-11 48-11 84h116c0-36-5-64-11-84-1-17-2-42-3-74-18 10-70 10-88 0z" fill="${d.c}" stroke-width="5.5"/><path d="M296 1086c-1 26-2 50-3 67-6 20-10 44-11 80h14c-1-40 0-90 4-146zM372 1088c5 50 7 96 4 145h15c-1-34-5-60-11-80-1-17-2-41-3-68z" fill="#000" fill-opacity=".22" stroke="none"/><path d="M318 1088h36v108c0 8-36 8-36 0z" fill="${d.o}" stroke="none"/><path d="M280 1212c24-22 88-22 112 0" fill="none" stroke-width="4.5"/>${[1104, 1126, 1148, 1170].map((y) => `<path d="M321 ${y}h30" stroke-width="12"/><path d="M321 ${y}h30" stroke="${d.k}" stroke-width="6.5"/>`).join("")}<path d="M281 1232h110c5 0 7 4 7 9v25c0 9-7 14-17 14h-90c-10 0-17-5-17-14v-25c0-5 2-9 7-9z" fill="#fff" stroke-width="5.5"/><path d="M281 1257h110" stroke-width="3" stroke-opacity=".3"/></g>`;
 const coppia = (s) => `${s}<g transform="translate(798 0) scale(-1 1)">${s}</g>`;
 const mano = `<use href="#fg-mano" transform="translate(179.17 894)"/>`;
-const polsino = (d) => `<path d="M151 852q30 6 56 14l-9 40q-26-10-56-14z" fill="${d.c}" stroke="${NERO}" stroke-width="7" stroke-linejoin="round"/><path d="M147 878q28 5 54 14" fill="none" stroke="${d.o}" stroke-width="5"/>`;
+const polsino = (d) => d.v || `<path d="M151 852q30 6 56 14l-9 40q-26-10-56-14z" fill="${d.c}" stroke="${NERO}" stroke-width="7" stroke-linejoin="round"/><path d="M147 878q28 5 54 14" fill="none" stroke="${d.o}" stroke-width="5"/>`;
 const FORME = { tonda: "M0-168c40 0 64 30 64 66 0 40-26 62-46 76l-6 20h-24l-6-20c-20-14-46-36-46-76 0-36 24-66 64-66z", goccia: "M0-178c44 0 66 32 62 72-4 36-26 60-44 80l-6 20h-24l-6-20c-18-20-40-44-44-80-4-40 18-72 62-72z", diamante: "M0-182c48 0 74 26 70 62-4 34-32 66-52 94l-6 20h-24l-6-20c-20-28-48-60-52-94-4-36 22-62 70-62z" };
 export function pala(d, u) {
+  if (d.v) return d.v;
   const f = FORME[d.f];
   const fori = [];
   for (let r = 0; r < 5; r++) for (let c = -2; c <= 2; c++) if (Math.abs(c) + Math.abs(r - 2) < 4) fori.push(`<circle cx="${c * 17}" cy="${-138 + r * 17}" r="4.4" fill="${NERO}" opacity=".72"/>`);
@@ -146,19 +177,36 @@ function capoNudo(d) {
   if (d.f === "occhiali") return `<path d="M108 128h184" stroke="${NERO}" stroke-width="12"/><path d="M136 124h58q2 46-28 48-30-2-30-48zM206 124h58q0 46-30 48-30-2-28-48z" fill="${d.c}" stroke="${NERO}" stroke-width="7"/><path d="M146 132l18 0-14 24zM216 132l18 0-14 24z" fill="${d.o}"/>`;
   return `<path d="M128 74l-6-62 40 28 38-44 38 44 40-28-6 62q-72-24-144 0z" fill="${d.c}" stroke="${NERO}" stroke-width="9" stroke-linejoin="round"/><path d="M134 66q66-20 132 0" fill="none" stroke="${d.o}" stroke-width="8"/><circle cx="200" cy="34" r="8" fill="#e23d3d" stroke="${NERO}" stroke-width="4"/>`;
 }
-const capo = (d) => `<g transform="translate(399 ${{ fascia: 376, visiera: 372, cappello: 392, occhiali: 452, corona: 396 }[d.f]}) scale(${d.f === "occhiali" ? "2.5 2.3" : "2.180 2"}) translate(-200 -146)">${fine(capoNudo(d), .5)}</g>`;
+const capo = (d) => d.v || `<g transform="translate(399 ${{ fascia: 376, visiera: 372, cappello: 392, occhiali: 452, corona: 396 }[d.f]}) scale(${d.f === "occhiali" ? "2.5 2.3" : "2.180 2"}) translate(-200 -146)">${fine(capoNudo(d), .5)}</g>`;
 
 export function personaggio(skin, { vista = "intero", classe = "", titolo = "" } = {}) {
   const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && PER_ID[v[k]].d;
-  const box = { intero: "46 146 722 1158", busto: "100 146 600 680", testa: v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
+  // cappelli alti, orecchie e mantelli chiedono un po' di spazio in piu'
+  const alto = [d("capo"), d("testa")].some((x) => x?.alto), largo = !!d("schiena");
+  const box = { intero: alto || largo ? "0 28 798 1306" : "46 146 722 1158", busto: alto || largo ? "49 40 700 793" : "100 146 600 680", testa: alto ? "119 50 560 560" : v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
   const polso = d("polso") ? polsino(d("polso")) : "";
-  const corpo = `<use href="#fg-corpo"/>${sotto(d("sotto"))}${coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${coppia(polso)}${mano}<g transform="translate(634 1004) rotate(176) scale(1.58)">${fine(pala(d("pala"), u), .55)}</g><g transform="translate(798 0) scale(-1 1)">${mano}</g>`;
+  const corpo = `${d("schiena")?.die || ""}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${d("schiena")?.dav || ""}${coppia(polso)}${mano}<g transform="translate(634 1004) rotate(176) scale(1.58)">${d("pala").v ? pala(d("pala"), u) : fine(pala(d("pala"), u), .55)}</g><g transform="translate(798 0) scale(-1 1)">${mano}</g>`;
   return `<svg class="pg ${classe}" viewBox="${box}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
 }
 export function anteprima(p) {
   const u = "a" + ++conta, d = p.d;
-  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d, u)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", occhiali: "160 370 480 180", corona: "250 160 300 190" }[d.f], () => capo(d)], polso: ["130 838 92 82", () => polsino(d)] }[p.parte];
+  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d, u)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", occhiali: "160 370 480 180", corona: "250 160 300 190" }[d.f], () => capo(d)], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => `${d.die || ""}${d.dav || ""}`] }[p.parte];
+  if (p.completo) c[0] = RIQUADRI[p.id] || "0 0 798 1328";
   return `<svg class="pz" viewBox="${c[0]}" aria-hidden="true">${c[1]()}</svg>`;
 }
 // Il marchio: la pallina da vicino, con lo sguardo di PitchEye. Lo stesso disegno fa l'icona sul telefono
 export const marchio = `<svg viewBox="0 0 512 512" aria-hidden="true"><clipPath id="mk"><circle cx="256" cy="256" r="244"/></clipPath><g clip-path="url(#mk)"><path d="M-160-160H672V672H-160z" fill="#d8ef2c"/><path d="M-160-160H672V70Q256 -46 -160 70Z" fill="#eafa7c"/><path d="M-160 672H672V390Q256 586 -160 390Z" fill="#b3cc18"/><path d="M-150 -104C26 40 56 140 56 256S26 472 -150 616" fill="none" stroke="#eafa7c" stroke-width="72" /><path d="M662 -104C486 40 456 140 456 256S486 472 662 616" fill="none" stroke="#eafa7c" stroke-width="72" /><path d="M74 152Q256 206 438 152Q428 178 410 192Q400 240 408 282L418 312Q436 330 446 347H384L256 372L128 347H66Q76 330 94 312L104 282Q112 240 102 192Q84 178 74 152Z" fill="#000" opacity=".2"/><g transform="translate(256 256) scale(1.3838) translate(-399 -341)"><use href="#fg-occhi"/></g><path d="M-150 -104C26 40 56 140 56 256S26 472 -150 616" fill="none" stroke="#141010" stroke-width="54" /><path d="M662 -104C486 40 456 140 456 256S486 472 662 616" fill="none" stroke="#141010" stroke-width="54" /><path d="M-150 -104C26 40 56 140 56 256S26 472 -150 616" fill="none" stroke="#fff" stroke-width="31" /><path d="M662 -104C486 40 456 140 456 256S486 472 662 616" fill="none" stroke="#fff" stroke-width="31" /><path d="M-150 -104C26 40 56 140 56 256S26 472 -150 616" fill="none" stroke="#d5d8dc" stroke-width="8" transform="translate(-11 0)"/><path d="M662 -104C486 40 456 140 456 256S486 472 662 616" fill="none" stroke="#d5d8dc" stroke-width="8" transform="translate(11 0)"/></g><circle cx="256" cy="256" r="244" fill="none" stroke="#141010" stroke-width="22"/></svg>`;
+
+// ---------- i disegni che si fanno solo quando servono ----------
+// Con centinaia di pezzi disegnarli tutti insieme blocca i telefoni lenti: qui c'e' il posto, il disegno arriva quando sta per vedersi
+const pronti = new Map(), fai = (k) => { if (!pronti.has(k)) { if (pronti.size > 160) pronti.clear(); const [t, id] = k.split(":"); pronti.set(k, t === "c" ? personaggio(addosso(id)) : anteprima(PER_ID[id])); } return pronti.get(k); };
+export const pigro = (p) => `<span class="pgr" data-pg="p:${p.id}" role="presentation"></span>`;
+export const pigroC = (id) => `<span class="pgr" data-pg="c:${id}" role="presentation"></span>`;
+const riempi = (x) => { x.innerHTML = fai(x.dataset.pg); x.removeAttribute("data-pg"); };
+let guarda = null;
+export function disegnaPigri(r = document) {
+  const l = r.querySelectorAll("[data-pg]"); if (!l.length) return; if (!globalThis.IntersectionObserver) return l.forEach(riempi);
+  guarda ??= new IntersectionObserver((v) => v.forEach((x) => { if (x.isIntersecting) { guarda.unobserve(x.target); if (x.target.dataset.pg) riempi(x.target); } }), { rootMargin: "260px 120px" });
+  // quelli gia' visibili si fanno subito, senza lampi bianchi
+  let n = 0; for (const x of l) { const b = x.getBoundingClientRect(); if (b.top < innerHeight + 40 && b.bottom > -40 && b.left < innerWidth && b.right > 0 && n++ < 24) riempi(x); else guarda.observe(x); }
+}

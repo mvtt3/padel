@@ -32,30 +32,32 @@ function petto(px, b) {
   for (let y = b[1] + h * 0.2; y < b[1] + h * 0.45; y += Math.max(1, h * 0.03)) for (let x = b[0] + w * 0.32; x < b[0] + w * 0.68; x += Math.max(1, w * 0.05)) { const i = 4 * (Math.round(y) * N + Math.round(x)); if (i < 0 || i + 2 >= px.length || x < 0 || x >= N) continue; for (let k = 0; k < 3; k++) l[k].push(px[i + k]); }
   return l.map((a) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0);
 }
+// Nella striscia oltre la rete finisce anche il busto di chi sta vicino: se un riquadro e' quasi tutto dentro a uno vicino, e' lui, non un avversario
+const suo = (q, vicini) => vicini.some((v) => { const w = Math.min(q[2], v[2]) - Math.max(q[0], v[0]), h = Math.min(q[3], v[3]) - Math.max(q[1], v[1]); return w > 0 && h > 0 && w * h > 0.6 * (q[2] - q[0]) * (q[3] - q[1]); });
 // Un fotogramma: i due vicini e i due lontani, in decimetri, col colore della maglia. geo = come sono stati ritagliati
 async function guarda({ vicino, lontano, geo, cam, W, H }) {
-  const trovati = [], metti = (b, px, bb) => {
+  const trovati = [], vicini = [], metti = (b, px, bb) => {
     const u = (b[0] + b[2]) / 2; let p = aTerra(cam, u, b[3], W, H);
     if (b[3] > H - 4) { const q = aTerra(cam, u, b[1], W, H, 1.75); if (q && q[1] > -0.8 && q[1] < 8 && Math.abs(cam.z - 1.75) > 0.25) p = q; else p = p && [p[0], Math.max(0.3, Math.min(p[1], 2.5))]; }
     if (!p || p[0] < -0.4 || p[0] > 10.4 || p[1] < -0.8 || p[1] > 20.3) return; trovati.push({ x: p[0], y: p[1], s: b[4], u, c: petto(px, bb), fuori: b[3] > H - 4 });
   };
-  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k, b[4]]; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (q[3] > H - 4 || (p && p[1] < 10)) metti(q, vicino, b); }
+  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k, b[4]]; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (q[3] > H - 4 || (p && p[1] < 10)) { vicini.push(q); metti(q, vicino, b); } }
   const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0; L.push([[b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0, b[4]], b]); }
-  const tenuti = []; for (const [q, b] of L) { if (tenuti.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0]))) continue; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (p && p[1] >= 10) { tenuti.push(q); metti(q, lontano, b); } }
+  const tenuti = []; for (const [q, b] of L) { if (suo(q, vicini) || tenuti.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0]))) continue; const p = aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H); if (p && p[1] >= 10) { tenuti.push(q); metti(q, lontano, b); } }
   const due = (l) => l.sort((a, b) => b.s - a.s).slice(0, 2);
   return [...due(trovati.filter((p) => p.y < 10)), ...due(trovati.filter((p) => p.y >= 10))].map((p) => [Math.round(Math.max(0, Math.min(10, p.x)) * 10), Math.round(Math.max(0, Math.min(20, p.y)) * 10), (p.c[0] >> 4) * 256 + (p.c[1] >> 4) * 16 + (p.c[2] >> 4)]);
 }
 // La foto per dire chi gioca: dove sono i quattro giocatori e che colore hanno addosso. In percento, cosi' vale a ogni misura
 async function foto({ vicino, lontano, geo, cam, W, H, kv }) {
-  const T = [], metti = (q, px, b, dietro) => T.push({ x0: q[0] / W, y0: q[1] / H, x1: q[2] / W, y1: q[3] / H, dietro, s: b[4], c: petto(px, b) });
+  const T = [], vicini = [], metti = (q, px, b, dietro) => T.push({ x0: q[0] / W, y0: q[1] / H, x1: q[2] / W, y1: q[3] / H, dietro, s: b[4], c: petto(px, b) });
   if (!cam) { // senza le righe si prendono i due piu' grandi, che sono dalla parte del telefono
     const l = (await persone(vicino, 0.35)).map((b) => [[b[0] / kv, b[1] / kv, b[2] / kv, b[3] / kv], b]).sort((a, b) => b[0][3] - b[0][1] - (a[0][3] - a[0][1])), alto = l[0] ? l[0][0][3] - l[0][0][1] : 0;
     for (const [q, b] of l.slice(0, 2)) if (alto > H * 0.16 && q[3] - q[1] > alto * 0.45) metti(q, vicino, b, false);
     return T;
   }
   const y = (q) => aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H), dentro = (p, a, b) => p && p[0] > -0.5 && p[0] < 10.5 && p[1] >= a && p[1] < b;
-  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k]; if (q[3] > H - 4 || dentro(y(q), -1, 10)) metti(q, vicino, b, false); }
-  const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0, q = [b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0]; if (L.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0])) || !dentro(y(q), 10, 20.6)) continue; L.push(q); metti(q, lontano, b, true); }
+  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k]; if (q[3] > H - 4 || dentro(y(q), -1, 10)) { vicini.push(q); metti(q, vicino, b, false); } }
+  const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0, q = [b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0]; if (suo(q, vicini) || L.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0])) || !dentro(y(q), 10, 20.6)) continue; L.push(q); metti(q, lontano, b, true); }
   return [false, true].flatMap((d) => T.filter((t) => t.dietro === d).sort((a, b) => b.s - a.s).slice(0, 2).sort((a, b) => a.x0 - b.x0));
 }
 self.onmessage = async ({ data: d }) => {

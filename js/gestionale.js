@@ -5,12 +5,13 @@ import * as Mn from "./mano.js";
 import { Sorgente, mmss } from "./video.js";
 import { V, J, ricette, ricetta, ricettaDi, nomeRicetta, lavora, riprendi, durataTot, haVideo } from "./motore.js";
 import { S, gio, partita, nomiDi, conf, salvaConf, capo, videoDi, quota, PIANI, salvaLega, salvaVerifica, eliminaLega } from "./dati.js";
+import * as Gs from "./gestskin.js";
 import { casa } from "./store.js";
 import { condividi } from "./telefono.js";
 import { chiedivideo, riproduttore } from "./carica.js";
 import { e, bt, icona, num, marchio, avatar, quando, durata, barra } from "./ui.js";
 
-let app; export const collega = (a) => { app = a; };
+let app; export const collega = (a) => { app = a; Gs.collega(a); };
 const P = { lettura: "app", ricetta: "sonnet", sforzo: "medium", minuti: 0, clip: null };
 export const SET = 35 * 60; // un set amatoriale, per i conti
 const laRicetta = () => ricette().find((r) => r.id === P.ricetta) || ricette()[0];
@@ -49,7 +50,7 @@ export function simula(c, prezzo, set) {
 }
 
 // ---------- cornice ----------
-const VOCI = [["", "Riepilogo", "pannello"], ["partite", "Verifiche", "verifica"], ["modelli", "Modelli", "percento"], ["spesa", "Spesa", "euro"], ["leghe", "Leghe", "gruppo"], ["impostazioni", "Impostazioni", "regola"]];
+const VOCI = [["", "Riepilogo", "pannello"], ["partite", "Verifiche", "verifica"], ["modelli", "Modelli", "percento"], ["spesa", "Spesa", "euro"], ["leghe", "Leghe", "gruppo"], ["skin", "Skin", "gruccia"], ["impostazioni", "Impostazioni", "regola"]];
 const daVerificare = () => S.tutti.partite.filter((m) => videoDi(m).length && m.stato !== "analisi" && !Mn.verificaDi(m.id).finita).sort((a, b) => b.quando - a.quando);
 function striscia() {
   if (!J.id || !J.prova) return "";
@@ -58,7 +59,7 @@ function striscia() {
 export function gestionale(resto) {
   if (!capo()) return `<main style="padding-top:20vh"><div class="carta vuoto">${icona("lucchetto")}<h2>Riservato</h2><p>Questa parte è per chi gestisce PitchEye Padel.</p>${S.store.diventaCapo ? `<div class="riga" style="width:min(340px,100%)"><input id="g-codice" type="text" autocomplete="off" autocapitalize="characters" placeholder="Codice del gestionale" aria-label="Codice del gestionale">${bt("Entra", "gCodice", "v")}</div>` : ""}<a class="bt v" href="#home">Vai all'app</a></div></main>`;
   const [v = "", ...r] = (resto || "").split("-"), id = r.join("-"), n = daVerificare().length;
-  const vista = { "": riepilogo, partite, partita: unaPartita, verifica, modelli, spesa, leghe, impostazioni }[v] || riepilogo, att = { partita: "partite", verifica: "partite" }[v] || v;
+  const vista = { "": riepilogo, partite, partita: unaPartita, verifica, modelli, spesa, leghe, skin: Gs.skin, impostazioni }[v] || riepilogo, att = { partita: "partite", verifica: "partite" }[v] || v;
   return `<div class="gest"><aside><div class="marchio">${marchio}<span>PitchEye Padel<br><small style="font:500 13px var(--t);opacity:.75">Gestionale</small></span></div>${VOCI.map(([k, t, i]) => `<a href="#gestionale${k ? `-${k}` : ""}" class="${att === k ? "on" : ""}" ${att === k ? 'aria-current="page"' : ""}>${icona(i)}${t}${k === "partite" && n ? `<span class="et oro">${n}</span>` : ""}</a>`).join("")}<a href="#home">${icona("telefono")}Apri l'app</a></aside><main>${striscia()}${vista(id)}</main></div>`;
 }
 const nomi = (m) => `${nomiDi(m, "A").map(e).join(" e ")} contro ${nomiDi(m, "B").map(e).join(" e ")}`;
@@ -137,6 +138,7 @@ function impostazioni() {
 
 const numero = (el) => { const x = Number(String(el.value).replace(",", ".")); return Number.isFinite(x) && x >= 0 ? x : 0; };
 export const cambi = {
+  ...Gs.cambi,
   gProva(k, el) { P[k] = k === "minuti" ? Number(el.value) : el.value; app.disegna(); },
   async gConto(k, el) { await salvaConf({ conto: { ...conf().conto, [k]: numero(el) } }); const x = document.getElementById("conto"); if (x) x.innerHTML = esito(); },
   async gConf(k, el) { await salvaConf({ [k]: numero(el) }); app.nota("Salvato"); },
@@ -144,6 +146,7 @@ export const cambi = {
   async gPiano(id, el) { await salvaLega({ ...S.tutti.leghe.find((l) => l.id === id), piano: el.value }); app.disegna(); app.nota("Piano cambiato"); },
 };
 export const azioni = {
+  ...Gs.azioni,
   gElimina(id) { const l = S.tutti.leghe.find((x) => x.id === id), g = S.tutti.giocatori.filter((x) => x.lega === id).length, p = S.tutti.partite.filter((x) => x.lega === id).length; app.foglio(`<h2>Eliminare ${e(l.nome)}?</h2><p>${id === S.mio.lega ? "<b>È la lega dove sei tu adesso.</b> " : ""}Spariscono ${g === 1 ? "un giocatore" : `${g} giocatori`} e ${p === 1 ? "una partita" : `${p} partite`}, per tutti. Non si torna indietro.</p><div class="riga">${bt("Tienila", "chiudi", "f1")}${bt("Sì, elimina", `gEliminaSi:${id}`, "r f1", "cestino")}</div>`); },
   async gEliminaSi(id) { const l = S.tutti.leghe.find((x) => x.id === id); await eliminaLega(l); app.chiudi(); app.disegna(); app.nota(`${l.nome} eliminata`); },
   async gInvito() { const c = await S.store.invitoCapo(); app.foglio(`<div class="riga tra"><h2>Codice per il gestionale</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><p>Chi lo riceve apre <b style="overflow-wrap:anywhere">${e(casa)}#gestionale</b> e lo scrive. Vale una volta sola, per un giorno.</p><div class="cod" aria-label="Codice ${c}">${[...c].map((x) => `<span>${x}</span>`).join("")}</div>${bt("Manda il codice", `gInvitoManda:${c}`, "v largo", "condividi")}`); },
