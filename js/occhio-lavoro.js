@@ -56,9 +56,13 @@ async function foto({ vicino, lontano, geo, cam, W, H, kv }) {
     return T;
   }
   const y = (q) => aTerra(cam, (q[0] + q[2]) / 2, q[3], W, H), dentro = (p, a, b) => p && p[0] > -0.5 && p[0] < 10.5 && p[1] >= a && p[1] < b;
-  for (const b of await persone(vicino, 0.3)) { const k = geo.kv, q = [b[0] / k, b[1] / k, b[2] / k, b[3] / k]; if (q[3] > H - 4 || dentro(y(q), -1, 10)) { vicini.push(q); metti(q, vicino, b, false); } }
-  const L = []; for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0, q = [b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0]; if (suo(q, vicini) || L.some((t) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0])) || !dentro(y(q), 10, 20.6)) continue; L.push(q); metti(q, lontano, b, true); }
-  return [false, true].flatMap((d) => T.filter((t) => t.dietro === d).sort((a, b) => b.s - a.s).slice(0, 2).sort((a, b) => a.x0 - b.x0));
+  const V = [], z = geo.kv; for (const b of await persone(vicino, 0.2)) { const q = [b[0] / z, b[1] / z, b[2] / z, b[3] / z]; if (b[4] >= 0.3 && (q[3] > H - 4 || dentro(y(q), -1, 10))) { vicini.push(q); metti(q, vicino, b, false); } else V.push([q, b]); }
+  // Oltre la rete ci sono anche gli spettatori dietro il vetro, e la rete copre i piedi di chi gioca: si danno tutti, col punto a terra. Chi gioca lo decide occhio.js guardando chi si muove
+  const F = [], doppio = (q) => F.find(({ q: t }) => Math.abs(t[0] + t[2] - q[0] - q[2]) < 0.5 * (t[2] - t[0] + q[2] - q[0]));
+  for (const b of await persone(lontano, 0.25)) { const sotto = (b[1] + b[3]) / 2 > geo.meta, y0 = sotto ? geo.meta : 0, x0 = sotto ? geo.x1 : geo.x0, q = [b[0] / geo.kl + x0, Math.max(0, b[1] - y0) / geo.kl + geo.y0, b[2] / geo.kl + x0, Math.min(geo.alta, b[3] - y0) / geo.kl + geo.y0]; if (!suo(q, vicini) && !doppio(q)) F.push({ q, px: lontano, b }); }
+  for (const [q, b] of V) { if (suo(q, vicini)) continue; const d = doppio(q); if (!d) F.push({ q, px: vicino, b }); else if (q[3] > d.q[3]) d.q = [d.q[0], d.q[1], d.q[2], q[3]]; }
+  const forse = F.map(({ q, px, b }) => ({ q, px, b, p: y(q) })).filter(({ p }) => p && p[0] > -1.2 && p[0] < 11.2 && p[1] >= 10 && p[1] < 24.5).map(({ q, px, b, p }) => ({ x0: q[0] / W, y0: q[1] / H, x1: q[2] / W, y1: q[3] / H, dietro: true, s: b[4], c: petto(px, b), p }));
+  return [...T.sort((a, b) => b.s - a.s).slice(0, 2).sort((a, b) => a.x0 - b.x0), ...forse];
 }
 self.onmessage = async ({ data: d }) => {
   try {

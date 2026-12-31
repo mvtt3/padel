@@ -54,16 +54,16 @@ export class Occhio {
     const o = new Occhio(), l = []; let s = null;
     try {
       s = await Sorgente.apri(p.file, p); await o.apri(); const fine = Math.min(p.durata - 1, entro), tc = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }), tg = tc.getContext("2d", { willReadFrequently: true });
-      for (const t of [6, 12, 3, 18, 25, 32, 40, 48, 56, 64].filter((x) => x < fine)) {
+      const TEMPI = [6, 12, 3, 18, 25, 32, 40, 48, 56, 64, 9, 15, 21, 28, 36, 44, 52, 60, 1, 34, 23, 46, 30, 58].filter((x) => x < fine);
+      for (const [n, t] of TEMPI.entries()) {
         if (vai && !vai()) break; if ((await s.vai(t, 1.1)) === false) break; const d = o.ritagli(s.v, cam, 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino, d.lontano].filter(Boolean)); for (const c of chi) c.c = addosso(tg, s.v, c); const tt = s.v.timestamp != null ? s.v.timestamp / 1e6 : t, img = Object.assign(document.createElement("canvas"), { width: Math.min(1280, s.v.videoWidth) }); img.height = Math.round((img.width * s.v.videoHeight) / s.v.videoWidth); img.getContext("2d").drawImage(s.v, 0, 0, img.width, img.height);
-        const v = chi.filter((c) => !c.dietro), w = chi.filter((c) => c.dietro), intero = (c) => (c.y1 > 0.985 ? 0.6 : 1) * (c.x0 < 0.005 || c.x1 > 0.995 ? 0.5 : 1), lontani = (a) => (a.length < 2 ? 0 : Math.min(1, Math.abs(a[0].x0 + a[0].x1 - a[1].x0 - a[1].x1) / (a[0].x1 - a[0].x0 + a[1].x1 - a[1].x0)));
-        // chi sta oltre la rete non deve finire dietro a uno vicino: il ritaglio mostrerebbe l'altro
-        const sotto = (c) => Math.max(0, ...v.map((q) => (Math.max(0, Math.min(c.x1, q.x1) - Math.max(c.x0, q.x0)) * Math.max(0, Math.min(c.y1, q.y1) - Math.max(c.y0, q.y0))) / ((c.x1 - c.x0) * (c.y1 - c.y0) || 1)));
-        l.push({ t: tt, img, chi, voto: v.length * 2 + w.length * 2 + v.reduce((n, c) => n + c.s * intero(c), 0) + w.reduce((n, c) => n + c.s, 0) + lontani(v) + lontani(w) - 2 * w.reduce((n, c) => n + sotto(c), 0) });
-        ecco?.([...l].sort((a, b) => b.voto - a.voto)); if (l.filter((x) => x.voto > 11.2).length >= 3) break;
+        if (l.some((f) => Math.abs(f.t - tt) < 0.4)) continue; l.push({ t: tt, img, tutti: chi }); quattro(l);
+        if (l.length > 5) ecco?.(ordina(l)); const pieni = l.filter((x) => x.chi.length >= 4); if (n >= 5 && pieni.filter((x) => x.voto > 11).length >= 4) break;
       }
+      // le foto occupano memoria: si tengono le migliori
+      for (const f of ordina(l).slice(8)) { if (f.presa) continue; f.img.width = f.img.height = 0; f.via = true; }
     } catch (x) { console.warn("foto", x?.message || x); } finally { o.spegni("fine"); s?.chiudi(); }
-    return l.sort((a, b) => b.voto - a.voto);
+    return ordina(l);
   }
   // Chiamato a ogni fotogramma gia' aperto per l'analisi
   spia(t, v, quale) {
@@ -81,6 +81,20 @@ export class Occhio {
   }
   async finito(volte = 40) { for (let i = 0; this.occupato && i < volte; i++) await new Promise((ok) => setTimeout(ok, 100)); }
 }
+const ordina = (l) => l.filter((f) => !f.via).sort((a, b) => (b.chi.length >= 4) - (a.chi.length >= 4) || b.voto - a.voto);
+const insieme = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w <= 0 || h <= 0 ? 0 : (w * h) / ((a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - w * h); };
+// Chi gioca e chi guarda: gli spettatori dietro il vetro stanno fermi, da una foto all'altra sono sempre li'. Chi e' di sicuro in campo resta comunque
+export function quattro(l) {
+  for (const f of l) {
+    const v = f.tutti.filter((c) => !c.dietro), forse = f.tutti.filter((c) => c.dietro), altre = l.filter((g) => g !== f);
+    const dietro = forse.map((c) => { const y = c.p?.[1] ?? 15, x = c.p?.[0] ?? 5, fuori = Math.max(0, -0.4 - x, x - 10.4); let k = c.s - fuori * 0.5; if (y > 19.4) { if (altre.length < 3) k -= y > 20.6 ? 9 : 0.1; else { const fermo = altre.filter((g) => g.tutti.some((d) => d.dietro && insieme(c, d) > 0.5)).length / altre.length; k -= fermo >= 0.3 ? 9 : fermo * 1.5 + Math.max(0, y - 20.6) * 0.05; } } return [k, c]; }).filter(([k]) => k > 0.1).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, c]) => c).sort((a, b) => a.x0 - b.x0);
+    f.chi = [...v, ...dietro]; const intero = (c) => (c.y1 > 0.985 ? 0.6 : 1) * (c.x0 < 0.005 || c.x1 > 0.995 ? 0.5 : 1), lontani = (a) => (a.length < 2 ? 0 : Math.min(1, Math.abs(a[0].x0 + a[0].x1 - a[1].x0 - a[1].x1) / (a[0].x1 - a[0].x0 + a[1].x1 - a[1].x0)));
+    // chi sta oltre la rete non deve finire dietro a uno vicino: il ritaglio mostrerebbe l'altro
+    const sotto = (c) => Math.max(0, ...v.map((q) => (Math.max(0, Math.min(c.x1, q.x1) - Math.max(c.x0, q.x0)) * Math.max(0, Math.min(c.y1, q.y1) - Math.max(c.y0, q.y0))) / ((c.x1 - c.x0) * (c.y1 - c.y0) || 1)));
+    f.voto = v.length * 2 + dietro.length * 2 + v.reduce((n, c) => n + c.s * intero(c), 0) + dietro.reduce((n, c) => n + c.s, 0) + lontani(v) + lontani(dietro) - 2 * dietro.reduce((n, c) => n + sotto(c), 0);
+  }
+  return l;
+}
 // Il colore della maglia preso dal video intero: il petto, e tra i colori che ci sono il piu' presente
 function addosso(g, v, q) {
   const W = v.videoWidth, H = v.videoHeight, w = (q.x1 - q.x0) * W, h = (q.y1 - q.y0) * H, l = Math.min(w, h * 0.42), cx = ((q.x0 + q.x1) / 2) * W;
@@ -90,6 +104,8 @@ function addosso(g, v, q) {
   for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - c0[0]) + Math.abs(d[i + 1] - c0[1]) + Math.abs(d[i + 2] - c0[2]) < 75) vicini.push(i);
   return [0, 1, 2].map((j) => Math.round(vicini.reduce((t, i) => t + d[i + j], 0) / vicini.length));
 }
+// Lo stesso, su una foto gia' presa
+export function coloreDi(img, q) { const c = Object.assign(document.createElement("canvas"), { width: 26, height: 26 }); const g = c.getContext("2d", { willReadFrequently: true }); Object.defineProperties(img, { videoWidth: { value: img.width, configurable: true }, videoHeight: { value: img.height, configurable: true } }); return addosso(g, img, q); }
 // Le linee si vedono abbastanza da fidarsi dei metri
 export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.voci.nastro > 0.5 && c.voci.sinistra + c.voci.destra > 0.15 && c.voto > 2.9;
 // Il ritaglio della meta' lontana: larga e bassa, si taglia in due pezzi messi uno sopra l'altro cosi' i giocatori restano grandi
