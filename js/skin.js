@@ -1,15 +1,18 @@
 import { CORPO_MAGLIA, foglio } from "./figura.js";
-import { G, spec, racchetta } from "./atelier.js";
+import { N, G, g as gp, cer, cuo, ret, t as tr, p as pi, spec, racchetta } from "./atelier.js";
 import { COMPLETI } from "./completi.js";
 import { RIQUADRI } from "./riquadri.js";
+import { RACCHETTE } from "./racchette.js";
 // Il personaggio: testa di pallina, guanti, pala. Tutto disegnato qui, nessuna immagine esterna.
 export const PARTI = [
   { id: "testa", nome: "Testa" },
+  { id: "pelle", nome: "Pelle" },
   { id: "maglia", nome: "Maglia" },
   { id: "sotto", nome: "Sotto" },
   { id: "scarpe", nome: "Scarpe" },
-  { id: "pala", nome: "Pala" },
+  { id: "pala", nome: "Racchetta", piu: "Racchette", vuota: true },
   { id: "capo", nome: "Capo", vuota: true },
+  { id: "viso", nome: "Viso", vuota: true },
   { id: "polso", nome: "Polso", vuota: true },
   { id: "schiena", nome: "Schiena", vuota: true },
 ];
@@ -74,33 +77,54 @@ export const PEZZI = [
   P("p-lime", "pala", "Carbonio lime", "epico", costa(460), { f: "goccia", c: "#c6e01e", o: "#8aa10b", k: "#17191f", t: "carbonio" }),
   P("p-fuoco", "pala", "Fuoco", "leggendario", costa(800), { f: "diamante", c: "#e23d3d", o: "#a32323", k: "#ffd23c", t: "sole" }),
 
-  P("k-fascia", "capo", "Fascia bianca", "comune", libero, { f: "fascia", c: "#ffffff", o: "#d5dae4" }),
+  P("k-fascia", "capo", "Fascia", "comune", libero, { f: "fascia", c: "#ffffff", o: "#d5dae4" }),
   P("k-cappello", "capo", "Cappellino al contrario", "comune", libero, { f: "cappello", c: "#17191f", o: "#050608" }),
   P("k-fasciar", "capo", "Fascia rossa", "raro", pass(2), { f: "fascia", c: "#e23d3d", o: "#a32323" }),
   P("k-visiera", "capo", "Visiera", "raro", costa(240), { f: "visiera", c: "#1c55dc", o: "#1240ad" }),
-  P("k-occhiali", "capo", "Occhiali da sole", "epico", pass(16, true), { f: "occhiali", c: "#17191f", o: "#3f7be8" }),
+  P("k-occhiali", "viso", "Occhiali da sole", "epico", pass(16, true), { f: "occhiali", c: "#17191f", o: "#3f7be8" }),
   P("k-corona", "capo", "Corona", "leggendario", costa(800), { f: "corona", c: "#ffd23c", o: "#c98f00" }),
   P("k-fasciab", "capo", "Fascia blu", "comune", costa(100), { f: "fascia", c: "#1c55dc", o: "#1240ad" }),
   P("k-cappellol", "capo", "Cappellino lime", "raro", costa(220), { f: "cappello", c: "#c6e01e", o: "#8aa10b" }),
-  P("k-specchio", "capo", "Occhiali a specchio", "epico", costa(450), { f: "occhiali", c: "#e2571a", o: "#ffd23c" }),
+  P("k-specchio", "viso", "Occhiali a specchio", "epico", costa(450), { f: "occhiali", c: "#e2571a", o: "#ffd23c" }),
 
-  P("w-bianco", "polso", "Polsino bianco", "comune", libero, { c: "#ffffff", o: "#d5dae4" }),
+  P("w-bianco", "polso", "Polsino", "comune", libero, { c: "#ffffff", o: "#d5dae4" }),
   P("w-lime", "polso", "Polsino lime", "comune", pass(1), { c: "#dcec3a", o: "#a9bd1c" }),
   P("w-rosso", "polso", "Polsino rosso", "comune", costa(100), { c: "#e23d3d", o: "#a32323" }),
   P("w-blu", "polso", "Polsino blu", "comune", costa(80), { c: "#1c55dc", o: "#1240ad" }),
   P("w-oro", "polso", "Polsino d'oro", "epico", costa(400), { c: "#ffd23c", o: "#c98f00" }),
+  P("b-pelle", "pelle", "La tua pelle", "comune", base, { c: "#ffffff" }),
+  P("b-corallo", "pelle", "Corallo", "comune", costa(1), { c: "#ff9f9a" }),
+  P("b-aliena", "pelle", "Aliena", "raro", costa(1), { c: "#8fe37a" }),
+  P("b-ghiaccio", "pelle", "Di ghiaccio", "raro", costa(1), { c: "#a9e6ff" }),
+  P("b-oro", "pelle", "Dorata", "epico", costa(1), { c: "#ffcf4a" }),
+  P("b-notte", "pelle", "Mezzanotte", "epico", costa(1), { c: "#4a4fa8" }),
+
+  P("v-tondi", "viso", "Occhiali tondi", "comune", libero, { v: `${tr("M181 418Q230 396 292 430M617 418Q568 396 506 430", N, 14)}${tr("M377 430Q399 416 421 430", N, 14)}${pi(cer(334, 442, 50), "#dff6ff", 0.45)}${pi(cer(464, 442, 50), "#dff6ff", 0.45)}${tr(cer(334, 442, 50), N, 17)}${tr(cer(464, 442, 50), N, 17)}${tr(cer(334, 442, 50), "#ffd23c", 6)}${tr(cer(464, 442, 50), "#ffd23c", 6)}` }),
+  P("v-cerotto", "viso", "Cerotto", "comune", costa(1), { v: `<g transform="translate(505 535) rotate(-24)">${gp(ret(-52, -19, 104, 38, 18), "#f3c79a", pi(ret(-18, -19, 36, 38), "#e2a873"), { w: 7 })}${[-8, 8].map((x) => [-7, 7].map((y) => pi(cer(x, y, 3), "#a86f3e")).join("")).join("")}</g>` }),
+  P("v-baffi", "viso", "Baffoni", "raro", costa(1), { v: gp("M399 516Q360 494 322 512Q296 526 262 506Q268 560 322 562Q372 562 399 536Q426 562 476 562Q530 560 536 506Q502 526 476 512Q438 494 399 516Z", "#5a3217", tr("M330 530Q352 520 376 532M468 530Q446 520 422 532", "#8a5128", 7), { w: 9, dx: 9, dy: 8 }) }),
+  P("v-gioco", "viso", "Occhiali da gioco", "raro", costa(1), { v: `${tr("M182 420Q220 410 262 418M616 420Q578 410 536 418", N, 34)}${tr("M186 420Q222 411 262 418M612 420Q576 411 536 418", "#c6e01e", 18)}${G("M262 396Q399 366 536 396Q548 470 486 496Q430 508 399 470Q368 508 312 496Q250 470 262 396Z", "#bfeaff", pi("M280 400L350 384L306 492L272 470Z", "#fff", 0.55), { w: 15, om: 0 })}${tr("M262 396Q399 366 536 396Q548 470 486 496Q430 508 399 470Q368 508 312 496Q250 470 262 396Z", "#c6e01e", 6)}` }),
+  P("v-cuori", "viso", "Occhiali a cuore", "epico", costa(1), { v: `${tr("M181 420Q226 404 276 428M617 420Q572 404 522 428M385 436H413", N, 15)}${gp(cuo(330, 440, 58), "#ff4f7a", pi("M282 404L316 396L300 470Z", "#fff", 0.4), { w: 12 })}${gp(cuo(468, 440, 58), "#ff4f7a", pi("M420 404L454 396L438 470Z", "#fff", 0.4), { w: 12 })}` }),
 ];
+// Come in PitchEye, certi pezzi si colorano: cinque tinte, il pezzo ricorda la sua (skin.tinte)
+const TINTE = {
+  "b-pelle": ["#ffffff", "#f8d8ba", "#dca36b", "#925a37", "#54331f"], "k-fascia": ["#ffffff", "#c6e01e", "#ff8a2c", "#ff8fc0", "#2a2d36"], "k-cappello": ["#17191f", "#ffffff", "#1f8f86", "#ff8a2c", "#7a4fe0"], "w-bianco": ["#ffffff", "#ff8a2c", "#ff8fc0", "#18b3c7", "#2a2d36"],
+  "s-gonna": ["#1c55dc", "#2a2d36", "#ff8a2c", "#ff8fc0", "#1f8f86"], "c-bianche": ["#ffffff", "#ffd23c", "#ff8a2c", "#ff8fc0", "#8fe3c0"], "p-tonda": ["#e23d3d", "#ff8a2c", "#3fae4a", "#7a4fe0", "#ffffff"], "p-goccia": ["#1c55dc", "#e23d3d", "#c6e01e", "#ff8a2c", "#2a2d36"],
+};
+for (const p of PEZZI) if (TINTE[p.id]) p.tinte = TINTE[p.id];
+const scuro = (c, k = 0.74) => `#${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
+const colora = (p, c) => { if (!c || !p.tinte?.includes(c) || c === p.d.c) return p.d; return { ...p.d, c, o: scuro(c), ...(p.d.k && c === "#ffffff" ? { k: p.d.c } : {}) }; };
+for (const [id, nome, rarita, d] of RACCHETTE) PEZZI.push({ id, parte: "pala", nome, rarita, prezzo: 1, d });
 // I completi dell'atelier: un tema, un pezzo per parte. L'id del pezzo e' tema-parte
 for (const c of COMPLETI) for (const [parte, [nome, d, x]] of Object.entries(c.pezzi)) PEZZI.push({ id: `${c.id}-${parte}`, parte, nome, rarita: c.rarita, completo: c.id, d, ...x });
 // I prezzi sono quelli di PitchEye: dipendono dalla fascia e dalla parte
-export const PREZZI = { comune: { testa: 50, maglia: 50, sotto: 40, scarpe: 50, pala: 50, capo: 40, polso: 25, schiena: 40 }, raro: { testa: 70, maglia: 70, sotto: 55, scarpe: 70, pala: 70, capo: 55, polso: 35, schiena: 55 }, epico: { testa: 100, maglia: 100, sotto: 80, scarpe: 100, pala: 100, capo: 80, polso: 50, schiena: 80 }, leggendario: { testa: 150, maglia: 150, sotto: 120, scarpe: 150, pala: 150, capo: 120, polso: 75, schiena: 120 } };
+export const PREZZI = { comune: { testa: 50, pelle: 30, viso: 30, maglia: 50, sotto: 40, scarpe: 50, pala: 50, capo: 40, polso: 25, schiena: 40 }, raro: { testa: 70, pelle: 40, viso: 45, maglia: 70, sotto: 55, scarpe: 70, pala: 70, capo: 55, polso: 35, schiena: 55 }, epico: { testa: 100, pelle: 60, viso: 60, maglia: 100, sotto: 80, scarpe: 100, pala: 100, capo: 80, polso: 50, schiena: 80 }, leggendario: { testa: 150, pelle: 90, viso: 90, maglia: 150, sotto: 120, scarpe: 150, pala: 150, capo: 120, polso: 75, schiena: 120 } };
 for (const p of PEZZI) { p.prima = { nome: p.nome, rarita: p.rarita, libero: !!p.libero }; p.prezzo = p.base || p.libero ? null : PREZZI[p.rarita][p.parte]; }
 for (const c of COMPLETI) c.prima = { nome: c.nome, rarita: c.rarita };
 // Quello che si e' deciso dal gestionale vale piu' di quello scritto qui: nome, fascia, prezzo, dove si trova
 let cambi = "";
 export function applica(R) {
   const k = JSON.stringify([R?.pezzi || {}, R?.completi || {}]); if (k === cambi) return; cambi = k;
-  for (const c of COMPLETI) { const x = R?.completi?.[c.id] || {}; c.nome = x.nome || c.prima.nome; c.rarita = PREZZI[x.rarita] ? x.rarita : c.prima.rarita; }
+  for (const c of COMPLETI) { const x = R?.completi?.[c.id] || {}; c.nome = x.nome || c.prima.nome; c.rarita = PREZZI[x.rarita] ? x.rarita : c.prima.rarita; c.sconto = x.sconto >= 0 ? Number(x.sconto) : undefined; }
   for (const p of PEZZI) { const x = R?.pezzi?.[p.id] || {}; p.nome = x.nome || p.prima.nome; p.rarita = PREZZI[x.rarita] ? x.rarita : p.prima.rarita; p.via = x.via || null; p.libero = x.via ? x.via === "gratis" : p.prima.libero; p.prezzo = p.base || p.libero ? null : Number(x.prezzo) > 0 ? Number(x.prezzo) : PREZZI[p.rarita][p.parte]; }
 }
 export const completo = (id) => COMPLETI.find((c) => c.id === id);
@@ -112,7 +136,8 @@ export const pezzo = (id) => PER_ID[id];
 export const BASE = Object.fromEntries(PARTI.map((p) => [p.id, PEZZI.find((x) => x.parte === p.id && x.base)?.id ?? null]));
 export const gratis = (p) => !!(p.base || p.libero);
 export const possiede = (g, p) => gratis(p) || (g.pezzi || []).includes(p.id);
-export const vestito = (g) => { const v = { ...BASE, ...(g?.skin || {}) }; for (const k in v) if (v[k] && !PER_ID[v[k]]) v[k] = BASE[k]; return v; };
+// Cosa ha addosso davvero: i pezzi che non esistono piu' tornano quelli di base, gli occhiali di una volta passano dal capo al viso
+export const vestito = (g) => { const v = { ...BASE, ...(g?.skin || {}) }, t = v.tinte || {}; delete v.tinte; if (PER_ID[v.capo]?.parte === "viso") { v.viso = v.capo; v.capo = null; } for (const k in v) if (v[k] === undefined || (v[k] && !PER_ID[v[k]])) v[k] = BASE[k] ?? null; v.tinte = t; return v; };
 
 const NERO = "#141010";
 let conta = 0;
@@ -161,14 +186,16 @@ const scarpa = (d) => d.v || `<g stroke="${NERO}" stroke-linejoin="round" stroke
 const coppia = (s) => `${s}<g transform="translate(798 0) scale(-1 1)">${s}</g>`;
 const mano = `<use href="#fg-mano" transform="translate(179.17 894)"/>`;
 const polsino = (d) => d.v || `<path d="M151 852q30 6 56 14l-9 40q-26-10-56-14z" fill="${d.c}" stroke="${NERO}" stroke-width="7" stroke-linejoin="round"/><path d="M147 878q28 5 54 14" fill="none" stroke="${d.o}" stroke-width="5"/>`;
-const FORME = { tonda: "M0-168c40 0 64 30 64 66 0 40-26 62-46 76l-6 20h-24l-6-20c-20-14-46-36-46-76 0-36 24-66 64-66z", goccia: "M0-178c44 0 66 32 62 72-4 36-26 60-44 80l-6 20h-24l-6-20c-18-20-40-44-44-80-4-40 18-72 62-72z", diamante: "M0-182c48 0 74 26 70 62-4 34-32 66-52 94l-6 20h-24l-6-20c-20-28-48-60-52-94-4-36 22-62 70-62z" };
-export function pala(d, u) {
+export function pala(d) {
   if (d.v) return d.v;
-  const f = FORME[d.f];
-  const fori = [];
-  for (let r = 0; r < 5; r++) for (let c = -2; c <= 2; c++) if (Math.abs(c) + Math.abs(r - 2) < 4) fori.push(`<circle cx="${c * 17}" cy="${-138 + r * 17}" r="4.4" fill="${NERO}" opacity=".72"/>`);
-  const t = { carbonio: Array.from({ length: 16 }, (_, i) => `<path d="M${-120 + i * 16}-190l120 190" stroke="#565d6c" stroke-width="5"/>`).join(""), legno: `<path d="M-60-140q60-16 120 0M-64-104q64-16 128 0M-56-66q56-14 112 0" fill="none" stroke="${d.k}" stroke-width="5" opacity=".6"/>`, sole: Array.from({ length: 12 }, (_, i) => `<path d="M0-104l-8-110h16z" fill="${d.k}" transform="rotate(${i * 30} 0 -104)"/>`).join("") }[d.t] || `<path d="M-90-60L90-150v-36L-90-96z" fill="${d.k}" opacity=".9"/>`;
-  return `<clipPath id="${u}p"><path d="${f}"/></clipPath><path d="M-9-8h18v58q-9 6-18 0z" fill="#2a2d36" stroke="${NERO}" stroke-width="7"/><path d="${f}" fill="${d.c}"/><g clip-path="url(#${u}p)">${t}<path d="M34-190q50 80-30 190h70v-190z" fill="${d.o}" opacity=".45"/></g>${fori.join("")}<path d="${f}" fill="none" stroke="${NERO}" stroke-width="9" stroke-linejoin="round"/><path d="M0-10l-10-14h20z" fill="${NERO}"/>`;
+  const t = { carbonio: Array.from({ length: 18 }, (_, i) => `<path d="M${-130 + i * 16}-210l120 200" stroke="#565d6c" stroke-width="5"/>`).join(""), legno: `<path d="M-66-150q66-16 132 0M-70-112q70-16 140 0M-60-72q60-14 120 0" fill="none" stroke="${d.k}" stroke-width="5" opacity=".6"/>`, sole: Array.from({ length: 12 }, (_, i) => `<path d="M0-112l-9-120h18z" fill="${d.k}" transform="rotate(${i * 30} 0 -112)"/>`).join("") }[d.t] || `<path d="M-90-66L90-160v-36L-90-102z" fill="${d.k}" opacity=".92"/>`;
+  return racchetta(d.f, d.c, t, { m: "#2a2d36", m2: d.k === d.c ? "#fff" : d.t ? d.c : d.k });
+}
+// La mano chiusa sul manico: dietro il palmo, poi la racchetta, davanti il pollice e quattro dita che la stringono. Il pomolo spunta sotto, del colore del manico
+const DITO = [[-52, 66, 38], [-17, 70, 38], [18, 66, 37], [51, 54, 33]];
+function impugna(d) {
+  const P = "var(--p,#fff)", o = { w: 8, lu: 0, om: 0.19 }, v = pala(d), m = d.m || v.match(/fill="(#[0-9a-f]{3,6})"/i)?.[1] || "#2a2d36";
+  return `<g transform="translate(652 980) rotate(10)">${G("M-44-84C8-90 40-52 40-2C40 52 4 84-42 84C-92 84-118 46-118 2C-118-46-92-80-44-84Z", P, "", { ...o, dx: -20, dy: 12 })}${G("M-21 0H21V94Q21 106 9 106H-9Q-21 106-21 94Z", m, "", { w: 8, dx: 9, dy: 8, lu: 0.2 })}<g transform="translate(0 -83) scale(1.95)">${v}</g>${DITO.map(([y, x, h]) => G(ret(-38, y, x + 38, h, h / 2), P, "", { ...o, dx: -7, dy: 9 })).reverse().join("")}${G("M-104-18Q-104-66-58-80Q-20-90 22-88Q44-86 43-68Q41-50 18-50Q-14-51-34-42Q-52-32-54-8Q-60 14-82 12Q-102 8-104-18Z", P, "", { ...o, dx: -6, dy: 9 })}</g>`;
 }
 function capoNudo(d) {
   if (d.f === "fascia") return `<path d="M103 116q97-44 194 0l4 24q-101-42-202 0z" fill="${d.c}" stroke="${NERO}" stroke-width="8" stroke-linejoin="round"/><path d="M296 122l34-14M298 134l32 10" stroke="${NERO}" stroke-width="15" stroke-linecap="round"/><path d="M296 122l34-14M298 134l32 10" stroke="${d.c}" stroke-width="7" stroke-linecap="round"/>`;
@@ -180,18 +207,18 @@ function capoNudo(d) {
 const capo = (d) => d.v || `<g transform="translate(399 ${{ fascia: 376, visiera: 372, cappello: 392, occhiali: 452, corona: 396 }[d.f]}) scale(${d.f === "occhiali" ? "2.5 2.3" : "2.180 2"}) translate(-200 -146)">${fine(capoNudo(d), .5)}</g>`;
 
 export function personaggio(skin, { vista = "intero", classe = "", titolo = "" } = {}) {
-  const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && PER_ID[v[k]].d;
+  const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && colora(PER_ID[v[k]], v.tinte[v[k]]);
   // cappelli alti, orecchie e mantelli chiedono un po' di spazio in piu'
   const alto = [d("capo"), d("testa")].some((x) => x?.alto), largo = !!d("schiena");
-  const box = { intero: alto || largo ? "0 28 798 1306" : "46 146 722 1158", busto: alto || largo ? "49 40 700 793" : "100 146 600 680", testa: alto ? "119 50 560 560" : v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
+  const box = { intero: d("pala") ? (alto || largo ? "0 28 918 1306" : "46 146 846 1158") : alto || largo ? "0 28 798 1306" : "46 146 722 1158", busto: alto || largo ? "49 40 700 793" : "100 146 600 680", testa: alto ? "119 50 560 560" : v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
   const polso = d("polso") ? polsino(d("polso")) : "";
-  const corpo = `${d("schiena")?.die || ""}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${d("schiena")?.dav || ""}${coppia(polso)}${mano}<g transform="translate(634 1004) rotate(176) scale(1.58)">${d("pala").v ? pala(d("pala"), u) : fine(pala(d("pala"), u), .55)}</g><g transform="translate(798 0) scale(-1 1)">${mano}</g>`;
-  return `<svg class="pg ${classe}" viewBox="${box}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
+  const corpo = `${d("schiena")?.die || ""}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${d("schiena")?.dav || ""}${coppia(polso)}${mano}${d("pala") ? impugna(d("pala")) : `<g transform="translate(798 0) scale(-1 1)">${mano}</g>`}`;
+  return `<svg class="pg ${classe}" viewBox="${box}" style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
 }
-export function anteprima(p) {
-  const u = "a" + ++conta, d = p.d;
-  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d, u)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", occhiali: "160 370 480 180", corona: "250 160 300 190" }[d.f], () => capo(d)], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => `${d.die || ""}${d.dav || ""}`] }[p.parte];
-  if (p.completo) c[0] = RIQUADRI[p.id] || "0 0 798 1328";
+export function anteprima(p, tinta) {
+  const u = "a" + ++conta, d = colora(p, tinta);
+  const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", corona: "250 160 300 190" }[d.f], () => capo(d)], viso: [d.f ? "160 370 480 180" : { "v-cerotto": "430 460 150 150", "v-baffi": "240 440 318 174" }[p.id] || "160 340 478 190", () => capo(d)], pelle: ["70 556 658 512", () => `<g style="--p:${d.c}"><use href="#fg-corpo"/>${coppia(mano)}</g>`], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => `${d.die || ""}${d.dav || ""}`] }[p.parte];
+  if (p.completo) c[0] = RIQUADRI[p.id] || "0 0 798 1328"; else if (p.parte === "pala") c[0] = d.v ? "-108 -224 216 286" : "-104 -210 208 272";
   return `<svg class="pz" viewBox="${c[0]}" aria-hidden="true">${c[1]()}</svg>`;
 }
 // Il marchio: la pallina da vicino, con lo sguardo di PitchEye. Lo stesso disegno fa l'icona sul telefono

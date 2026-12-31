@@ -67,6 +67,6 @@ export const colletto = (c, x = "") => G("M246 574Q399 664 552 574L574 616Q399 7
 export const polso = (c, x = "", h = 44) => G(`M150 ${896 - h}Q182 ${890 - h} 210 ${902 - h}L202 902Q176 890 142 896Z`, c, x, { w: 7, dx: 6, dy: 5 }); // sinistro
 // i fori della pala
 export const fori = (c = N, y = -104, r = 4.6) => { let s = ""; for (let a = 0; a < 5; a++) for (let b = -2; b <= 2; b++) if (Math.abs(b) + Math.abs(a - 2) < 4) s += p(cer(b * 17, y - 34 + a * 17, r), c, 0.75); return s; };
-export const manico = (c = "#2a2d36", c2 = "#fff") => g("M-11-12h22v62q-11 8-22 0z", c, t("M-14 4L14 14M-14 20L14 30M-14 36L14 46", c2, 4), { w: 6, dx: 5, dy: 3 });
+export const manico = (c = "#2a2d36", c2 = "#fff") => g("M-11-32h22v82q-11 8-22 0z", c, t("M-14 4L14 14M-14 20L14 30M-14 36L14 46", c2, 4), { w: 6, dx: 5, dy: 3 });
 export const PALE = { tonda: "M0-184c46 0 72 34 72 74 0 44-30 70-52 86l-6 18h-28l-6-18c-22-16-52-42-52-86 0-40 26-74 72-74z", goccia: "M0-196c50 0 74 36 70 80-4 40-30 66-50 88l-6 22h-28l-6-22c-20-22-46-48-50-88-4-44 20-80 70-80z", diamante: "M0-200c54 0 82 28 78 68-4 38-36 72-58 104l-6 22h-28l-6-22c-22-32-54-66-58-104-4-40 24-68 78-68z" };
 export const racchetta = (f, c, x = "", { m = "#2a2d36", m2 = "#fff", buchi = true, y = -112, sopra = "" } = {}) => manico(m, m2) + G(PALE[f] || f, c, x, { w: 6, dx: 9, dy: -7 }) + (buchi ? fori(N, y) : "") + sopra;

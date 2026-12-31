@@ -247,19 +247,22 @@ export function livelloPass(punti) {
   while (l < PASS.livelli && punti >= puntiPer(l + 1)) l++;
   return { livello: l, dentro: punti - puntiPer(l), costo: l < PASS.livelli ? PASS.costo(l + 1) : 0 };
 }
-const giornoDi = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 // Come su PitchEye il pass conta quanto ci sei, non quanto vinci: chi gioca lo stesso giorno prende gli stessi punti
-export function puntiPass(c, stagione) {
-  const giorni = {}, settimane = {};
-  let tot = 0;
+// x2 = quando si sono attivati i bonus: ognuno raddoppia la prima giornata giocata da quel giorno in poi
+const mezzanotte = (ms) => new Date(ms).setHours(0, 0, 0, 0);
+export function giornatePass(c, stagione, x2 = []) {
+  const giorni = new Map(), settimane = {};
   for (const x of c?.partite || []) {
     if (x.m.quando < stagione.da || x.m.quando > stagione.a) continue;
-    const g = giornoDi(x.m.quando), w = lunedi(x.m.quando);
-    if (!(g in giorni)) { settimane[w] = (settimane[w] || 0) + 1; giorni[g] = settimane[w] > PASS.giorni ? PASS.tetto : 0; if (settimane[w] <= PASS.giorni) tot += PASS.giorno + (settimane[w] === 1 ? PASS.prima : 0); }
-    if (++giorni[g] <= PASS.tetto) tot += PASS.partita;
+    const g = mezzanotte(x.m.quando), w = lunedi(x.m.quando);
+    if (!giorni.has(g)) { settimane[w] = (settimane[w] || 0) + 1; const piena = settimane[w] > PASS.giorni; giorni.set(g, { n: piena ? PASS.tetto : 0, punti: piena ? 0 : PASS.giorno + (settimane[w] === 1 ? PASS.prima : 0) }); }
+    const q = giorni.get(g); if (++q.n <= PASS.tetto) q.punti += PASS.partita;
   }
-  return tot;
+  const date = [...giorni.keys()].sort((a, b) => a - b); let attesa = null;
+  for (const t of [...x2].sort((a, b) => a - b)) { const g = date.find((d) => d >= mezzanotte(t) && !giorni.get(d).doppia); if (g != null) giorni.get(g).doppia = true; else if (t >= stagione.da && t <= stagione.a) attesa = t; }
+  return { giorni, attesa };
 }
+export const puntiPass = (c, stagione, x2) => [...giornatePass(c, stagione, x2).giorni.values()].reduce((n, q) => n + q.punti * (q.doppia ? 2 : 1), 0);
 export function stagione(ora = Date.now()) {
   const d = new Date(ora), t = Math.floor(d.getMonth() / 3), a = d.getFullYear();
   const nomi = ["Inverno indoor", "Primavera sul vetro", "Estate por tres", "Autunno di rete"];

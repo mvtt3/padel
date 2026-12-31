@@ -132,7 +132,7 @@ export async function pubblica(m) {
     testi[id] = `${esito(g)} ${t.risultato}, voto ${t.giocatori[g].voto.toFixed(1).replace(".", ",")}${t.mvp === g ? ". MVP della partita" : ""}`;
     const pm = Object.fromEntries(St.medaglie(prima[id]).map((x) => [x.id, x.livello]));
     const nuove = St.medaglie(dopo[id]).filter((x) => x.livello > pm[x.id]).map((x) => `${x.nome} ${St.LIVELLI[x.livello]}`);
-    const l0 = St.livelloPass(St.puntiPass(prima[id], st)).livello, l1 = St.livelloPass(St.puntiPass(dopo[id], st)).livello;
+    const l0 = St.livelloPass(St.puntiPass(prima[id], st, gio(id)?.x2)).livello, l1 = St.livelloPass(St.puntiPass(dopo[id], st, gio(id)?.x2)).livello;
     const r = [...(l1 > l0 ? [`Pass al livello ${l1}`] : []), ...nuove.slice(0, 3), ...(nuove.length > 3 ? [`altre ${nuove.length - 3} badge`] : [])];
     if (r.length) novita[id] = r.join(", ");
   });
@@ -142,8 +142,8 @@ export async function pubblica(m) {
 
 // ---------- pass, sfide, negozio ----------
 export function passDi(g, st = St.stagione()) {
-  const punti = St.puntiPass(car()[g.id], st);
-  return { st, punti, ...St.livelloPass(punti), premium: !!g.premium?.[st.id] };
+  const punti = St.puntiPass(car()[g.id], st, g.x2);
+  return { st, punti, ...St.livelloPass(punti), premium: !!g.premium?.[st.id], doppi: g.doppi || 0, attivo: St.giornatePass(car()[g.id], st, g.x2).attesa };
 }
 // Le regole di pass e shop stanno in vetrina.js: qui si aggiunge solo quello che si e' deciso dal gestionale
 export const decisi = () => { const R = conf().skin; applica(R); return R; };
@@ -158,6 +158,7 @@ export function riscatta(g, lista) {
   const n = { ...g, riscattati: [...(g.riscattati || [])], pezzi: [...(g.pezzi || [])], gettoni: g.gettoni || 0, usciti: { ...g.usciti } }, presi = [];
   for (const { k, premio } of lista) {
     if (n.riscattati.includes(k)) continue; n.riscattati.push(k);
+    if (premio.doppio) { n.doppi = (n.doppi || 0) + 1; presi.push({ doppio: true }); continue; }
     let { pezzo: p, gettoni } = premio, sorpresa = false;
     if (premio.sorpresa) { const liberi = Ve.sorprese().filter((x) => !n.pezzi.includes(x.id)); p = liberi[Math.floor(Math.random() * liberi.length)]; if (!p) gettoni = DOPPIONE; n.usciti[k] = p?.id || "gettoni"; sorpresa = true; }
     // il pezzo della pista che hai gia' (dalla stagione prima o dallo shop) diventa gettoni
@@ -166,6 +167,8 @@ export function riscatta(g, lista) {
   }
   return presi.length ? Promise.resolve(salvaGiocatore(n)).then(() => presi) : Promise.resolve([]);
 }
+// Il bonus x2 si accende quando si va a giocare: la prima giornata da adesso in poi vale il doppio
+export const attivaDoppio = (g) => (g.doppi > 0 && !passDi(g).attivo ? salvaGiocatore({ ...g, doppi: g.doppi - 1, x2: [...(g.x2 || []), Date.now()] }) : null);
 // A stagione finita i premi non ritirati restano li' ancora un mese
 export function passVecchi(g) { const st = St.stagione(), prima = St.stagione(st.da - 1); return Date.now() - st.da < 30 * 864e5 && prima.id !== st.id ? pronti(g, passDi(g, prima)) : []; }
 export const passPronti = (g) => [...pronti(g, passDi(g)), ...passVecchi(g)];
