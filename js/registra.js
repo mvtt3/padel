@@ -103,7 +103,7 @@ async function cerca() {
     const v = $("cam-v"); if (!v?.videoWidth || document.hidden || v.videoHeight > v.videoWidth) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
     const H = Math.round((W * v.videoHeight) / v.videoWidth / 2) * 2; if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; g = tela.getContext("2d", { willReadFrequently: true }); cam = null; }
     g.drawImage(v, 0, 0, W, H); const b = g.getImageData(0, 0, W, H).data.buffer, r = await chiede({ W, H, buf: b, cam }, b); if (R !== mio || mio.stato !== "guardo") break;
-    if (mio.roll > 6) { cam = null; mio.righe = null; disegna(sagoma(W, H), true); dico("sistema", "Raddrizza il telefono"); }
+    if (mio.roll > 8) { cam = null; mio.righe = null; disegna(sagoma(W, H), true); dico("sistema", "Raddrizza il telefono"); }
     else if (cam && r) { if (r.tiene) perse = 0; else if (++perse > 1) { cam = null; perse = 0; } }
     else if (r) { mio.righe = r.righe; disegna(r.righe || sagoma(W, H), !r.righe); if (r.stato === "ok") cam = r.cam; // Non lo trova: prima si aspetta un attimo, poi si dice come metterlo. Un consiglio preciso appena dato resta qualche secondo
       if (r.stato !== "cerco") { no = 0; visto = Date.now(); dico(r.stato, r.dice); } else if (++no > 2 && Date.now() - visto > 4000) dico("sistema", no > 30 ? "Se vedi tutto il campo, parti pure" : r.dice); else if (!visto) dico("cerco", "Cerco il campo"); }

@@ -121,7 +121,7 @@ export function unisci(gruppi, pezzi = null) {
 
 // Chi vince, detto di passaggio mentre si cercano gli scambi (w, sicuro wc): vale poco preso da solo, ma sommato su tutto il game aiuta.
 // Misurato su tre set veri: sotto 60 indovina 40 volte su 75, fra 60 e 70 42 su 59, da 70 in su 28 su 33
-export const svelta = (c) => (c >= 70 ? 0.83 : c >= 60 ? 0.7 : 0.52);
+export const svelta = (c) => (c >= 65 ? 0.78 : c >= 60 ? 0.66 : 0.54);
 export const fiducia = (sic) => Math.min(0.95, 0.5 + Math.max(0, sic - 40) * 0.0082);
 
 // Prima di chiedere si mettono in ordine i game: si uniscono gli scambi divisi in due, si tolgono le prime palle sbagliate, si rimettono i punti che il video non fa vedere.

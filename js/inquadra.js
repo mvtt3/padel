@@ -1,7 +1,7 @@
 // Mentre si mette il telefono: il campo si vede tutto o no, e cosa fare per sistemarlo. Una frase alla volta, la piu' importante.
 import { proietta, buona, SERV, RETE, LUNGO, LARGO } from "./campo.js";
 const FRASI = {
-  cerco: "Porta il campo sulle linee tratteggiate", buio: "C'è poca luce, accendi i fari del campo",
+  cerco: "Inquadra il campo più o meno così", buio: "C'è poca luce, accendi i fari del campo",
   storto: "Raddrizza il telefono", stretto: "Non ci sta tutto: più indietro o 0,5x", sinistra: "Gira un po' a sinistra", destra: "Gira un po' a destra", alza: "Alza un po' l'inquadratura", abbassa: "Abbassa un po' l'inquadratura",
   basso: "Va bene. Più in alto è ancora meglio", ok: "Perfetto, lascialo così",
 };
@@ -13,7 +13,7 @@ export function giudica(c, W, H, luce = 99) {
   if (!c || !buona(c)) return dico("cerco", "cerco");
   const p = (x, y, z) => proietta(c, x, y, z, W, H), a = p(0, RETE, 0.5), b = p(LARGO, RETE, 0.5), m = p(5, SERV, 0), f = p(5, LUNGO, 3); if (!a || !b || !m || !f) return dico("cerco", "cerco");
   const sx = a[0] / W, dx = b[0] / W, serv = dentro(c, W, H, [0, SERV, 0], [LARGO, SERV, 0]);
-  if (Math.abs(c.storto) > 0.085) return dico("sistema", "storto");
+  if (Math.abs(c.storto) > 0.11) return dico("sistema", "storto");
   if (sx < 0.015 || dx > 0.985) return dico("sistema", dx - sx > 0.86 ? "stretto" : sx < 0.015 ? "sinistra" : "destra");
   if (f[1] < -0.06 * H) return dico("sistema", "alza");
   if (m[1] > 0.97 * H) return dico("sistema", "abbassa");

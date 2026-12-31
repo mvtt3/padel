@@ -39,7 +39,8 @@ const leggi = (R, W, H, x, y, vert) => { x = Math.round(x); y = Math.round(y); i
 // rgb = pixel del campo vuoto, 3 byte ciascuno. Restituisce la camera e quanto e' sicura (0-1), o null
 // svelto = solo il primo giro: serve mentre si inquadra dal vivo
 export function trovaCampo(rgb, W, H, svelto = false) {
-  const R = mappe(rgb, W, H), a = cercaCampo(rgb, W, H, R, false); if (svelto || (a && buona(a))) return a;
+  const R = mappe(rgb, W, H), a = cercaCampo(rgb, W, H, R, false); if (a && buona(a)) return a;
+  const s = cercaCampo(rgb, W, H, R, false, true); if (s && buona(s)) return s; if (svelto) return a; // telefono messo storto, fino a una decina di gradi
   const b = cercaCampo(rgb, W, H, R, true); return b && buona(b) && b.voto > 3.3 && b.voci.servizio > 0.85 ? b : a; // non si e' trovato al primo giro: si guarda piu' fitto, ma ci si crede solo se torna tutto
 }
 // Il campo e' stato trovato davvero? Servono la linea del servizio, quella centrale, il nastro della rete e almeno una sponda
@@ -48,12 +49,14 @@ export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.vo
 export const regge = (c, rgb, W, H) => { const { o, v } = mappe(rgb, W, H), x = punteggio(c, o, v, rgb, W, H, true); return x.servizio > 0.6 && x.centro > 0.6 && x.nastro > 0.45 && x.tot > (c.voto ?? 3) * 0.78; };
 // La posizione del telefono in quel momento: di solito una sola, se si e' spostato ce n'e' una per ogni pezzo di video
 export const camAl = (c, t) => c?.parti?.find(([a, b]) => t >= a && t < b)?.[2] || c;
-function cercaCampo(rgb, W, H, { o, v }, fitto) {
+function cercaCampo(rgb, W, H, { o, v }, fitto, storto = false) {
   // il nastro della rete e' sottile: da vicino si vede, ma basta mancarlo di poco e sembra che non ci sia. Al secondo giro prima lo si cerca ingrossato, poi si lima su quello vero
   const og = fitto ? grosse(o, W, H, 7) : o;
   // 1. la linea del servizio: la riga bianca lunga piu' in basso
   const righe = [];
-  for (let l = Math.round(H * 0.42); l < H * 0.97; l += 2) for (let r = Math.max(H * 0.42, l - H * 0.12); r < Math.min(H * 0.97, l + H * 0.12); r += 2) {
+  const pende = storto ? 0.27 : 0.12, su = storto ? 0.34 : 0.42, giu = storto ? 1.04 : 0.97;
+  for (let l = Math.round(H * su); l < H * giu; l += 2) for (let r = Math.max(H * su, l - H * pende); r < Math.min(H * giu, l + H * pende); r += 2) {
+    if (storto && (Math.abs(l - r) < H * 0.07 || l + r < H * 0.84 || l + r > H * 1.94)) continue;
     let s = 0, n = 0; for (let k = 0; k <= 60; k++) { const x = W * (0.08 + (0.84 * k) / 60), q = leggi(o, W, H, x, l + ((x / W - 0.08) / 0.84) * (r - l)); if (q != null) { s += q; n++; } }
     if (n > 40) righe.push([s / n, l, r]);
   }

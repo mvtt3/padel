@@ -376,7 +376,7 @@ html,body{overscroll-behavior-y:contain}
 @media(min-width:900px){.testata{border-radius:34px;margin:24px 24px 22px}.testata .figura-p{right:8%}}
 .doti{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}.doti>div{display:grid;gap:8px;font-weight:600;font-size:15px}.doti b{font-size:19px}
 .forma{display:flex;gap:7px}.forma a{flex:1;height:40px;border-radius:22px;display:grid;place-items:center;font-weight:800;text-decoration:none;color:var(--muto);background:var(--rialzo)}.forma a.v{background:var(--campo);color:var(--pi)}
-@media(max-width:340px){.testata .figura-p{right:18px}.testata .pupo .pg{height:158px;width:99px}.testata .ovr b{font-size:112px}.doti{gap:14px}.forma{gap:4px}}
+@media(max-width:340px){.testata .figura-p{right:18px}.testata .ovr{top:-22px}.testata .pupo .pg{height:158px;width:99px}.testata .ovr b{font-size:112px}.doti{gap:14px}.forma{gap:4px}}
 
 /* quello che non si vede sta fermo, e sui telefoni lenti le decorazioni non si muovono */
 .fuori,.fuori *,.fuori::before,.fuori::after{animation-play-state:paused!important}

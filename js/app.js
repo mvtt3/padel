@@ -25,6 +25,8 @@ import * as Gr from "./grafici.js";
 import * as Mu from "./muovi.js";
 import * as Or from "./organizza.js";
 import * as Rg from "./registra.js";
+import * as Cl from "./clip.js";
+import * as Ru from "./ruote.js";
 import * as No from "./notifiche.js";
 import * as Bd from "./badge.js";
 import * as Gu from "./guida.js";
@@ -140,7 +142,7 @@ function puntiVista(m, t) {
     const p = G[0], u = G.at(-1), v = u.evento.game, altra = v === "A" ? "B" : "A", n = (c) => G.filter((x) => x.vince === c).length, ap = !t.stimati || PV.has(`${m.id}${k}`), detti = G.map((x, i) => [x, i]).filter(([x]) => !x.stima && x.chi != null), lungo = Math.max(...G.map(dura));
     return `<section class="carta gioco"><div class="giochi"><span><h3>${p.tb ? "Tie-break" : `Game ${p.game[0] + p.game[1] + 1}`}${t.stato.set.length > 1 || p.set > 1 ? `, set ${p.set}` : ""}</h3>${p.tb ? "" : `<span class="m">${p.battitore != null ? `Batte ${e(gio(m.giocatori[p.battitore]).nome)}` : mieiQui ? (p.serve === mieiQui ? "Battete voi" : "Battono loro") : ""}</span>`}</span>${v ? `<span class="gv ${v.toLowerCase()}">${U.coppiaVolti(m, v)}<b class="n">${n(v)}-${n(altra)}</b></span>` : ""}</div>${ap ? G.map(riga).join("") : detti.map(([x, i]) => riga(x, i)).join("")}${t.stimati ? `<div class="riga tra gioco-p"><span class="m">${ap ? "Tocca uno scambio" : `${G.length} scambi, il più lungo ${lungo} s`}</span><button class="chip" data-f="apriGioco:${m.id}${k}" aria-expanded="${ap}">${ap ? "Chiudi" : mia ? "Rivedi" : "Vedi"}</button></div>` : ""}</section>`;
   }).join("");
-  return `${t.stimati ? `<div class="carta riga"><i class="bollo" style="--sf:var(--ok2);--ink:var(--ok)">${icona("ok")}</i><span class="f1"><b>Ho contato ${t.passi.length} scambi</b><small>${mia ? "Rivederli è facoltativo" : "Uno per uno, game per game"}</small></span></div>` : mia ? `<p class="m">Tocca un punto per rivederlo o correggerlo.</p>` : ""}${h}${mia ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
+  return `${t.stimati ? `<div class="carta riga"><i class="bollo" style="--sf:var(--ok2);--ink:var(--ok)">${icona("ok")}</i><span class="f1"><b>Ho contato ${t.passi.length} scambi</b><small>${mia ? "Rivederli è facoltativo" : "Uno per uno, game per game"}</small></span></div>${Cl.invito(m)}` : mia ? `<p class="m">Tocca un punto per rivederlo o correggerlo.</p>` : ""}${h}${mia ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
 }
 import { chiamata } from "./regole.js";
 const chiamaBreve = (s) => { const c = chiamata(s); return c.startsWith("Vantaggio") ? "Vantaggio" : c === "Punto de oro" || c === "Star point" ? "40-40" : c; };
@@ -191,7 +193,7 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra, precisi: Cl.precisi };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -215,7 +217,7 @@ function contaSu() {
 function disegna() {
   decisi();
   const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY;
-  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); Gr.dopo(); K.disegnaPigri(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
+  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); Cl.dopo(); M.attacca(); Ex.dopo(); Gr.dopo(); K.disegnaPigri(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
   S.store?.guarda?.(v === "gestionale" && S.store.capo === true);
   if (v === "gestionale") { document.title = "PitchEye Padel, gestionale"; return pezzi(Ge.gestionale(id), true); }
   const inv = v === "unisciti" ? legaDaCodice(id || "") : null, l = lega();
@@ -228,7 +230,7 @@ function disegna() {
   let h; try { h = f(id); } catch (x) { console.error(x); h = null; }
   h ??= intesta("Non trovata", "home") + `<main><div class="carta vuoto"><p>Questa pagina non c'è più.</p><a class="bt v" href="#home">Torna alla home</a></div></main>`;
   const att = ["progressi", "numeri", "grafici", "grafico", "consigli"].includes(v) ? (daSolo() ? "progressi" : "profilo") : v === "classifica" && daSolo() ? "progressi" : SOTTO[v] || (VISTE[v] ? v : "home"), pil = U.pillola();
-  if (v === "armadietto" || (v === "carica" && U.pieno())) return pezzi(h, false, null);
+  if (v === "armadietto" || (v === "carica" && U.pieno()) || (v === "precisi" && h.startsWith(`<div class="cl`))) return pezzi(h, false, null);
   pezzi(`<div id="pil" style="display:flex;justify-content:center;padding:${pil ? "8px 16px 0" : "0"}">${pil}</div>` + avvertenza() + h, false, att);
   if (v === "stagione") Ps.dopo();
   Mu.attacca(document.querySelector("[data-holo]"));
@@ -257,11 +259,11 @@ SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillo
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
 const app = { disegna, foglio, chiudi, nota, vai, dove, arriva: U.arriva, APK: L.APK, scheda: (x) => { F.scheda = x; } };
 N.foglioMoneta(); Gr.foglio();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc, Rg]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc, Rg, Cl]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, ...Rg.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, ...Rg.azioni, ...Cl.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   profTab(x) { F.prof = x; disegna(); }, scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
@@ -283,6 +285,7 @@ const AZIONI = {
   guarda(id) { Ar.vaiA(K.pezzo(id).parte); vai("armadietto"); },
 };
 
+Ru.attacca();
 const inCorso = new Set(), PESANTI = new Set(["gmFatto", "setFinito", "setNo", "setBoh", "vince", "ePunto", "nonFinito", "togliPunto", "unisciDopo", "pubblica", "avvia", "riprendi", "loStesso", "cgAvanti", "rp", "batte", "passTutti", "prendiPremio", "creaLegaSi", "entraCodiceSi", "creaSoloSi"]);
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-f]"); if (!el || el.disabled) return;
@@ -321,11 +324,11 @@ document.addEventListener("keydown", (ev) => {
 addEventListener("hashchange", () => {
   if (Rg.aperta() && dove() !== "registra" && dove() !== "carica") { history.pushState(null, "", "#registra"); return void Rg.indietro(); }
   const va = dove(); if (ultima === "armadietto" && va !== "armadietto") { if (Ar.sporco()) { history.pushState(null, "", "#armadietto"); return Ar.chiediUscita(va); } Ar.azzera(true); }
-  chiudi(); disegna();
+  if (!dove().startsWith("precisi")) Cl.viaClip(); chiudi(); disegna();
 });
 
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
-const fermo = () => ["carica", "domande", "mano", "registra"].includes(dove().split("-")[0]) || Rg.aperta() || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
+const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].includes(dove().split("-")[0]) || Rg.aperta() || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
 (async () => {
   if (Acc.perApp()) { document.documentElement.removeAttribute("data-apre"); $("app").innerHTML = Acc.perApp(); return; }
   await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
@@ -348,7 +351,7 @@ const fermo = () => ["carica", "domande", "mano", "registra"].includes(dove().sp
   disegna(); setTimeout(Rg.rimetti, 1200);
   if (Acc.ritorno) await Acc.finisci().catch(() => {}); ascoltaLink(Acc.daLink);
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
-  tastoIndietro(() => { if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");
+  tastoIndietro(() => { if (Ru.chiudi()) return true; if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");
   let dito = 0; addEventListener("pointerdown", () => (dito = Date.now()), { passive: true, capture: true }); addEventListener("scroll", () => (dito = Date.now()), { passive: true });
   setTimeout(() => scalda(() => !J.attivo && !document.hidden && Date.now() - dito > 700), 1800);
   let guardato = 0; const calmo = () => !J.attivo && !fermo() && (document.hidden || performance.now() < 7000);
@@ -363,7 +366,7 @@ const fermo = () => ["carica", "domande", "mano", "registra"].includes(dove().sp
       if (k >= 0) return giro[k + verso] ? () => vai(giro[k + verso]) : null;
       return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "numeri", "impostazioni"].includes(v) ? () => history.back() : null;
     },
-    tira: () => !["carica", "mano", "domande", "registra"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
+    tira: () => !["carica", "mano", "domande", "registra", "precisi"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
   ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila

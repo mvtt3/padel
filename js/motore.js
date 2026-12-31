@@ -1,4 +1,6 @@
 // Il lavoro dietro le quinte: apre i video, fa partire l'analisi, tiene il punteggio in ordine.
+import { assesta } from "./precisi.js";
+import { sviluppa } from "./stat.js";
 import { conBatte } from "./regole.js";
 import { battitori, correggi } from "./mappe.js";
 import { Occhio } from "./occhio.js";
@@ -37,7 +39,7 @@ export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, 
 export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
 // L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
-const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); return m; };
+const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); try { assesta(m, sviluppa(m).passi); } catch (e) { console.warn("precisi", e); } return m; };
 // Chi dei due batte lo si capisce dal video. Quello che non e' chiaro si chiede, facendo vedere la clip
 export function chiBatteDaSe(m, battute = []) {
   if (m.batte !== null || m.singolo) return m; let b = null; try { b = battitori({ ...m, tracce: [...(m.tracce || []), ...battute].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("battuta", e); } if (!b) return m; m.batteVoti = [b.A.voti, b.A.su, b.B.voti, b.B.su];
