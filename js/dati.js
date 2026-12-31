@@ -27,6 +27,8 @@ export const io = () => S.giocatori.find((g) => g.id === S.mio.io) || null;
 export const partita = (id) => S.tutti.partite.find((m) => m.id === id);
 export const scrive = () => !!S.store?.scrive;
 export const admin = () => !!lega()?.admin?.includes(S.mio.io);
+// Nelle leghe i video li carica solo l'admin, da soli chiunque
+export const puoCaricare = () => scrive() && (daSolo() || admin());
 export const puoToccare = (m) => scrive() && (admin() || m.da === S.mio.io);
 export function car() { return (memo ??= St.carriera(S.partite, S.giocatori)); }
 const fatti = new WeakMap(); // i conti di una partita salvata non cambiano: si fanno una volta sola
@@ -111,7 +113,7 @@ export async function avvisa(a) {
   await metti("avvisi", { id: nuovoId(), quando: Date.now(), lega: S.mio.lega, da: S.mio.io, ...a });
   for (const v of [...S.avvisi].sort((p, q) => q.quando - p.quando).slice(60)) leva("avvisi", v.id).catch(() => {});
 }
-export const TIPI = [["partita", "Statistiche pronte"], ["analisi", "Analisi dei tuoi video"], ["medaglia", "Medaglie e livelli"], ["uscita", "Chi vuole giocare"], ["lega", "Chi entra nella lega"]];
+export const TIPI = [["partita", "Statistiche pronte"], ["analisi", "Analisi dei tuoi video"], ["medaglia", "Badge e livelli"], ["uscita", "Chi vuole giocare"], ["lega", "Chi entra nella lega"]];
 export const mieiAvvisi = () => S.avvisi.filter((a) => (!a.per || a.per.includes(S.mio.io)) && a.tranne !== S.mio.io && S.mio.spenti?.[a.tipo] !== true).sort((a, b) => b.quando - a.quando);
 export const daLeggere = () => mieiAvvisi().filter((a) => a.quando > (S.mio.letti || 0)).length;
 
@@ -130,7 +132,7 @@ export async function pubblica(m) {
     const pm = Object.fromEntries(St.medaglie(prima[id]).map((x) => [x.id, x.livello]));
     const nuove = St.medaglie(dopo[id]).filter((x) => x.livello > pm[x.id]).map((x) => `${x.nome} ${St.LIVELLI[x.livello]}`);
     const l0 = St.livelloPass(St.puntiPass(prima[id], st)).livello, l1 = St.livelloPass(St.puntiPass(dopo[id], st)).livello;
-    const r = [...(l1 > l0 ? [`Pass al livello ${l1}`] : []), ...nuove.slice(0, 3), ...(nuove.length > 3 ? [`altre ${nuove.length - 3} medaglie`] : [])];
+    const r = [...(l1 > l0 ? [`Pass al livello ${l1}`] : []), ...nuove.slice(0, 3), ...(nuove.length > 3 ? [`altre ${nuove.length - 3} badge`] : [])];
     if (r.length) novita[id] = r.join(", ");
   });
   await avvisa({ tipo: "partita", titolo: "Statistiche pronte", testo: `${m.giocatori.filter((id) => id !== NESSUNO).map((id) => gio(id).nome).join(", ")}. ${t.risultato}`, testi, va: `partita-${m.id}` });

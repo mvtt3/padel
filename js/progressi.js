@@ -1,9 +1,10 @@
 // I progressi di chi guarda: le partite migliori, dove sbaglia di piu', dove rende in campo. Vale da soli e in lega.
 import * as St from "./stat.js";
-import { S, gio, io, daSolo, spazi, mieTutte, caricaAltrove, NESSUNO, mappaDi, scrive } from "./dati.js";
+import { S, gio, io, daSolo, spazi, mieTutte, caricaAltrove, NESSUNO, mappaDi, puoCaricare } from "./dati.js";
 import { sommaMappe } from "./mappe.js";
 import { consiglio, rigaConsiglio } from "./campo-vista.js";
 import * as Ex from "./esplora.js";
+import { cartaProgressi } from "./grafici.js";
 import { e, num, quando, barra, chips, icona, intesta, linea, bt, nulla } from "./ui.js";
 import { raggi } from "./scena.js";
 let app; export const collega = (a) => { app = a; };
@@ -18,12 +19,12 @@ export function progressi() {
   if (!S.altrove) caricaAltrove().then((nuove) => nuove && app.dove() === "progressi" && app.disegna());
   const posti = spazi(), l = mieTutte(F.dove), n = l.length, g = io();
   const testa = intesta("Progressi", daSolo() ? null : "profilo") , filtro = posti.length > 1 ? chips("prDove", [{ id: "tutte", nome: "Tutte" }, ...posti.map((x) => ({ id: x.lega, nome: x.nome }))], F.dove) : "";
-  if (!n) return testa + `<main>${filtro}${nulla("Si parte da una partita", "Qui trovi le tue partite migliori, dove sbagli di più e le mappe del campo.", scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", g?.skin)}</main>`;
+  if (!n) return testa + `<main>${filtro}${nulla("Si parte da una partita", "Qui trovi le tue partite migliori, dove sbagli di più e le mappe del campo.", puoCaricare() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", g?.skin)}</main>`;
   const r = St.somma(l.map((x) => x.r)), v = l.filter((x) => x.vinta).length, voti = l.map((x) => x.r.voto), media = voti.reduce((a, b) => a + b, 0) / n, ultimi = voti.slice(-12), o = St.momenti(l);
   const D = mieiDati(l), mp = D.tutta, colpi = St.perColpo(r), peggio = [...colpi].sort((a, b) => b.male - a.male)[0], meglio = [...colpi].sort((a, b) => b.bene - a.bene)[0];
   const top = [...l].sort((a, b) => b.r.voto - a.r.voto || b.m.quando - a.m.quando).slice(0, 3), su = n >= 6 ? voti.slice(-3).reduce((a, b) => a + b, 0) / 3 - voti.slice(-6, -3).reduce((a, b) => a + b, 0) / 3 : null;
   const contro = (x) => { const c = x.g < 2 ? [2, 3] : [0, 1], nomi = c.map((k) => x.m.giocatori[k]).filter((k) => k !== NESSUNO).map((k) => gio(k).nome); return nomi.join(" e "); };
-  return testa + `<main>${filtro}<div class="due"><div class="col">
+  return testa + `<main>${filtro}<div class="due"><div class="col">${cartaProgressi()}
   <section class="notte pila"><div class="riga tra"><span class="m">Voto medio</span>${su != null && Math.abs(su) >= 0.2 ? `<span class="et ${su > 0 ? "ok" : "no"}">${su > 0 ? "In crescita" : "In calo"}</span>` : ""}</div><div class="riga" style="align-items:end;gap:14px"><b class="n" style="font-size:64px;line-height:.9">${num(media, 1)}</b><span class="m" style="padding-bottom:4px">${n === 1 ? "su 1 partita" : `su ${n} partite`}<br>${v === 1 ? "1 vinta" : `${v} vinte`}</span></div>${ultimi.length > 1 ? linea(ultimi, Math.min(5, ...ultimi) - 0.3, Math.max(7, ...ultimi) + 0.3) : ""}<div class="tre-z"><span><b class="n">${perc(v, n)}%</b>Vittorie</span><span><b class="n">${r.vincenti}</b>Vincenti</span><span><b class="n">${r.errori}</b>Errori</span></div></section>
   ${mp ? rigaConsiglio(consiglio(D.somma)) + Ex.carta(D) : ""}</div><div class="col">
   <section class="pila"><h2>Le tue partite migliori</h2><div class="carta" style="padding-block:4px">${top.map((x) => { const qui = x.dove === S.mio.lega; return `<${qui ? "a" : "div"} class="meglio" ${qui ? `href="#partita-${x.m.id}"` : ""}><b class="vt n">${num(x.r.voto, 1)}</b><span class="f1"><b>${x.vinta ? "Vinta" : x.tab.vinta ? "Persa" : "Pari"} ${e(x.g < 2 ? x.tab.risultato : gira(x.tab.risultato))}</b><small class="m">${quando(x.m.quando)}</small></span>${qui ? icona("avanti", "p") : ""}</${qui ? "a" : "div"}>`; }).join("")}</div></section>

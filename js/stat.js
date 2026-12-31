@@ -126,9 +126,10 @@ export const pubblicate = (partite) => partite.filter((m) => m.stato === "pubbli
 export function carriera(partite, giocatori) {
   const p = pubblicate(partite);
   const per = Object.fromEntries(giocatori.map((g) => [g.id, { id: g.id, partite: [], forza: 1000, prima: 1000, storia: [], fila: 0, filaMax: 0, coppie: {}, contro: {} }]));
+  const prime = new Set();
   for (const m of p) {
     const tab = tabellino(m);
-    const ids = m.giocatori;
+    const ids = m.giocatori, file = ids.map((id) => per[id]?.fila || 0), st = stagione(m.quando).id, prima = !prime.has(st); prime.add(st);
     const f = ids.map((id) => per[id]?.forza ?? 1000), media = (x) => { const l = x.filter((g) => ids[g] !== NESSUNO); return l.reduce((n, g) => n + f[g], 0) / (l.length || 1); };
     const a = media([0, 1]), b = media([2, 3]);
     const atteso = 1 / (1 + 10 ** ((b - a) / 400));
@@ -142,6 +143,10 @@ export function carriera(partite, giocatori) {
       x.forza = Math.round(x.forza + (c === "A" ? passo : -passo));
       x.storia.push({ id: m.id, quando: m.quando, forza: x.forza, voto: tab.giocatori[g].voto, vinta: v });
       x.partite.push({ m, tab, g, r: tab.giocatori[g], vinta: v });
+      const altri = g < 2 ? [2, 3] : [0, 1], chiave = altri.map((k) => ids[k]).filter((k) => k && k !== NESSUNO).sort().join("+");
+      if (v && altri.some((k) => file[k] >= 3)) x.guasta = (x.guasta || 0) + 1;
+      if (v && x.persi?.has(chiave)) { x.rivincite = (x.rivincite || 0) + 1; x.persi.delete(chiave); } else if (chiave && tab.vinta && !v) (x.persi ??= new Set()).add(chiave);
+      if (prima) x.apri = (x.apri || 0) + 1;
       x.fila = v ? x.fila + 1 : 0;
       x.filaMax = Math.max(x.filaMax, x.fila);
       const conta = (dove, k) => { if (!k || k === NESSUNO) return; const y = (dove[k] ??= { p: 0, v: 0 }); y.p++; y.v += v; };
@@ -150,6 +155,11 @@ export function carriera(partite, giocatori) {
     });
   }
   for (const id in per) { per[id].tot = somma(per[id].partite.map((x) => x.r)); per[id].ovr = overall(per[id].tot); }
+  // chi ha chiuso il mese e la stagione da primo: serve una lega vera, almeno quattro persone che hanno giocato
+  for (const [nome, chiave, min] of [["mesi", (q) => { const d = new Date(q); return `${d.getFullYear()}-${d.getMonth()}`; }, 3], ["stagioni", (q) => stagione(q).id, 6]]) {
+    const gruppi = {}, oggi = chiave(Date.now()); for (const x of Object.values(per)) for (const y of x.partite) { const k = chiave(y.m.quando); if (k !== oggi) ((gruppi[k] ??= {})[x.id] ??= []).push(y); }
+    for (const g of Object.values(gruppi)) { const l = Object.entries(g); if (l.filter(([, y]) => y.length >= 2).length < 4) continue; const [id] = l.filter(([, y]) => y.length >= min).map(([k, y]) => [k, y.reduce((n, z) => n + z.r.voto, 0) / y.length, y.filter((z) => z.vinta).length]).sort((a, b) => b[1] - a[1] || b[2] - a[2])[0] || []; if (id) per[id][nome] = (per[id][nome] || 0) + 1; }
+  }
   return per;
 }
 
@@ -174,27 +184,58 @@ export function coppie(car, minimo = 1) {
   return Object.values(viste).filter((x) => x.p >= minimo).sort((a, b) => b.v / b.p - a.v / a.p || b.v - a.v);
 }
 
-// ---------- medaglie ----------
-export const LIVELLI = ["Bloccata", "Bronzo", "Argento", "Oro", "Hall of Fame", "Leggenda"];
-const M = (id, nome, spiega, passi, vale, icona) => ({ id, nome, spiega, passi, vale, icona });
-const inPartita = (c, f) => Math.max(0, ...c.partite.map((x) => f(x.r, x)));
+// ---------- badge ----------
+export const LIVELLI = ["Bloccato", "Bronzo", "Argento", "Oro", "Hall of Fame", "Leggenda"];
+export const CATEGORIE = { carriera: "Carriera", partita: "Partita", speciali: "Speciali" };
+const M = (cat, id, nome, spiega, passi, vale) => ({ cat, id, nome, spiega, passi, vale }), FATTA = [1, 3, 8, 20, 50];
+const inPartita = (c, f) => Math.max(0, ...c.partite.map((x) => f(x.r, x))), quante = (c, f) => c.partite.reduce((n, x) => n + (f(x) ? 1 : 0), 0), somme = (c, f) => c.partite.reduce((n, x) => n + f(x), 0);
+// Quello che si legge da una partita una volta sola: i set visti da chi guarda e gli scambi lunghi
+const letti = new WeakMap();
+function fatti(x) {
+  let o = letti.get(x.tab); if (!o) { o = { A: [], B: [], scambi: 0, lunghi: 0, game: { A: 0, B: 0 } }; letti.set(x.tab, o);
+    for (const c of ["A", "B"]) { let io = 0, loro = 0, giu = 0; for (const p of x.tab.passi) { if (!p.evento.game) continue; p.evento.game === c ? (io++, o.game[c]++) : loro++; giu = Math.max(giu, loro - io); if (p.evento.set) { o[c].push({ vinto: p.evento.set === c, io, loro, giu, tb: !!p.tb && io + loro > 8 }); io = loro = giu = 0; } } }
+    for (const p of x.tab.passi) { const d = p.fine - p.t; if (d > 0) { o.scambi++; if (d >= 20) o.lunghi++; } } }
+  return { set: o[x.g < 2 ? "A" : "B"], game: o.game[x.g < 2 ? "A" : "B"], scambi: o.scambi, lunghi: o.lunghi };
+}
+const setVinti = (c, f) => somme(c, (x) => fatti(x).set.filter((q) => q.vinto && f(q)).length), ora = (x) => new Date(x.m.quando).getHours();
+const filaSettimane = (c) => { const l = [...new Set(c.partite.map((x) => Math.round(lunedi(x.m.quando) / 6048e5)))].sort((a, b) => a - b); let m = 0, k = 0; l.forEach((v, i) => { k = i && v === l[i - 1] + 1 ? k + 1 : 1; m = Math.max(m, k); }); return m; };
 export const MEDAGLIE = [
-  M("campo", "Di casa", "Partite giocate", [1, 5, 15, 40, 100], (c) => c.partite.length, "posto"),
-  M("vinte", "Vincente", "Partite vinte", [1, 5, 12, 30, 75], (c) => c.tot.vinte, "coppa"),
-  M("fila", "In fiamme", "Vittorie di fila", [2, 3, 5, 8, 12], (c) => c.filaMax, "fiamma"),
-  M("mvp", "Uomo partita", "Volte MVP", [1, 3, 8, 20, 50], (c) => c.tot.mvp, "stella"),
-  M("vincenti", "Chiudi tu", "Vincenti totali", [10, 50, 150, 400, 1000], (c) => c.tot.vincenti, "fulmine"),
-  M("smash", "Por tres", "Smash vincenti", [3, 15, 50, 150, 400], (c) => c.tot.colpi.smash || 0, "smash"),
-  M("rete", "Padrone della rete", "Volée, bandeja e víbora vincenti", [5, 25, 80, 200, 500], (c) => ["volee", "bandeja", "vibora"].reduce((n, k) => n + (c.tot.colpi[k] || 0), 0), "rete"),
-  M("vetro", "Amico del vetro", "Vincenti in uscita di parete", [1, 5, 15, 40, 100], (c) => (c.tot.colpi["uscita parete"] || 0) + (c.tot.colpi.contropared || 0), "vetro"),
-  M("break", "Rompi servizio", "Game vinti in risposta", [2, 10, 30, 80, 200], (c) => c.tot.break, "break"),
-  M("muro", "Muro", "Palle break salvate", [2, 10, 30, 80, 200], (c) => c.tot.breakSalvate, "scudo"),
-  M("oro", "Sangue freddo", "Punti secchi vinti", [2, 8, 25, 70, 180], (c) => c.tot.decisiviVinti, "goccia"),
-  M("servizio", "Turno blindato", "Game di servizio tenuti", [3, 15, 50, 150, 400], (c) => c.tot.gameTenuti, "palla"),
-  M("serie", "Filotto", "Punti di fila in una partita", [5, 7, 9, 12, 16], (c) => c.tot.serie, "filotto"),
-  M("lungo", "Maratona", "Scambio più lungo, in secondi", [20, 30, 45, 60, 90], (c) => Math.round(c.tot.lungo), "orologio"),
-  M("pulito", "Mano pulita", "Miglior saldo vincenti-errori in una partita", [2, 5, 9, 14, 20], (c) => inPartita(c, (r) => r.vincenti - r.errori), "mano"),
-  M("coppia", "Anima gemella", "Vittorie con lo stesso compagno", [2, 5, 12, 30, 60], (c) => Math.max(0, ...Object.values(c.coppie).map((x) => x.v)), "coppia"),
+  M("carriera", "campo", "Di casa", "Partite giocate", [1, 5, 15, 40, 100], (c) => c.partite.length),
+  M("carriera", "vinte", "Vincente", "Partite vinte", [1, 5, 12, 30, 75], (c) => c.tot.vinte),
+  M("carriera", "fila", "In fiamme", "Vittorie di fila", [2, 3, 5, 8, 12], (c) => c.filaMax),
+  M("carriera", "game", "Game in tasca", "Game vinti", [10, 50, 150, 400, 1000], (c) => somme(c, (x) => fatti(x).game)),
+  M("carriera", "scambi", "Palla viva", "Scambi giocati", [100, 400, 1000, 2500, 6000], (c) => somme(c, (x) => fatti(x).scambi)),
+  M("carriera", "servizio", "Turno blindato", "Game di servizio tenuti", [3, 15, 50, 150, 400], (c) => c.tot.gameTenuti),
+  M("carriera", "break", "Rompi servizio", "Game vinti in risposta", [2, 10, 30, 80, 200], (c) => c.tot.break),
+  M("carriera", "muro", "Muro", "Palle break salvate", [2, 10, 30, 80, 200], (c) => c.tot.breakSalvate),
+  M("carriera", "oro", "Sangue freddo", "Punti secchi vinti", [2, 8, 25, 70, 180], (c) => c.tot.decisiviVinti),
+  M("carriera", "vincenti", "Chiudi tu", "Vincenti in carriera", [10, 50, 150, 400, 1000], (c) => c.tot.vincenti),
+  M("carriera", "smash", "Por tres", "Smash vincenti", [3, 15, 50, 150, 400], (c) => c.tot.colpi.smash || 0),
+  M("carriera", "rete", "Padrone della rete", "Volée, bandeja e víbora vincenti", [5, 25, 80, 200, 500], (c) => ["volee", "bandeja", "vibora"].reduce((n, k) => n + (c.tot.colpi[k] || 0), 0)),
+  M("carriera", "vetro", "Amico del vetro", "Vincenti in uscita di parete", [1, 5, 15, 40, 100], (c) => (c.tot.colpi["uscita parete"] || 0) + (c.tot.colpi.contropared || 0)),
+  M("carriera", "coppia", "Anima gemella", "Vittorie con lo stesso compagno", [2, 5, 12, 30, 60], (c) => Math.max(0, ...Object.values(c.coppie).map((x) => x.v))),
+  M("carriera", "tutti", "Con tutti", "Compagni diversi", [2, 4, 8, 15, 30], (c) => Object.keys(c.coppie).length),
+  M("carriera", "circoli", "Giramondo", "Circoli diversi", [2, 4, 7, 12, 20], (c) => new Set(c.partite.map((x) => String(x.m.circolo || "").trim().toLowerCase()).filter(Boolean)).size),
+  M("partita", "mvp", "MVP della partita", "Partite da migliore in campo", FATTA, (c) => c.tot.mvp),
+  M("partita", "voto8", "Serata perfetta", "Partite con voto 8 o più", FATTA, (c) => quante(c, (x) => x.r.voto >= 8)),
+  M("partita", "cappotto", "Cappotto", "Set vinti 6-0", FATTA, (c) => setVinti(c, (q) => !q.loro && q.io >= 4)),
+  M("partita", "rimonta", "Rimonta", "Set vinti da almeno 3 game sotto", FATTA, (c) => setVinti(c, (q) => q.giu >= 3)),
+  M("partita", "tiebreak", "Nervi saldi", "Tie-break vinti", FATTA, (c) => setVinti(c, (q) => q.tb)),
+  M("partita", "terzo", "Al fotofinish", "Partite vinte al terzo set", FATTA, (c) => quante(c, (x) => x.vinta && fatti(x).set.length === 3)),
+  M("partita", "chiusa", "Porta chiusa", "Partite senza perdere il servizio", FATTA, (c) => quante(c, (x) => x.r.gameServizio >= 2 && x.r.gameTenuti === x.r.gameServizio)),
+  M("partita", "serie", "Filotto", "Punti di fila in una partita", [5, 7, 9, 12, 16], (c) => c.tot.serie),
+  M("partita", "lungo", "Maratona", "Lo scambio più lungo, in secondi", [20, 30, 45, 60, 90], (c) => Math.round(c.tot.lungo)),
+  M("partita", "polmoni", "Fiato d'acciaio", "Scambi oltre i 20 secondi", [5, 25, 80, 200, 500], (c) => somme(c, (x) => fatti(x).lunghi)),
+  M("partita", "pulito", "Mano pulita", "Vincenti in più degli errori in una partita", [2, 5, 9, 14, 20], (c) => inPartita(c, (r) => r.vincenti - r.errori)),
+  M("speciali", "benvenuto", "Benvenuto", "Sei entrato in PitchEye Padel", [1], () => 1),
+  M("speciali", "mese", "MVP del mese", "Mesi chiusi da migliore della lega", [1, 3, 6, 12, 24], (c) => c.mesi || 0),
+  M("speciali", "campione", "Campione di stagione", "Stagioni chiuse da primo", [1, 2, 4, 8, 12], (c) => c.stagioni || 0),
+  M("speciali", "costanza", "Ogni settimana", "Settimane di fila in campo", [2, 4, 8, 16, 30], filaSettimane),
+  M("speciali", "guasta", "Guastafeste", "Vittorie contro chi ne aveva vinte 3 di fila", [1, 3, 6, 12, 25], (c) => c.guasta || 0),
+  M("speciali", "rivincita", "Rivincita", "Vittorie contro chi ti aveva battuto", FATTA, (c) => c.rivincite || 0),
+  M("speciali", "apri", "Apripista", "Stagioni in cui c'eri alla prima partita", [1, 3, 6, 10, 16], (c) => c.apri || 0),
+  M("speciali", "notte", "Luci accese", "Partite dopo le 21", [1, 5, 15, 40, 100], (c) => quante(c, (x) => ora(x) >= 21 || ora(x) < 4)),
+  M("speciali", "alba", "Prima del caffè", "Partite prima delle 10", [1, 3, 8, 20, 50], (c) => quante(c, (x) => ora(x) >= 4 && ora(x) < 10)),
 ];
 export const medaglie = (c) => MEDAGLIE.map((d) => { const v = d.vale(c); const l = d.passi.filter((p) => v >= p).length; return { ...d, v, livello: l, prossimo: d.passi[l] ?? null }; });
 

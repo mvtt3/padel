@@ -1,22 +1,25 @@
 import * as St from "./stat.js";
 import * as K from "./skin.js";
 import { apri } from "./store.js";
-import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra } from "./telefono.js";
+import { tocco, guscio, barraScura, tastoIndietro, sfondo, riprendiVibra, vibraApertura } from "./telefono.js";
 import { pronto } from "./ricordo.js";
 import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
 import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
-import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi } from "./dati.js";
+import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, salvaUscita, togli, avvisa, nuovoId, TIPI, mieiAvvisi, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi } from "./dati.js";
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
+import { chiCarica } from "./lega.js";
 import * as M from "./mano.js";
 import * as Ge from "./gestionale.js";
 import * as Pr from "./progressi.js";
 import * as N from "./negozio.js";
 import * as Ps from "./pass.js";
 import * as Ex from "./esplora.js";
+import * as Gr from "./grafici.js";
+import * as Bd from "./badge.js";
 import * as Gu from "./guida.js";
 import * as Im from "./impostazioni.js";
 import * as Ar from "./armadietto.js";
@@ -72,7 +75,7 @@ function home() {
   const prossima = us ? sezione("Prossima partita", cartaUscita(us), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
   return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata ${lega().nome.length > 11 ? "lungo" : ""}">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
   ${L.cartaInstalla()}${cartaNuova()}
-  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : carica}${us ? prossima : ""}${Ps.carta(g)}</div>
+  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : puoCaricare() ? carica : ""}${us ? prossima : ""}${Ps.carta(g)}</div>
   <div class="col">${daSolo() ? "" : us ? "" : prossima}${daSolo() ? (c.partite.length ? biglietto({ tono: "acqua", ic: "grafico", sopra: "Solo per te", titolo: "I tuoi progressi", testo: "Partite migliori, errori e mappe", va: "progressi", lato: icona("avanti"), derive: ["grafico", "palla", "stella"] }) : "") : mvpMese()}${rec.length ? sezione("Ultime partite", `<div class="fila">${rec.map(mini).join("")}</div>`, "partite") : ""}
   ${sezione("Sfide della settimana", `<div class="fila">${sf.map(sfidina).join("")}</div>`, "stagione", "Vedi", "tabStagione:sfide")}
   ${biglietto({ tono: "acqua", ic: "bilancia", sopra: "La regola del giorno", titolo: "Lo sapevi?", testo: FATTI[Math.floor(Date.now() / 864e5) % FATTI.length], va: "regole", lato: icona("avanti"), derive: ["bilancia", "rete", "palla", "libro"] })}</div></div></main>`;
@@ -93,7 +96,7 @@ const rigaGio = (g, pos, v, sotto = "") => `<a class="el" href="#profilo-${g.id}
 // ---------- partite ----------
 function partite() {
   const pub = St.pubblicate(S.partite).reverse(), ap = mieAperte();
-  return intesta("Partite", null, campana()) + `<main>${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `${nulla("Nessuna partita", daSolo() ? "Registra la prossima dal vetro di fondo e caricala qui." : "Registrate la prossima dal vetro di fondo e caricatela qui.", scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", io()?.skin)}`}</main>`;
+  return intesta("Partite", null, campana()) + `<main>${ap.length ? `<section class="pila"><h2>Da finire</h2>${ap.map(rigaAperta).join("")}</section>` : ""}${pub.length ? `<section class="pila">${pub.map((m) => segnapunti(m, tab(m), gio, { extra: esito(m) })).join("")}</section>` : `${nulla("Nessuna partita", daSolo() ? "Registra la prossima dal vetro di fondo e caricala qui." : puoCaricare() ? "Registrate la prossima dal vetro di fondo e caricala qui." : `Le carica ${chiCarica()}. Appena sono pronte le trovi qui.`, puoCaricare() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "", io()?.skin)}`}</main>`;
 }
 const coppiaNomi = (m, c) => nomiDi(m, c).map(e).join(" e ");
 function partitaVista(id) {
@@ -113,7 +116,7 @@ function riassunto(m, t, a, b) {
   return `<div class="due"><div class="col">${Ex.andata(t.passi, i < 0 ? D.coppie.map(e) : i < 2 ? ["Voi", "Loro"] : ["Loro", "Voi"], (k) => (k === "A" ? [0, 1] : [2, 3]).map((q) => avatar(gio(m.giocatori[q]), "pi")).join(""))}
   ${g != null ? `<a class="carta riga mvp-r" href="#profilo-${m.giocatori[g]}">${avatar(gio(m.giocatori[g]), "gr", true)}<span class="f1"><small>MVP</small><b class="d troncata">${e(gio(m.giocatori[g]).nome)}</b><span class="m">${r.vincenti} vincenti, ${r.errori} errori</span></span><b class="n">${num(r.voto, 1)}</b></a>` : puoToccare(m) && m.punti.some((p) => p.v) ? `<button class="carta riga mvp-r porta" data-f="scegliMvp:${m.id}"><i class="bollo o">${icona("stella")}</i><span class="f1"><b>Chi è l'MVP?</b><small>Di' chi ha chiuso i punti</small></span>${icona("avanti", "p")}</button>` : ""}</div>
   <div class="col"><section class="carta fatti"><h3>In breve</h3>${fatti.map(([ic, p, q]) => `<div class="riga"><i class="bollo">${icona(ic)}</i><span class="f1"><b>${p}</b><small>${q}</small></span></div>`).join("")}</section>
-  <button class="carta riga porta" data-f="scheda:esplora"><i class="bollo">${icona("campo")}</i><span class="f1"><b>Esplora in 3D</b><small>Scegli tu cosa guardare</small></span>${icona("avanti", "p")}</button><button class="carta riga porta" data-f="scheda:numeri"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>Numeri avanzati</b><small>Tutti, spiegati uno per uno</small></span>${icona("avanti", "p")}</button></div></div>`;
+  ${Gr.pronta(m) ? `<a class="carta riga porta" href="#grafici-${m.id}"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>I grafici</b><small>Con i consigli per te</small></span>${icona("avanti", "p")}</a>` : ""}<button class="carta riga porta" data-f="scheda:esplora"><i class="bollo">${icona("campo")}</i><span class="f1"><b>Esplora in 3D</b><small>Scegli tu cosa guardare</small></span>${icona("avanti", "p")}</button><button class="carta riga porta" data-f="scheda:numeri"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>Numeri avanzati</b><small>Tutti, spiegati uno per uno</small></span>${icona("avanti", "p")}</button></div></div>`;
 }
 const esploraVista = (m, t) => { const D = D3(m, t); return `${D.tutta ? "" : `<div class="carta riga">${icona("info")}<span class="f1"><b>Mancano le mappe</b><small>${videoDi(m).some((v) => v.quando) ? "Nel video il campo non si vedeva bene" : "Si fanno quando il video viene analizzato"}</small></span></div>`}${D.tutta?.inc ? `<div class="carta riga">${icona("info")}<span class="f1"><b>Maglie uguali</b><small>${["A", "B"].filter((c) => D.tutta.inc.includes(c)).map((c) => coppiaNomi(m, c)).join(", ")}: potrei averli scambiati</small></span></div>` : ""}${Ex.carta(D)}`; };
 const numeriVista = (m, t) => numeriPartita(m, t, D3(m, t));
@@ -136,26 +139,22 @@ function classificaVista() {
   const voce = St.CLASSIFICHE.find((c) => c.id === F.voce), l = St.classifica(car(), F.voce), cop = St.coppie(car());
   const pod = [l[1], l[0], l[2]];
   return intesta("Classifica", null, campana()) + `<main>${chips("voce", St.CLASSIFICHE, F.voce)}${l.length ? `<div class="due"><section class="col">${l.length >= 3 ? `<div class="podio">${pod.map((x, i) => `<a href="#profilo-${x.id}">${x === l[0] ? `<span class="re">${icona("corona")}</span>` : ""}${K.personaggio(gio(x.id).skin)}<span class="gr"><b class="n po">${l.indexOf(x) + 1}</b><b class="troncata">${e(gio(x.id).nome)}</b><b class="n">${voce.testo(x.v)}</b></span></a>`).join("")}</div>` : ""}<div class="carta" style="padding-block:4px">${l.map((x, i) => rigaGio(gio(x.id), i + 1, voce.testo(x.v), `${car()[x.id].partite.length === 1 ? "1 partita" : `${car()[x.id].partite.length} partite`}`)).join("")}</div><p class="m">${voce.spiega}</p></section>
-  <section class="pila"><h2>Le coppie</h2><div class="carta" style="padding-block:4px">${cop.map((c) => `<div class="el">${c.ids.map((id) => avatar(gio(id), "pi")).join("")}<span class="f1"><b>${c.ids.map((id) => e(gio(id).nome)).join(" e ")}</b><br><span class="m">${c.v === 1 ? "1 vinta" : `${c.v} vinte`} su ${c.p}</span></span><b class="n" style="font-size:20px">${perc(c.v, c.p)}%</b></div>`).join("")}</div></section></div>` : `${St.pubblicate(S.partite).length ? nulla("Ancora niente", "Per questa voce servono più partite.") : nulla("Si comincia presto", "La classifica parte con la prima partita pubblicata.", scrive() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "")}`}</main>`;
+  <section class="pila"><h2>Le coppie</h2><div class="carta" style="padding-block:4px">${cop.map((c) => `<div class="el">${c.ids.map((id) => avatar(gio(id), "pi")).join("")}<span class="f1"><b>${c.ids.map((id) => e(gio(id).nome)).join(" e ")}</b><br><span class="m">${c.v === 1 ? "1 vinta" : `${c.v} vinte`} su ${c.p}</span></span><b class="n" style="font-size:20px">${perc(c.v, c.p)}%</b></div>`).join("")}</div></section></div>` : `${St.pubblicate(S.partite).length ? nulla("Ancora niente", "Per questa voce servono più partite.") : nulla("Si comincia presto", "La classifica parte con la prima partita pubblicata.", puoCaricare() ? `<a class="bt v" href="#carica">${icona("carica")}Carica il video</a>` : "")}`}</main>`;
 }
 
 // ---------- profilo ----------
-const ultimeMed = (c, g) => { const m = St.medaglie(c), v = (g.vetrina || []).map((id) => m.find((x) => x.id === id)).filter((x) => x?.livello); return [...v, ...m.filter((x) => x.livello && !v.includes(x)).sort((a, b) => b.livello - a.livello)]; };
-const luccichii = (l) => (l < 3 ? "" : `<i class="lc" aria-hidden="true"></i>${l < 4 ? "" : [[18, 22, 13, 0], [84, 34, 10, -0.8], [70, 86, 12, -1.6]].map(([x, y, g, d]) => `<i class="sp" style="left:${x}%;top:${y}%;--s:${g}px;--d:${d}s" aria-hidden="true"></i>`).join("")}`);
-const disco = (m) => `<button class="md l${m.livello}" data-f="medaglia:${m.id}"><span class="disco">${icona(m.livello ? m.icona : "lucchetto")}${luccichii(m.livello)}</span>${e(m.nome)}<small>${St.LIVELLI[m.livello]}</small></button>`;
 function profilo(id) {
   const g = id ? S.giocatori.find((x) => x.id === id) : io();
   if (!g) return null;
-  const c = car()[g.id], t = c.tot, n = c.partite.length, mio = g.id === S.mio.io, med = ultimeMed(c, g);
+  const c = car()[g.id], t = c.tot, n = c.partite.length, mio = g.id === S.mio.io;
   const comp = Object.entries(c.coppie).sort((a, b) => b[1].v / b[1].p - a[1].v / a[1].p || b[1].p - a[1].p)[0], best = Object.entries(t.colpi).filter(([k]) => k !== "non si vede").sort((a, b) => b[1] - a[1])[0];
   const pc = (a, b) => perc(a, b) ?? 0, tinta = K.pezzo(K.vestito(g).maglia).d.c, forma = c.partite.slice(-8), doti = [["Al servizio", pc(t.servitiVinti, t.serviti)], ["In risposta", pc(t.rispostiVinti, t.risposti)], ["Turni tenuti", pc(t.gameTenuti, t.gameServizio)], ["Partite vinte", pc(t.vinte, n)]];
-  return `<section class="testata" style="--tinta:${chiaro(tinta) ? "#5c7000" : tinta}"><div class="riga tra">${mio && !id ? "<span></span>" : `<a class="tondo" href="#classifica" aria-label="Indietro">${icona("indietro")}</a>`}${mio ? `<button class="tondo" data-f="impostazioni" aria-label="Impostazioni">${icona("ruota")}</button>` : ""}</div>${n ? `<span class="fantasma n" aria-hidden="true">${c.ovr}</span>` : ""}${mio ? `<a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a>` : `<span class="pupo">${K.personaggio(g.skin)}</span>`}<div class="chi"><h1>${e(g.nome)}</h1>${n ? `<a class="et" href="#guida" style="color:inherit;text-decoration:none">${icona("fulmine", "p")}Overall ${c.ovr}</a>` : `<span class="et">${daSolo() ? "Appena arrivato" : "Nuovo in lega"}</span>`}${med.length ? `<span class="meda">${med.slice(0, 3).map((m) => `<span class="md l${m.livello}"><span class="disco">${icona(m.icona)}</span></span>`).join("")}</span>` : ""}</div><div class="nume4">${[["Partite", n], ["Vinte", t.vinte], ["Voto", n ? num(t.voto / n, 1) : "-"], ["MVP", t.mvp]].map(([a, b]) => `<span><b class="n">${b}</b>${a}</span>`).join("")}</div></section>
+  return `<section class="testata" style="--tinta:${chiaro(tinta) ? "#5c7000" : tinta}"><div class="riga tra">${mio && !id ? "<span></span>" : `<a class="tondo" href="#classifica" aria-label="Indietro">${icona("indietro")}</a>`}${mio ? `<button class="tondo" data-f="impostazioni" aria-label="Impostazioni">${icona("ruota")}</button>` : ""}</div>${n ? `<span class="fantasma n" aria-hidden="true">${c.ovr}</span>` : ""}${mio ? `<a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a>` : `<span class="pupo">${K.personaggio(g.skin)}</span>`}<div class="chi"><h1>${e(g.nome)}</h1>${n ? `<a class="et" href="#guida" style="color:inherit;text-decoration:none">${icona("fulmine", "p")}Overall ${c.ovr}</a>` : `<span class="et">${daSolo() ? "Appena arrivato" : "Nuovo in lega"}</span>`}${Bd.anteprima(c, g)}</div><div class="nume4">${[["Partite", n], ["Vinte", t.vinte], ["Voto", n ? num(t.voto / n, 1) : "-"], ["MVP", t.mvp]].map(([a, b]) => `<span><b class="n">${b}</b>${a}</span>`).join("")}</div></section>
   <main>${mio ? `<div class="riga"><a class="bt v f1" href="#armadietto">${icona("maglia")}Armadietto</a><a class="bt f1" href="#stagione">${icona("corona")}Stagione</a></div>${daSolo() ? "" : `<a class="carta riga" href="#progressi" style="text-decoration:none;color:inherit"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2);width:42px;height:42px">${icona("grafico")}</i><span class="f1"><b>I tuoi progressi</b><small>Partite migliori, errori e mappe</small></span>${icona("avanti", "p")}</a>`}` : ""}<div class="due"><div class="col">
   ${n ? `${sezione("Il suo overall".replace("Il suo", mio ? "Il tuo" : "Il suo"), `<div class="carta doti">${St.voci(t).filter((x) => x.v != null).map((x) => `<div><span class="riga tra"><span>${x.nome}</span><b class="n">${x.v}</b></span>${barra(Math.max(4, (100 * (x.v - 55)) / 44), 100, x.nome)}</div>`).join("")}</div>`, "guida", "Come funziona")}${sezione("Ultime partite", `<div class="carta forma">${forma.map((x) => `<a href="#partita-${x.m.id}" class="${x.vinta ? "v" : x.tab.vinta ? "p" : ""}" aria-label="${x.vinta ? "Vinta" : x.tab.vinta ? "Persa" : "Pari"}">${x.vinta ? "V" : x.tab.vinta ? "P" : "="}</a>`).join("")}</div>`)}
   <section class="scelte c3">${[["Vincenti", t.vincenti], ["Errori", t.errori], ["Saldo", (t.vincenti - t.errori > 0 ? "+" : "") + (t.vincenti - t.errori)]].map(([a, v]) => `<div class="carta" style="padding:13px 15px"><b class="n" style="font-size:26px">${v}</b><br><span class="m">${a}</span></div>`).join("")}</section>` : `<div class="carta vuoto"><p>Nessuna partita pubblicata.</p></div>`}</div>
   <div class="col">${n > 1 ? (() => { const l = St.overallNelTempo(c); return `<section class="carta pila"><div class="riga tra"><h3>Overall nel tempo</h3><b class="n">${l.at(-1)}</b></div>${linea(l, Math.min(...l) - 1, Math.max(...l) + 1)}</section>`; })() : ""}
-  ${comp || best ? `<section class="carta pila">${comp ? `<a class="riga" href="#profilo-${comp[0]}" style="text-decoration:none;color:inherit">${avatar(gio(comp[0]))}<span class="f1"><span class="m">Compagno migliore</span><br><b>${e(gio(comp[0]).nome)}</b></span><b class="n">${comp[1].v} su ${comp[1].p}</b></a>` : ""}${best ? `<div class="riga"><span class="av" style="display:grid;place-items:center;color:#fff;background:var(--campo)">${icona("fulmine")}</span><span class="f1"><span class="m">Colpo che chiude di più</span><br><b>${St.NOME_COLPO[best[0]]}</b></span><b class="n">${best[1]}</b></div>` : ""}</section>` : ""}
-  <section class="pila"><div class="riga tra"><h2>Medaglie</h2><span class="m">${med.length} su ${St.MEDAGLIE.length}</span></div><div class="carta med">${[...med, ...St.medaglie(c).filter((x) => !x.livello)].map(disco).join("")}</div></section></div></div></main>`;
+  ${comp || best ? `<section class="carta pila">${comp ? `<a class="riga" href="#profilo-${comp[0]}" style="text-decoration:none;color:inherit">${avatar(gio(comp[0]))}<span class="f1"><span class="m">Compagno migliore</span><br><b>${e(gio(comp[0]).nome)}</b></span><b class="n">${comp[1].v} su ${comp[1].p}</b></a>` : ""}${best ? `<div class="riga"><span class="av" style="display:grid;place-items:center;color:#fff;background:var(--campo)">${icona("fulmine")}</span><span class="f1"><span class="m">Colpo che chiude di più</span><br><b>${St.NOME_COLPO[best[0]]}</b></span><b class="n">${best[1]}</b></div>` : ""}</section>` : ""}</div></div>${Bd.sezione(c, g)}</main>`;
 }
 // Una maglia troppo chiara non regge le scritte bianche
 const chiaro = (h) => { const x = /^#(..)(..)(..)$/.exec(h || ""); return !x || (0.3 * parseInt(x[1], 16) + 0.59 * parseInt(x[2], 16) + 0.11 * parseInt(x[3], 16)) > 150; };
@@ -171,7 +170,7 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
+const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -194,7 +193,7 @@ function contaSu() {
 }
 function disegna() {
   const [v, ...r] = dove().split("-"), id = r.join("-") || undefined, stessa = ultima === dove(), y = scrollY;
-  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
+  const pezzi = (h, nudo, att) => { $("app").className = nudo ? "nudo" : ""; const aperti = [...document.querySelectorAll("#app input[type=file][data-c]")].filter((x) => !x.files.length); $("app").innerHTML = h; for (const x of aperti) { const n = $(x.id); if (n && n.dataset.c === x.dataset.c) n.replaceWith(x); } menu(nudo ? null : att); scrollTo(0, stessa ? y : 0); ultima = dove(); U.dopo(); M.attacca(); Ex.dopo(); Gr.dopo(); attaccaMonete(); stringi(); barraScura(buio() || dove() === "negozio"); guardaDecori(); if (!stessa) contaSu(); };
   S.store.guarda?.(v === "gestionale" && S.store.capo === true);
   if (v === "gestionale") { document.title = "PitchEye Padel, gestionale"; return pezzi(Ge.gestionale(id), true); }
   const inv = v === "unisciti" ? legaDaCodice(id || "") : null, l = lega();
@@ -206,7 +205,7 @@ function disegna() {
   const f = VISTE[v] || home;
   let h; try { h = f(id); } catch (x) { console.error(x); h = null; }
   h ??= intesta("Non trovata", "home") + `<main><div class="carta vuoto"><p>Questa pagina non c'è più.</p><a class="bt v" href="#home">Torna alla home</a></div></main>`;
-  const att = (v === "progressi" || v === "numeri") ? (daSolo() ? "progressi" : "profilo") : v === "classifica" && daSolo() ? "progressi" : SOTTO[v] || (VISTE[v] ? v : "home"), pil = U.pillola();
+  const att = ["progressi", "numeri", "grafici", "grafico", "consigli"].includes(v) ? (daSolo() ? "progressi" : "profilo") : v === "classifica" && daSolo() ? "progressi" : SOTTO[v] || (VISTE[v] ? v : "home"), pil = U.pillola();
   if (v === "armadietto") return pezzi(h, false, null);
   pezzi(`<div id="pil" style="display:flex;justify-content:center;padding:${pil ? "8px 16px 0" : "0"}">${pil}</div>` + avvertenza() + h, false, att);
   if (v === "stagione") Ps.dopo();
@@ -227,13 +226,13 @@ let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTime
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
 SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillola(); p.style.padding = p.innerHTML ? "8px 16px 0" : "0"; } const d = dove(); if (d.startsWith("analisi") || (d.startsWith("gestionale") && !d.startsWith("gestionale-verifica") && J.prova && !$("sopra").firstChild && !document.activeElement?.matches("select,input"))) disegna(); else if (tutto && !fermo()) disegna(); };
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
-const app = { disegna, foglio, chiudi, nota, vai, dove };
-N.foglioMoneta();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gu, Im, Ar]) x.collega(app);
+const app = { disegna, foglio, chiudi, nota, vai, dove, scheda: (x) => { F.scheda = x; } };
+N.foglioMoneta(); Gr.foglio();
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Im.azioni, ...Ar.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
@@ -245,8 +244,6 @@ const AZIONI = {
   async ritira(id) { const m = structuredClone(partita(id)); m.stato = "domande"; await salvaPartita(m); chiudi(); disegna(); nota("Partita ritirata"); },
   elimina(id) { conferma("Eliminare la partita?", "Spariscono punti e statistiche, per tutti. Non si torna indietro.", `eliminaSi:${id}`, "Elimina"); },
   async eliminaSi(id) { if (J.id === id) { J.ctl?.abort(); J.id = null; J.errore = null; } chiudi(); vai("partite"); await togli("partite", id); for (const x of S.tutti.letture.filter((l) => l.partita === id)) await togli("letture", x.id); if (S.tutti.verifiche.some((v) => v.id === id)) await togli("verifiche", id); disegna(); nota("Partita eliminata"); },
-  medaglia(id) { const g = dove().startsWith("profilo-") ? gio(dove().slice(8)) : io(), m = St.medaglie(car()[g.id]).find((x) => x.id === id), mio = g.id === S.mio.io, v = g.vetrina || []; foglio(`<div class="vuoto" style="padding:6px"><div class="md l${m.livello}" style="transform:scale(1.5);margin:22px 0 26px"><span class="disco">${icona(m.livello ? m.icona : "lucchetto")}${luccichii(m.livello)}</span></div><h2>${e(m.nome)}</h2><p>${e(m.spiega)}</p><b class="n" style="font-size:34px">${m.v}</b></div><div class="pila">${m.passi.map((p, i) => `<div class="riga"><span class="f1">${St.LIVELLI[i + 1]}</span><b class="n" style="min-width:52px;text-align:right">${p}</b>${m.v >= p ? icona("ok") : icona("lucchetto")}</div>`).join("")}</div>${mio && m.livello ? bt(v.includes(id) ? "Togli dalla vetrina" : "Metti in vetrina", `vetrina:${id}`, "largo", "stella") : ""}`); },
-  async vetrina(id) { const g = io(), v = g.vetrina || []; await salvaGiocatore({ ...g, vetrina: v.includes(id) ? v.filter((x) => x !== id) : [id, ...v].slice(0, 3) }); chiudi(); disegna(); },
   aggiornaOra() { nota("Aggiorno"); setTimeout(() => NUOVA.subito?.(), 250); }, novitaViste() { raccontate(); disegna(); },
   guarda(id) { Ar.vaiA(K.pezzo(id).parte); vai("armadietto"); },
   proponi() { const d = new Date(Date.now() + 864e5); d.setHours(20, 0, 0, 0); const v = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); foglio(`<h2>Quando si gioca?</h2><label><span class="lab">Giorno e ora</span><input id="u-q" type="datetime-local" value="${v}"></label><label><span class="lab">Dove</span><input id="u-p" type="text" placeholder="Circolo e campo" maxlength="60"></label>${bt("Proponi", "proponiSi", "v largo", "calendario")}`); },
@@ -266,7 +263,7 @@ document.addEventListener("click", async (ev) => {
   const k = el.dataset.f; if (inCorso.has(k)) return;
   try { const p = AZIONI[f]?.(a, el, ev); if (p?.then) { inCorso.add(k); el.setAttribute("aria-busy", "true"); await p; } } catch (x) { console.error(x); nota(S.store.modo === "server" && x?.message && x?.code ? x.message : x?.code === "quota_exceeded" ? "Lo spazio è finito, elimina qualche partita" : x?.code ? "Non salvato. Controlla la connessione e riprova" : "Qualcosa è andato storto, riprova"); } finally { inCorso.delete(k); if (el.isConnected) el.removeAttribute("aria-busy"); }
 });
-const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); (U.cambi[i < 0 ? d : d.slice(0, i)] || Ge.cambi[i < 0 ? d : d.slice(0, i)])?.(i < 0 ? "" : d.slice(i + 1), el); };
+const alCambio = (el) => { const d = el.dataset?.c; if (!d) return; const i = d.indexOf(":"); [U, Ge, Gr].map((x) => x.cambi[i < 0 ? d : d.slice(0, i)]).find(Boolean)?.(i < 0 ? "" : d.slice(i + 1), el); };
 for (const t of ["input", "change"]) document.addEventListener(t, (ev) => { if ((t === "input") === (ev.target.type === "range")) alCambio(ev.target); });
 // se la pagina si ridisegna mentre si sceglie il video, la scelta non deve andare persa
 document.addEventListener("click", (ev) => { const x = ev.target; if (x.matches?.("input[type=file][data-c]")) x.onchange = () => { if (!x.isConnected) alCambio(x); }; });
@@ -285,7 +282,7 @@ addEventListener("hashchange", () => {
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
 const fermo = () => ["carica", "domande", "mano"].includes(dove().split("-")[0]) || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
 (async () => {
-  await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); Im.applicaAnimazioni();
+  await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
   const s = (S.store = await apri());
   S.mio = await s.mio();
   s.linea = (si) => { if (S.scollegato === !si) return; S.scollegato = !si; if (!fermo()) disegna(); };

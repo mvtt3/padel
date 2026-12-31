@@ -5,8 +5,8 @@ import * as St from "./stat.js";
 import * as A from "./ai.js";
 import { Unita, mmss, secondi } from "./video.js";
 import { V, J, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila } from "./motore.js";
-import { S, gio, io, partita, scrive, puoToccare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi } from "./dati.js";
-import { quotaRiga, foglioPieno, cambiaRegola } from "./lega.js";
+import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi } from "./dati.js";
+import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { nomeColore } from "./colori.js";
@@ -37,6 +37,7 @@ const RUOTA = `<svg class="ruota-t" viewBox="0 0 48 34" aria-hidden="true" fill=
 const INQUADRA = `<svg viewBox="0 0 176 104" aria-hidden="true"><rect x="3" y="3" width="170" height="98" rx="17" fill="#0d1836"/><rect x="13" y="10" width="150" height="84" rx="9" fill="#9cc3ff"/><path d="M13 58L60 36h56l47 22v27q0 9-9 9H22q-9 0-9-9z" fill="#1f62ff"/><path d="M60 36V18h56v18M60 36L13 58M116 36l47 22M13 24l47-6M163 24l-47-6" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2"/><path d="M27 74h122M88 74V42M50 41h76" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M39 47h98" stroke="#0d1836" stroke-width="3"/><g stroke="#0d1836" stroke-width="2"><circle cx="58" cy="66" r="6.5" fill="#d9f42a"/><circle cx="119" cy="64" r="6.5" fill="#d9f42a"/><circle cx="74" cy="38" r="3.6" fill="#ff8a2a"/><circle cx="103" cy="38" r="3.6" fill="#ff8a2a"/></g></svg>`;
 export function carica() {
   if (!scrive()) return intesta("Carica") + `<main><div class="carta vuoto">${icona("lucchetto")}<p>Per caricare serve un invito. Chiedilo a chi ti ha mandato il link.</p></div></main>`;
+  if (!puoCaricare() && !C?.a) return intesta("Carica") + nonAdmin();
   C ??= nuovo();
   return intesta(C.parti.length ? "Chi gioca" : C.a ? "Un altro set" : "Carica", null, C.parti.length || C.a || C.mano ? `<button class="tondo" data-f="annullaCarica" aria-label="Annulla">${icona("chiudi")}</button>` : "") + `<main class="carica">${fasi(0)}${C.apre ? `<div class="lavora"><div class="rimb"></div><h2>${e(C.apre)}</h2><p class="m">Il video resta sul tuo telefono</p></div>` : C.parti.length ? chiGioca() : video()}</main>`;
 }

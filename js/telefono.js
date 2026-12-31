@@ -54,3 +54,8 @@ let scura = null;
 export const barraScura = (si) => { if (!guscio || scura === si) return; scura = si; chiedi("SystemBars", "setStyle", { style: si ? "DARK" : "LIGHT", bar: "StatusBar" }).catch(() => {}); };
 // Il tasto indietro: prima chiude il foglio aperto, poi torna alla schermata prima, dalla casa esce
 export const tastoIndietro = (chiude, inCasa) => { if (guscio) try { cap.addListener("App", "backButton", ({ canGoBack }) => { if (chiude()) return; if (inCasa() || !canGoBack) chiedi("App", "minimizeApp").catch(() => {}); else history.back(); }); } catch {} };
+// L'apertura si sente anche in mano: colpi legati ai momenti dell'animazione, gli stessi di PitchEye. Partono dal tempo vero, cosi' restano a tempo anche se l'app si sveglia in ritardo
+export function vibraApertura() {
+  const a = globalThis.document?.getElementById("ap"); if (!a || !guscio || !vib) return; const ora = Number(a.getAnimations()[0]?.currentTime ?? 0);
+  for (const [t, forza] of [[60, "LIGHT"], [240, "LIGHT"], [380, "LIGHT"], [575, "MEDIUM"], [700, "LIGHT"], [996, "LIGHT"], [1200, "HEAVY"], [1330, "MEDIUM"], [1450, "LIGHT"], [1560, "MEDIUM"]]) if (t >= ora) setTimeout(() => { if (document.documentElement.getAttribute("data-apre") === "") tocco(forza); }, t - ora);
+}
