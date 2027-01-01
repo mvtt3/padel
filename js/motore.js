@@ -14,7 +14,7 @@ import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, 
 
 export const V = { sorgente: null, partita: null }; // i video aperti adesso
 export const J = { attivo: false, id: null }; // l'analisi in corso
-export const SVEGLIA = { cambia: () => {}, fatto: () => {} }; // chi disegna si aggancia qui
+export const SVEGLIA = { cambia: () => {}, fatto: () => {}, prima: async () => {} }; // chi disegna si aggancia qui
 
 const TUTTE = [
   { id: "opus-chiedi", nome: "Opus trova, chi vince lo chiede", testo: "Taglia gli scambi e chi carica tocca chi ha vinto", s: { trova: "claude-opus-5-6", legge: "", dubbi: "" } },
@@ -158,7 +158,7 @@ export async function lavora(m, lavoro, prova = false) {
 // Tutto mandato: per finire non serve piu' il video, basta aspettare le risposte
 export const inFila = (l) => !!l?.giro && l.fase === "cerca" && l.giro.every(([t]) => l.finestre[t] || l.fila?.[t]);
 // Le analisi lasciate in fila si riprendono da sole quando si riapre l'app
-export function ritira() { if (J.attivo || J.errore) return; const m = S.partite.find((x) => x.stato === "analisi" && x.da === S.mio.io && inFila(x.lavoro)); if (m) lavora(m, structuredClone(m.lavoro)); }
+let torno = false; export async function ritira() { if (J.attivo || J.errore || torno) return; const q = () => S.partite.find((x) => x.stato === "analisi" && x.da === S.mio.io && inFila(x.lavoro)); let m = q(); if (!m) return; torno = true; try { await Promise.race([SVEGLIA.prima(m.id), new Promise((ok) => setTimeout(ok, 15000))]); } catch {} torno = false; m = q(); if (m && !J.attivo) lavora(m, structuredClone(m.lavoro)); }
 // Quali set mancano per continuare
 export function mancano(m) { const l = (J.id === m.id && J.lavoro) || m.lavoro; if (inFila(l) && !l.scelta.legge) return []; const z = l?.pezzo || { da: 0, a: durataTot(m) }; let t = 0; return videoDi(m).map((v, i) => { const da = t; t += v.durata; return t > z.da + 1 && da < z.a - 1 && !haVideo(m.id, da + v.durata / 2) ? i + 1 : 0; }).filter(Boolean); }
 export function riprendi(m) { const mia = J.id === m.id && J.lavoro; return lavora(m, mia ? J.lavoro : m.lavoro || A.nuovoLavoro(conf().scelta), mia ? J.prova : false); }

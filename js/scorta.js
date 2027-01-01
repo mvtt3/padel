@@ -49,7 +49,27 @@ const ST = new Map(), LAV = new Map(), URLS = new Map(); let avvisa = () => {}; 
 // { n: quante servono, fatte, byte, finito, corre } oppure null se per questa partita non si e' ancora guardato
 export const stato = (id) => ST.get(id) || null;
 const nota = (id, x) => { ST.set(id, { ...(ST.get(id) || {}), ...x }); avvisa(id); };
-export async function guarda(id) { if (ST.has(id) && ST.get(id).letto) return ST.get(id); const s = await fai("stato", "readonly", (x) => x.get(id)); nota(id, { ...(s && s !== true ? s : { n: 0, fatte: 0, byte: 0, finito: false }), ...(ST.get(id) || {}), letto: true }); return ST.get(id); }
+export async function guarda(id) { if (ST.has(id) && ST.get(id).letto) return ST.get(id); const s = await fai("stato", "readonly", (x) => x.get(id)); nota(id, { ...(s && s !== true ? { ...s, ...(s.copie?.length ? { copia: "si" } : {}) } : { n: 0, fatte: 0, byte: 0, finito: false }), ...(ST.get(id) || {}), letto: true }); return ST.get(id); }
+// Si scrive solo quello che cambia: clip e copie stanno nello stesso foglietto
+const scrivi = async (id, x) => { const s = await fai("stato", "readonly", (o) => o.get(id)); await fai("stato", "readwrite", (o) => o.put({ n: 0, fatte: 0, byte: 0, finito: false, ...(s && s !== true ? s : {}), ...x, quando: Date.now() }, id)); };
+
+// ---------- il video intero, per un po' ----------
+// Se chi carica chiude l'app prima del risultato il video serve ancora. Invece di chiederglielo se ne tiene una copia, e si butta appena la partita e' a posto
+const copieDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("copie", { create: true }), MARGINE = 1.5e9; const INCORSO = new Map();
+// parti = [{ i: quale set, file, nome }]. Torna i file copiati, o null se non c'e' posto o il telefono non sa farlo
+export async function copia(id, parti) {
+  const no = (x) => { if (x) console.warn("copia", x); nota(id, { copia: "no" }); return null; }; if (!parti.length) return null; await guarda(id); if (!navigator.storage?.getDirectory || typeof Worker === "undefined") return no();
+  if ((await posto()) < parti.reduce((n, p) => n + p.file.size, 0) + MARGINE) return no("poco spazio"); nota(id, { copia: "va", perc: 0 }); const fatte = [];
+  for (const [k, p] of parti.entries()) {
+    const nome = `${id}-${p.i}`, w = new Worker(new URL("./scorta-lavoro.js", import.meta.url), { type: "module" }); INCORSO.set(id, w);
+    const x = await new Promise((ok) => { w.onmessage = ({ data }) => { if (data.perc) return nota(id, { perc: Math.round((100 * k + data.perc) / parti.length) }); ok(data); }; w.onerror = (e) => { e.preventDefault?.(); ok({ errore: "lavoro" }); }; w.postMessage({ nome, file: p.file }); }); w.terminate(); INCORSO.delete(id);
+    if (!x.fatto || x.peso !== p.file.size) { for (const q of fatte) await toglie(q.nome); return no(x.errore || "peso"); } fatte.push({ nome, i: p.i, peso: x.peso, orig: p.nome });
+  }
+  await scrivi(id, { copie: fatte }); nota(id, { copia: "si", copie: fatte }); return copie(id);
+}
+const toglie = async (nome) => { try { await (await copieDir()).removeEntry(nome); } catch {} };
+export async function copie(id) { const s = await fai("stato", "readonly", (o) => o.get(id)); if (!s?.copie?.length) return null; try { const c = await copieDir(), l = []; for (const q of [...s.copie].sort((a, b) => a.i - b.i)) { const f = await (await c.getFileHandle(q.nome)).getFile(); if (f.size !== q.peso) return null; l.push(f); } return l; } catch { return null; } }
+export async function viaCopia(id) { INCORSO.get(id)?.postMessage({ op: "basta" }); const s = await fai("stato", "readonly", (o) => o.get(id)); if (!s?.copie) return; for (const q of s.copie) await toglie(q.nome); await scrivi(id, { copie: null }); if (ST.has(id)) nota(id, { copia: null, copie: null }); }
 const posto = async () => { try { const e = await navigator.storage.estimate(); return e.quota - e.usage; } catch { return Infinity; } };
 // u = i video aperti (Unita). Una partita alla volta, piano piano: se serve altro si aspetta. pausa() = true mentre non e' il momento
 export function metti(m, u, pausa = () => false, area = null) {
@@ -63,13 +83,17 @@ export function metti(m, u, pausa = () => false, area = null) {
       const c = await taglia(q.lettore, Math.max(0, x.da - z), Math.min(q.durata, x.a - z), area).catch(() => null); if (!c || l.stop) { buche++; if (buche > 3) break; continue; }
       if (!(await fai("clip", "readwrite", (o) => o.put({ blob: c.blob, dura: c.dura, da: x.da }, [id, x.t])))) { buche++; break; } fatte++; byte += c.blob.size; nota(id, { fatte, byte });
     }
-    const fine = !l.stop && fatte === voglio.length; nota(id, { corre: false, finito: fine }); if (!l.stop) await fai("stato", "readwrite", (o) => o.put({ n: voglio.length, fatte, byte, finito: fine, quando: Date.now() }, id));
+    const fine = !l.stop && fatte === voglio.length; nota(id, { corre: false, finito: fine }); if (!l.stop) await scrivi(id, { n: voglio.length, fatte, byte, finito: fine });
   })().catch((x) => { console.warn("scorta", x); nota(id, { corre: false }); }).finally(() => LAV.delete(id)); LAV.set(id, l); return l.p;
 }
 // Le clip di una partita, pronte da guardare: t -> { url, dura, da }. Si aprono una volta sola
 export async function prendi(id) { if (URLS.has(id)) return URLS.get(id); const k = (await fai("clip", "readonly", (x) => x.getAllKeys(di(id)))) || [], v = (await fai("clip", "readonly", (x) => x.getAll(di(id)))) || [], m = new Map(); if (Array.isArray(k) && Array.isArray(v)) k.forEach((c, i) => v[i]?.blob && m.set(c[1], { url: URL.createObjectURL(v[i].blob), dura: v[i].dura, da: v[i].da })); URLS.set(id, m); return m; }
 export const pronte = (id) => URLS.get(id) || null;
 export function lascia(id) { for (const x of URLS.get(id)?.values() || []) URL.revokeObjectURL(x.url); URLS.delete(id); }
-export async function butta(id) { const l = LAV.get(id); if (l) l.stop = true; lascia(id); ST.delete(id); await fai("clip", "readwrite", (x) => x.delete(di(id))); await fai("stato", "readwrite", (x) => x.delete(id)); }
-// Quelle dimenticate se ne vanno da sole
-export async function pulisci() { const k = (await fai("stato", "readonly", (x) => x.getAllKeys())) || [], v = (await fai("stato", "readonly", (x) => x.getAll())) || []; if (Array.isArray(k)) for (let i = 0; i < k.length; i++) if (Date.now() - (v[i]?.quando || 0) > GIORNI * 864e5) await butta(k[i]); }
+export async function butta(id) { await viaCopia(id); const l = LAV.get(id); if (l) l.stop = true; lascia(id); ST.delete(id); await fai("clip", "readwrite", (x) => x.delete(di(id))); await fai("stato", "readwrite", (x) => x.delete(id)); }
+// Le dimenticate se ne vanno da sole. inutile(id) = la partita e' a posto e il video intero non serve piu', null = quella partita qui non si vede
+export async function pulisci(inutile = () => null) {
+  const k = (await fai("stato", "readonly", (x) => x.getAllKeys())) || [], v = (await fai("stato", "readonly", (x) => x.getAll())) || [], vive = new Set(); if (!Array.isArray(k)) return;
+  for (let i = 0; i < k.length; i++) { const g = (Date.now() - (v[i]?.quando || 0)) / 864e5; if (g > GIORNI) { await butta(k[i]); continue; } if (!v[i]?.copie?.length) continue; const u = inutile(k[i], v[i]); if (u === true || (u === null && g > 14)) await viaCopia(k[i]); else for (const q of v[i].copie) vive.add(q.nome); }
+  try { const c = await copieDir(); for await (const [n, h] of c.entries()) if (h.kind === "file" && !vive.has(n) && ![...INCORSO.keys()].some((id) => n.startsWith(`${id}-`))) await c.removeEntry(n).catch(() => {}); } catch {} // copie rimaste a meta'
+}

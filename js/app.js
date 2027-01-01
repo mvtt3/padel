@@ -370,6 +370,6 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
     tira: () => !["carica", "mano", "domande", "registra", "precisi"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
-  ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
+  ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); setTimeout(() => U.riprendiScorta().catch((x) => console.warn("scorta", x)), 6000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
   await tieniVersione().catch(() => {}); cerca(); document.addEventListener("visibilitychange", () => { if (!document.hidden) cerca(); });
 })();

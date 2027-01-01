@@ -3,7 +3,7 @@
 import { giochi, avanti as laProssima, rispondi, rimaste, incerti, quanteClip, posa, senza } from "./precisi.js";
 import { V, haVideo } from "./motore.js"; import * as SC from "./scorta.js";
 import { S, partita, puoToccare, salvaPartita, gio, nomiDi, tab, mappaDi, mieTutte, NESSUNO } from "./dati.js";
-import { chiedivideo, riapriVideo } from "./carica.js";
+import { chiedivideo, riapriVideo, apriDaSolo } from "./carica.js";
 import { finta } from "./finta.js";
 import { ripresa } from "./ripresa.js";
 import { stelle } from "./moto.js";
@@ -11,7 +11,8 @@ import { suona } from "./suoni.js";
 import { tocco } from "./telefono.js";
 import { leggi, scrivi } from "./ricordo.js";
 import { e, bt, icona, avatar, durata, quando, circa } from "./ui.js";
-let app; export const collega = (a) => { app = a; SC.quandoCambia(aggiornaCarta); setTimeout(() => SC.pulisci().catch(() => {}), 15000); a.guardaClip = () => !!$(".clpt"); a.clipPronta = () => (pronto(app.dove().slice(8)) ? azioni.clVia() : app.disegna()); a.occupa = (si, male) => { const r = $(".cl-via"), t = r?.querySelector(".cl-i .bt"), f = $("#cl-file"); if (!r || !t) return; r.classList.toggle("cl-apre", si); t.lastChild.textContent = si ? "Apro il video" : "Scegli il video"; if (f) { f.classList.toggle("male", !!male); if (male) { suona("error"); f.querySelector("strong").textContent = /partita/.test(male) ? "Non è questo il video" : /^Quest[ao] (è|file)/.test(male) ? male.split(",")[0] : "Questo video non si apre"; } } }; };
+let app; export const collega = (a) => { app = a; SC.quandoCambia(aggiornaCarta); a.guardaClip = () => !!$(".cl-gioca:not(.vista)"); // si ritaglia anche mentre si guardano, nei momenti in cui la clip si sta gia' ripetendo
+  a.clipPronta = () => (pronto(app.dove().slice(8)) ? azioni.clVia() : app.disegna()); a.occupa = (si, male) => { const r = $(".cl-via"), t = r?.querySelector(".cl-i .bt"), f = $("#cl-file"); if (!r || !t) return; r.classList.toggle("cl-apre", si); t.lastChild.textContent = si ? "Apro il video" : "Scegli il video"; if (f) { f.classList.toggle("male", !!male); if (male) { suona("error"); f.querySelector("strong").textContent = /partita/.test(male) ? "Non è questo il video" : /^Quest[ao] (è|file)/.test(male) ? male.split(",")[0] : "Questo video non si apre"; } } }; };
 const $ = (s) => document.querySelector(s), SEC = 8, VISTO = "padel-stime-visto";
 // Nella lega di esempio il video non c'e': le clip sono disegnate, per poter provare lo stesso
 const disegnate = () => globalThis.CLIP_DISEGNATE === true;
@@ -27,11 +28,11 @@ const sipuo = (m) => puoToccare(m) && !m.punti.some((p) => p.dubbio);
 // Il video serve ancora? Si dice alla fine, quando la partita e' pronta
 const mega = (b) => `${Math.max(1, Math.round(b / 1e6))} MB`;
 function dentroCarta(m) {
-  const s = SC.stato(m.id), n = tab(m).stimati; if (!s?.letto) { void SC.guarda(m.id); return ""; }
-  const [ic, t, d, k] = !n || m.fissata ? ["ok", "Puoi cancellare il video", "Qui non serve più", "si"] : s.finito ? ["ok", "Puoi cancellare il video", `Le clip che servono sono qui, ${mega(s.byte)}`, "si"] : s.corre ? ["film", "Tieni ancora il video", `Salvo le clip, ${s.fatte} di ${s.n}`, "va"] : ["film", "Tieni il video", "Serve per rivedere i punti", ""];
-  return `<i class="${k}">${icona(ic)}</i><span class="f1"><b>${t}</b><small>${d}</small></span>${k === "va" ? `<em style="--v:${Math.round((100 * s.fatte) / Math.max(1, s.n))}"></em>` : ""}`;
+  const s = SC.stato(m.id), lavora = m.stato === "analisi", n = lavora ? 1 : tab(m).stimati; if (!s?.letto) { void SC.guarda(m.id); return ""; }
+  const [ic, t, d, k] = s.copia === "va" ? ["film", "Tieni il video", `Ne faccio una copia, ${s.perc || 0}%`, "va"] : !s.finito && n && !m.fissata && s.copia === "si" ? ["ok", "Puoi cancellare il video", "Tengo io quello che serve", "si"] : lavora ? ["film", "Tieni il video", "Ti dico io quando puoi cancellarlo", ""] : !n || m.fissata ? ["ok", "Puoi cancellare il video", "Qui non serve più", "si"] : s.finito ? ["ok", "Puoi cancellare il video", `Le clip che servono sono qui, ${mega(s.byte)}`, "si"] : s.corre ? ["film", "Tieni ancora il video", `Salvo le clip, ${s.fatte} di ${s.n}`, "va"] : ["film", "Tieni il video", "Serve per rivedere i punti", ""];
+  return `<i class="${k}">${icona(ic)}</i><span class="f1"><b>${t}</b><small>${d}</small></span>${k === "va" ? `<em style="--v:${s.copia === "va" ? s.perc || 0 : Math.round((100 * s.fatte) / Math.max(1, s.n))}"></em>` : ""}`;
 }
-export const cartaVideo = (m) => (!m || disegnate() || !puoToccare(m) || !m.video?.length || !m.punti.some((p) => p.serve) ? "" : `<div class="tieni-v" data-scorta="${m.id}">${dentroCarta(m)}</div>`);
+export const cartaVideo = (m, prima = false) => (!m || disegnate() || !puoToccare(m) || !m.video?.length || (!prima && !m.punti.some((p) => p.serve)) ? "" : `<div class="tieni-v" data-scorta="${m.id}">${dentroCarta(m)}</div>`);
 function aggiornaCarta(id) { for (const x of document.querySelectorAll(`[data-scorta="${CSS.escape(id)}"]`)) { const m = partita(id); if (m) x.innerHTML = dentroCarta(m); } }
 export function invito(m) {
   const n = m && sipuo(m) ? tab(m).stimati : 0; if (!n) return ""; const k = circaClip(m);
@@ -80,9 +81,9 @@ const DUE = [["Palle break", (t, i) => t.squadre[i].qAvute / 2], ["Punti di fila
 const foto = (m) => { const t = tab(m); return DUE.map(([, f]) => [f(t, 0), f(t, 1)]); };
 function fine(m) {
   const ora = foto(m), tutte = !Q.resta, io = m.giocatori.indexOf(S.mio.io), ord = io >= 2 ? [1, 0] : [0, 1], boh = Q.no.size;
-  return `<div class="clpt cl-fine"><div class="cl-fi">${tutte ? `<i class="cl-ok" id="cl-ok">${icona("ok")}</i>` : ""}<h1>${tutte ? "Via tutte le stime" : Q.resta === 1 ? "Resta 1 stima" : `Restano ${Q.resta} stime`}</h1><p>${tutte ? `${Q.detti} clip e i numeri sono sicuri.${mappaDi(m)?.inc ? " Solo chi sta a rete resta stimato: maglie uguali." : ""}${boh ? ` ${boh === 1 ? "Uno scambio non si capiva" : `${boh} scambi non si capivano`}: ${boh === 1 ? "l'ho messo" : "li ho messi"} io.` : ""}` : "Quello che hai fatto è salvato. Puoi riprendere da qui."}</p>
+  return `<div class="clpt cl-fine"><div class="cl-fi"><i class="cl-ok" ${tutte ? 'id="cl-ok"' : ""}>${icona("ok")}</i><h1>${tutte ? "Via tutte le stime" : Q.detti === 1 ? "1 clip salvata" : `${Q.detti} clip salvate`}</h1><p>${tutte ? `${Q.detti} clip e i numeri sono sicuri.${mappaDi(m)?.inc ? " Solo chi sta a rete resta stimato: maglie uguali." : ""}${boh ? ` ${boh === 1 ? "Uno scambio non si capiva" : `${boh} scambi non si capivano`}: ${boh === 1 ? "l'ho messo" : "li ho messi"} io.` : ""}` : `Continua quando vuoi, si riparte da qui. Ne ${quanteClip(Q.G, salta) === 1 ? "manca una" : `mancano circa ${quanteClip(Q.G, salta)}`}.`}</p>
   ${tutte ? `<div class="cl-pd"><span></span>${ord.map((i) => volti(m, "AB"[i])).join("")}${DUE.map(([n], k) => `<b>${n}</b>${ord.map((i) => `<span class="n"><s>≈${Q.foto[k][i]}</s>${ora[k][i]}</span>`).join("")}`).join("")}</div>` : ""}</div>
-  <div class="cl-fb">${tutte ? bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo") : bt("Continua", "clRiprendi", "v g largo", "play") + bt("Basta così", "clEsci", "largo")}</div></div>`;
+  <div class="cl-fb">${tutte ? bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo") : bt("Continua", "clRiprendi", "v g largo", "play") + bt("Esci", "clEsci", "largo")}</div></div>`;
 }
 
 // ---------- il motore ----------
@@ -139,12 +140,12 @@ export function dopo() {
 
 export const azioni = {
   stima(x) { foglioStima(x); },
-  async clApri(id) { Q = null; if (!haVideo(id) && !disegnate()) await SC.prendi(id); app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
+  async clApri(id) { Q = null; if (!haVideo(id) && !disegnate()) { await SC.prendi(id); if (!pronto(id)) await apriDaSolo(id); } app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
   clVia() { scrivi(VISTO, "si"); const m = partita(app.dove().slice(8)); if (!Q) comincia(m); app.disegna(); },
   clVince(v) { if (!Q?.ora || $(".cl-c.presa")) return; tocco("MEDIUM"); ricorda(); rispondi(Q.G, Q.ora.p, v); Q.detti++; return dopoRisposta(v); },
-  clBoh() { if (!Q?.ora) return; tocco(); ricorda(); Q.no.add(Q.ora.p.t); return dopoRisposta(); },
+  clBoh() { if (!Q?.ora) return; tocco(); ricorda(); Q.detti++; Q.no.add(Q.ora.p.t); return dopoRisposta(); },
   // prima palla, riscaldamento, palla passata: si toglie se il game torna lo stesso. Se no quello scambio ci vuole per forza, e si salta
-  clNon() { if (!Q?.ora) return; tocco(); ricorda(); const { g, p } = Q.ora, x = senza(g, p); if (x) { Q.via.add(p.t); Q.G = Q.G.map((y) => (y === g ? x : y)); } else { Q.no.add(p.t); app.nota("In questo game serve, lo lascio"); } return dopoRisposta(); },
+  clNon() { if (!Q?.ora) return; tocco(); ricorda(); Q.detti++; const { g, p } = Q.ora, x = senza(g, p); if (x) { Q.via.add(p.t); Q.G = Q.G.map((y) => (y === g ? x : y)); } else { Q.no.add(p.t); app.nota("In questo game serve, lo lascio"); } return dopoRisposta(); },
   clAnnulla() { const x = Q?.fatte.pop(); if (!x) return; tocco(); Q.G = x.G; Q.no = x.no; Q.via = x.via; Q.detto = ""; Q.detti = Math.max(0, Q.detti - 1); Q.salvati = -1; scegli(); aggiorna(); },
   clPrima() { if (!Q) return; if (disegnate()) return film?.daCapo(); if (!haVideo(Q.id)) { const v = $(".cl-v video.su"); if (v) { v.currentTime = 0; v.play().catch(() => {}); } return; } Q.prima = !Q.prima; aggiorna(); }, clLento() { lento = !lento; aggiorna(); },
   clZoom(_, el, ev) { const r = el.getBoundingClientRect(), su = el.classList.toggle("zoom"); if (su) { el.style.setProperty("--x", `${(100 * (ev.clientX - r.left)) / r.width}%`); el.style.setProperty("--y", `${(100 * (ev.clientY - r.top)) / r.height}%`); } },

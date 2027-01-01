@@ -9,14 +9,14 @@ import { tocco, acceso } from "./telefono.js";
 import { segnaVideo, cartaInterrotto, rigaIphone, foglioIphone } from "./arrivo.js";
 import { finisceSet, proponi, spinta } from "./giochi.js";
 import { Unita, mmss, secondi } from "./video.js";
-import { V, J, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila, tieniClip } from "./motore.js";
+import { V, J, SVEGLIA, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila, tieniClip } from "./motore.js";
 import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi, domandeDi } from "./dati.js";
 import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { impronta, stessoVideo } from "./impronta.js";
 import { registrate, ancoraQui, prendi } from "./registra.js";
-import { cartaVideo } from "./clip.js";
+import { cartaVideo } from "./clip.js"; import * as SC from "./scorta.js";
 import { sfondo } from "./telefono.js";
 import { e, bt, scelte, icona, intesta, avatar, barra, durata, quando, quandoOra, segnapunti } from "./ui.js";
 
@@ -125,8 +125,8 @@ function figure() {
 const LOSAI = REGOLE.flatMap(([, , r]) => r).filter((t) => t.length > 40 && t.length < 150);
 export const mostraDato = () => LOSAI[Math.floor(Date.now() / 15000) % LOSAI.length];
 export const pillola = () => { if (!J.id || J.prova || app.dove().startsWith("analisi") || app.dove().startsWith("gestionale")) return ""; if (J.errore) return `<a class="et ${J.pausa ? "cam" : "no"}" href="#analisi-${J.id}" style="text-decoration:none">${icona(J.pausa ? "pausa" : "attento", "p")}${J.pausa ? "Analisi in pausa" : "Analisi ferma"}</a>`; return J.attivo ? `<a class="et cam" href="#analisi-${J.id}" style="text-decoration:none">${J.stato?.fase === "attesa" ? "Analisi in arrivo" : `<span class="n">${A.percento(J.stato)}%</span>Analisi in corso`}</a>` : ""; };
-// Il video serve fino alla fine, e un po' anche dopo: si dice mentre si aspetta
-const tieniVideo = (m) => (videoDi(m).every((v) => ancoraQui([v.nome])) ? "" : `<div class="tieni-v"><i>${icona("film")}</i><span class="f1"><b>Tieni il video</b><small>Ti dico io quando puoi cancellarlo</small></span></div>`);
+// Il video serve fino alla fine: si dice mentre si aspetta. Se l'app ne ha gia' una copia si puo' cancellare subito
+const tieniVideo = (m) => (videoDi(m).every((v) => ancoraQui([v.nome])) ? "" : cartaVideo(m, true));
 export function analisi(id) {
   const m = partita(id); if (!m) return null;
   if (m.stato !== "analisi") return domande(id);
@@ -236,7 +236,7 @@ function foglioPunto(m, i, p) {
 // ---------- dopo ogni disegno ----------
 // Il ritratto di ognuno, dalla foto dove e' stato scelto
 function ritratti() { if (C) for (const i of POSTI()) { const x = $(`gc-${i}`), q = C.segni[i], I = q?.foto?.img; if (!x || !I?.width) continue; const hh = (q.y1 - q.y0) * I.height * 1.18, ww = Math.min(I.width, (hh * x.width) / x.height), h2 = Math.min(I.height, (ww * x.height) / x.width), sx = Math.max(0, Math.min(I.width - ww, ((q.x0 + q.x1) / 2) * I.width - ww / 2)), sy = Math.max(0, Math.min(I.height - h2, ((q.y0 + q.y1) / 2) * I.height - h2 / 2)), y = x.getContext("2d"); y.imageSmoothingQuality = "high"; y.drawImage(I, sx, sy, ww, h2, 0, 0, x.width, x.height); } }
-export function dopo() { ritratti(); if (C?.strano) ritrattoStrano(); if (C) CG.dopo(); else document.documentElement.classList.remove("in-scel"); attaccaClip(); }
+export function dopo() { const qui = app.dove(), k = qui.indexOf("-"); if (k > 0 && ["domande", "analisi", "mano"].includes(qui.slice(0, k)) && !haVideo(qui.slice(k + 1))) apriDaSolo(qui.slice(k + 1)).then((si) => { if (si && app.dove() === qui && !document.querySelector("#sopra .foglio")) app.disegna(); }); ritratti(); if (C?.strano) ritrattoStrano(); if (C) CG.dopo(); else document.documentElement.classList.remove("in-scel"); attaccaClip(); }
 
 const MIN = 20;
 // Un video conta una volta sola: se la partita c'e' gia' ci si va, invece di rifarla
@@ -262,7 +262,7 @@ export const cambi = {
     if (poi !== "clip") app.nota("Apro il video"); else app.occupa(true);
     try { await riapri(m, f); } catch (x) { if (poi === "clip") return app.occupa(false, x.message); return app.nota(x.message); }
     if (poi === "riprendi") return azioni.riprendi(id);
-    tieniClip(id, app.guardaClip); if (poi === "clip") return app.clipPronta();
+    tieniClip(id, app.guardaClip); const st = await SC.guarda(id); if (!st.finito && !st.copie && !st.copia && V.partita === id) void mettiCopia(id, V.sorgente.parti.map((p, i) => ({ i, p })).filter((x) => x.p)); if (poi === "clip") return app.clipPronta();
     if (bozza) app.foglio(foglioPunto(m, bozza.i, bozza.p)); app.disegna();
   },
   npt(k, el) { const x = secondi(el.value); if (Number.isFinite(x)) bozza.p[k] = x; },
@@ -270,6 +270,23 @@ export const cambi = {
 };
 // Un video appena registrato con l'app: stesso giro di quelli scelti dalla galleria
 export function arriva(files) { C?.parti.forEach((p) => p.chiudi()); C = nuovo(); app.vai("carica"); app.disegna(); return cambi.video("", { files }); }
+// Una copia del video resta nell'app finche' serve. Appena c'e' si legge da li': l'originale si puo' gia' cancellare
+async function mettiCopia(id, l) { l = l.filter((x) => x.p.file && !ancoraQui([x.p.nome])); const f = await SC.copia(id, l.map((x) => ({ i: x.i, file: x.p.file, nome: x.p.nome }))).catch((x) => (console.warn("copia", x), null)); if (f?.length === l.length) l.forEach((x, k) => { x.p.file = f[k]; if (x.p.lettore) x.p.lettore.file = f[k]; }); }
+// Il video di questa partita e' ancora qui, registrato con l'app o copiato? Allora si apre da solo, senza chiedere niente
+const aprendo = new Map();
+export function apriDaSolo(id) {
+  const m = partita(id); if (!m || haVideo(id) || (J.attivo && J.id !== id) || !puoToccare(m) || !videoDi(m).length) return Promise.resolve(false); if (aprendo.has(id)) return aprendo.get(id);
+  const p = (async () => { const nomi = nomiVideo(id), f = ancoraQui(nomi) ? await prendi(nomi) : await SC.copie(id); if (!f?.length || haVideo(id)) return false; await riapri(m, f); tieniClip(id, app.guardaClip); return true; })().catch((x) => (console.warn("da solo", x?.message || x), false)).finally(() => aprendo.delete(id)); aprendo.set(id, p); return p;
+}
+SVEGLIA.prima = apriDaSolo;
+// Il video intero non serve piu': partita pubblicata, niente da chiedere, clip gia' salvate o stime gia' tolte
+const inutile = (id, s) => { const m = partita(id); if (!m) return null; if (V.partita === id) return false; return m.stato === "pubblicata" && !m.punti.some((p) => p.dubbio) && (!!m.fissata || !tab(m).stimati || !!s.finito); };
+// All'apertura si finisce quello che era rimasto a meta': le clip dell'ultima partita, poi si fa pulizia
+export async function riprendiScorta() {
+  const mie = S.partite.filter((m) => m.stato !== "analisi" && !m.fissata && m.da === S.mio.io && Date.now() - m.quando < 20 * 864e5 && tab(m).stimati).sort((a, b) => b.quando - a.quando).slice(0, 3);
+  for (const m of mie) { const s = await SC.guarda(m.id); if (s.finito || J.attivo || V.sorgente) continue; if (await apriDaSolo(m.id)) break; }
+  await SC.pulisci(inutile);
+}
 const dueParti = (a) => { const i = a.indexOf(":"); return [a.slice(0, i), a.slice(i + 1)]; };
 // Il video trascinato sulla pagina, col computer
 export const riapriVideo = (arg, files) => cambi.riapri(arg, { files: [...files].filter((f) => !f.type || f.type.startsWith("video/")) });
@@ -306,7 +323,7 @@ export const azioni = {
     }
     C = null;
     if (c.mano) { m.video.forEach((v) => delete v.quando); m.stato = "domande"; m = await salvaPartita(m); return app.vai(`mano-${m.id}`); }
-    m = await salvaPartita(m); app.vai(`analisi-${m.id}`); lavora(m, l);
+    m = await salvaPartita(m); app.vai(`analisi-${m.id}`); lavora(m, l); void mettiCopia(m.id, c.parti.map((p, i) => ({ i: i + gia, p })));
   },
   async loStesso(id) { const m = structuredClone(partita(id)), l = (J.id === id && J.lavoro) || m.lavoro; l.scheda.ok = true; m.lavoro = l; await salvaPartita(m); azioni.riprendi(id); },
   async cambiaVideo(id) { const m = structuredClone(partita(id)), da = ((J.id === id && J.lavoro) || m.lavoro)?.pezzo?.da || 0; if (J.id === id) { J.id = null; J.errore = null; J.lavoro = null; } // un set aggiunto dopo: si toglie solo quello, il resto della partita resta
