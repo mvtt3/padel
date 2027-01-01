@@ -564,3 +564,4 @@ button.sti::after{content:"";position:absolute;inset:-13px -10px}.sti .ci{color:
 .tv small .sti{margin-right:6px}h2 .sti,h3 .sti{margin-left:5px;vertical-align:3px}.quadri b .sti{margin-left:7px;vertical-align:6px}.notte .sti{color:#d3ec4a;background:#d3ec4a24;box-shadow:inset 0 0 0 1.2px #d3ec4a70}.dico .sti{vertical-align:2px}
 .fo-st{justify-items:start;gap:12px}.fo-st .tic,.fo-st .bt{width:100%}.stime .sti{pointer-events:none}
 @media(max-width:340px){.tavola[style*="--c:4"] .tv:not(.testa-t)>span:first-child small:not(:has(.sti)){display:none}}
+.rip{width:100%}.rip b{font-size:15.5px}

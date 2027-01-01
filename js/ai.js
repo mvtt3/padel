@@ -60,7 +60,8 @@ export function pulisceScheda(r) {
   let q = (Array.isArray(x.riquadro) ? x.riquadro : []).map(Number); if (q.every((n) => n <= 1.01)) q = q.map((n) => n * 100); const buono = q.length === 4 && q.every((n) => n >= 0 && n <= 100) && q[1] - q[0] >= 20 && q[3] - q[2] >= 30;
   // Un campo tagliato non ferma l'analisi: nelle prove i punti si trovano lo stesso. Si avvisa per buio, sfocato, storto, mosso o coperto
   const detti = ["luce", "fuoco", "dritto", "fermo", "libero"].some((k) => k in x), grave = !detti || ["buio", "bruciata"].includes(x.luce) || ["sfocato", "sgranato"].includes(x.fuoco) || [x.dritto, x.fermo, x.libero].includes(false);
-  return { ...(buono ? { riquadro: { su: Math.max(0, q[0] - 8), giu: Math.min(100, q[1] + 6), sx: Math.max(0, q[2] - 5), dx: Math.min(100, q[3] + 5) } } : {}), esito: esito === "difetti" && (!difetti.length || !grave) ? "bene" : esito, difetti, consiglio: String(x.consiglio || "").trim().slice(0, 140) };
+  return { ...(buono ? { riquadro: { su: Math.max(0, q[0] - 8), giu: Math.min(100, q[1] + 6), sx: Math.max(0, q[2] - 5), dx: Math.min(100, q[3] + 5) } } : {}), esito: esito === "difetti" && (!difetti.length || !grave) ? "bene" : esito, difetti, consiglio: String(x.consiglio || "").trim().slice(0, 140),
+    cosa: [["buio", ["buio", "bruciata"].includes(x.luce)], ["sfocato", ["sfocato", "sgranato"].includes(x.fuoco)], ["storto", x.dritto === false], ["mosso", x.fermo === false], ["coperto", x.libero === false], ["tagliato", x.campo === "in parte" || x.vicino === "no"]].filter(([, si]) => si).map(([k]) => k) };
 }
 
 // corta = la risposta a righe, senza ripetere i nomi dei campi: stesse letture, un sesto di spesa in meno (1 gennaio 2027, 542 scambi)

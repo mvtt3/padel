@@ -1,9 +1,10 @@
 // Mentre si mette il telefono: il campo si vede tutto o no, e cosa fare per sistemarlo. Una frase alla volta, la piu' importante.
 import { proietta, buona, SERV, RETE, LUNGO, LARGO } from "./campo.js";
+import { BASSO } from "./ripresa.js";
 const FRASI = {
   cerco: "Inquadra il campo più o meno così", buio: "C'è poca luce, accendi i fari del campo",
   storto: "Raddrizza il telefono", stretto: "Non ci sta tutto: più indietro o 0,5x", sinistra: "Gira un po' a sinistra", destra: "Gira un po' a destra", alza: "Alza un po' l'inquadratura", abbassa: "Abbassa un po' l'inquadratura",
-  basso: "Va bene. Più in alto è ancora meglio", ok: "Perfetto, lascialo così",
+  basso: "Va bene. Sopra 1,5 metri è meglio", ok: "Perfetto, lascialo così",
 };
 // Quanta parte di una riga sul campo cade dentro l'immagine
 function dentro(c, W, H, da, a) { let s = 0; for (let i = 0; i <= 40; i++) { const t = i / 40, p = proietta(c, da[0] + (a[0] - da[0]) * t, da[1] + (a[1] - da[1]) * t, da[2] + (a[2] - da[2]) * t, W, H); if (p && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H) s++; } return s / 41; }
@@ -18,7 +19,7 @@ export function giudica(c, W, H, luce = 99) {
   if (f[1] < -0.06 * H) return dico("sistema", "alza");
   if (m[1] > 0.97 * H) return dico("sistema", "abbassa");
   if (serv < 0.6) return dico("sistema", "stretto");
-  return dico("ok", c.z < 0.75 ? "basso" : "ok");
+  return dico("ok", c.z < BASSO ? "basso" : "ok");
 }
 // Le righe del campo da disegnare sopra l'immagine, in centesimi: quello che il telefono sta vedendo
 export function righe(c, W, H) {

@@ -1,9 +1,10 @@
 // Punto per punto: poche clip corte, si tocca chi ha vinto lo scambio e gli altri vengono da soli. La percentuale in alto e' quella vera, misurata su partite col risultato scritto
 import { giochi, prossima, precisione, quante, rispondi } from "./precisi.js";
 import { V, haVideo, rigiudica } from "./motore.js";
-import { S, partita, puoToccare, gio, nomiDi, tab, NESSUNO } from "./dati.js";
+import { S, partita, puoToccare, gio, nomiDi, tab, mappaDi, NESSUNO } from "./dati.js";
 import { chiedivideo } from "./carica.js";
 import { tocco } from "./telefono.js";
+import { ripresa } from "./ripresa.js";
 import { e, bt, icona, intesta, avatar, durata } from "./ui.js";
 let app; export const collega = (a) => { app = a; };
 const $ = (id) => document.getElementById(id), META = 0.95, SEC = 6;
@@ -49,8 +50,8 @@ async function salva() { if (!Q || Q.detti.size === Q.salvati) return; const q =
 // Perche' un numero ha scritto "stima", e cosa fare per renderlo preciso
 const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."], maglie: ["I due compagni hanno la maglia uguale: potrei averli scambiati.", "La prossima volta mettete maglie diverse e il numero è sicuro."], metri: ["Guardo dove sei una volta al secondo e unisco le posizioni.", "Gli scatti brevi possono sfuggire."] };
 function foglioStima(x) {
-  const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), come = k !== "scambi" ? "" : m ? invito(m) : `<p class="m">Apri una partita e fai Punto per punto: più clip rivedi, più il numero è preciso.</p>`;
-  app.foglio(`<div class="pila fo-st"><span class="sti gran"><i class="ci">≈</i> stima</span><h2>Perché è una stima?</h2><p>${a}</p><p class="m">${b}</p>${come}${bt("Ho capito", "chiudi+", come && m ? "largo" : "v largo")}</div>`);
+  const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), t = m && k === "scambi" ? tab(m) : null, r = t && ripresa(m, mappaDi(m, t)), come = k !== "scambi" ? "" : m ? `${invito(m)}${r ? `<div class="carta riga rip"><i class="bollo">${icona(r.bene ? "ok" : "video")}</i><span class="f1"><b>${r.titolo}</b><small>${r.testo}</small></span></div>` : ""}` : `<p class="m">Apri una partita e fai Punto per punto: più clip rivedi, più il numero è preciso.</p>`;
+  app.foglio(`<div class="pila fo-st"><span class="sti gran"><i class="ci">≈</i> stima</span><h2>Perché è una stima?</h2><p>${a}${t?.stimati ? ` Qui ${t.stimati === 1 ? "è stimato 1 scambio" : `sono stimati ${t.stimati} scambi`} su ${t.passi.length}.` : ""}</p><p class="m">${b}</p>${come}${bt("Ho capito", "chiudi+", come && m ? "largo" : "v largo")}</div>`);
 }
 export const azioni = {
   stima(x) { foglioStima(x); },

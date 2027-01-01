@@ -1,8 +1,9 @@
 // Chi ha vinto ogni singolo scambio. Dal video si capisce solo in parte, ma chi ha vinto i game si sa: un game di sei scambi e' per forza 4 a 2, quindi basta rivedere
 // pochi scambi scelti bene e tutti gli altri vengono da soli. Qui si calcola quanto e' sicuro ogni scambio e qual e' la clip che ne sistema di piu'.
+import { bassa } from "./ripresa.js";
 const altra = (c) => (c === "A" ? "B" : "A");
-// Quanto vale quello che l'AI ha detto di passaggio, misurato su 433 scambi veri
-export const vale = (c) => (c >= 65 ? 0.78 : c >= 60 ? 0.66 : 0.54);
+// Quanto vale quello che l'AI ha detto di passaggio, misurato su 433 scambi veri. Col telefono sotto 1,2 metri vale meno: a dirlo si fanno una o due clip in piu', ma alla fine sono giusti 87 scambi su 100 invece di 84
+export const vale = (c, basso = false) => (basso ? (c >= 65 ? 0.62 : c >= 60 ? 0.6 : 0.54) : c >= 65 ? 0.78 : c >= 60 ? 0.66 : 0.54);
 // l = per ogni scambio la probabilita' che lo vinca chi ha vinto il game. Torna la stessa cosa sapendo che il game finisce proprio li' e lo vince lui
 export function strade(l, { parita = "oro", tb = false } = {}) {
   const n = l.length, fino = tb ? 7 : 4, secco = tb ? 0 : parita === "oro" ? 7 : parita === "star" ? 11 : 0, fine = (a, b) => Math.max(a, b) >= fino && (Math.abs(a - b) >= 2 || a + b === secco), F = [new Map([[0, 1]])], K = 64;
@@ -15,10 +16,10 @@ export function strade(l, { parita = "oro", tb = false } = {}) {
 const somma = (M) => M.reduce((t, x) => t + Math.max(x, 1 - x), 0);
 // I game della partita, con quello che si sa di ogni scambio
 export function giochi(m, passi) {
-  const di = new Map(m.punti.map((p) => [p.t, p])), G = []; let g = [];
+  const di = new Map(m.punti.map((p) => [p.t, p])), G = [], giu = bassa(m); let g = [];
   const chiudi = (v) => {
     if (g.at(-1).x.dubbio) return void (g = []); // di questo game non si sa ancora chi l'ha vinto
-    const l = g.map(({ x, q }) => { if (x.certo) return x.certo === v ? 1 : 0; const vicini = x.serve ? (x.serve === "vicini" ? q.serve : altra(q.serve)) : null; if (!x.w || !vicini) return 0.5; const suo = (x.w === "vicini" ? vicini : altra(vicini)) === v; return suo ? vale(x.wc) : 1 - vale(x.wc); });
+    const l = g.map(({ x, q }) => { if (x.certo) return x.certo === v ? 1 : 0; const vicini = x.serve ? (x.serve === "vicini" ? q.serve : altra(q.serve)) : null; if (!x.w || !vicini) return 0.5; const suo = (x.w === "vicini" ? vicini : altra(vicini)) === v; return suo ? vale(x.wc, giu) : 1 - vale(x.wc, giu); });
     const o = { tb: !!g[0].q.tb, parita: m.regole?.parita }, M = strade(l, o); G.push({ v, o, l, M: M || l, rotto: !M, punti: g.map(({ x }) => x), vicini: g[0].x.serve ? (g[0].x.serve === "vicini" ? g[0].q.serve : altra(g[0].q.serve)) : null, n: G.length + 1 }); g = [];
   };
   for (const q of passi) { const x = di.get(q.t); if (!x) continue; g.push({ x, q }); if (q.evento.game) chiudi(q.evento.game); }

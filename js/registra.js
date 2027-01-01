@@ -52,7 +52,7 @@ const FIG = [
   // si parte e ci si ferma
   `<svg viewBox="0 0 280 190" aria-hidden="true"><path d="M44 96h192" stroke="var(--linea)" stroke-width="12" stroke-linecap="round"/><path class="reg-corre" d="M44 96h192" stroke="var(--campo)" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100"/><g transform="translate(44 96)"><circle r="27" fill="var(--carta)" stroke="var(--testo)" stroke-width="5"/><circle r="17" fill="var(--no)"/></g><g transform="translate(236 96)"><circle r="27" fill="var(--carta)" stroke="var(--testo)" stroke-width="5"/><rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--testo)"/></g><g class="reg-palla"><circle cx="0" cy="0" r="13" fill="var(--palla)" stroke="var(--testo)" stroke-width="3"/><path d="M-9 -8q8 8 0 16M9 -8q-8 8 0 16" fill="none" stroke="#fff" stroke-width="2.600"/></g></svg>`,
 ];
-const PASSI = [["Dietro il vetro, al centro", "Più in alto lo metti, meglio vedo"], ["Inquadra tutto il campo", "In orizzontale, finché il bordo è verde"], ["Avvia, gioca, ferma", "Dal primo servizio all'ultimo punto"]];
+const PASSI = [["Dietro il vetro, al centro", "Meglio se sta sopra 1 metro e mezzo"], ["Inquadra tutto il campo", "In orizzontale, finché il bordo è verde"], ["Avvia, gioca, ferma", "Dal primo servizio all'ultimo punto"]];
 let passo = 0;
 export function registra() {
   if (!puoCaricare()) return intesta("Registra") + nonAdmin();

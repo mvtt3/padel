@@ -38,7 +38,7 @@ export const TINTE = [["bianca", "#ffffff"], ["nera", "#1b1d22"], ["grigia", "#9
 const tinta = (n) => TINTE.find((t) => t[0] === n)?.[1];
 
 // ---------- 1. il video ----------
-const CONSIGLI = [["campo", "Tutto il campo", "Se non ci sta, prova 0,5x"], ["", "In orizzontale", "In verticale si vede piccolo"], ["telefono", "Fermo e appoggiato", "Sul vetro di fondo o per terra"], ["film", "Un video a set", "Uno solo lungo va bene lo stesso"], ["video", "Il video originale", "Meglio di quello passato da WhatsApp"]];
+const CONSIGLI = [["campo", "Tutto il campo", "Se non ci sta, prova 0,5x"], ["", "In orizzontale", "In verticale si vede piccolo"], ["telefono", "Fermo e in alto", "Meglio sopra 1,5 metri, mai per terra"], ["film", "Un video a set", "Uno solo lungo va bene lo stesso"], ["video", "Il video originale", "Meglio di quello passato da WhatsApp"]];
 // Il telefono che inquadra tutto il campo: si capisce prima di leggere
 // Il telefono che si gira in orizzontale, con le due freccine di sempre
 const RUOTA = `<svg class="ruota-t" viewBox="0 0 48 34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g class="tl"><rect x="12" y="10" width="24" height="14" rx="3.2" fill="var(--tenue)"/><path d="M32.4 15.4v3.2"/></g><path d="M7 20.5A17.5 13 0 0 1 19 4.6M19 4.6l-4.6-1.5M19 4.6l-3 3.8"/><path d="M41 13.5A17.5 13 0 0 1 29 29.4M29 29.4l4.6 1.5M29 29.4l3-3.8"/></svg>`;

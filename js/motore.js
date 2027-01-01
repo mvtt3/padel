@@ -128,7 +128,7 @@ export async function lavora(m, lavoro, prova = false) {
       x.punti = [...(x.punti || []).filter((p) => p.t < pezzo.da - 1 || p.t > pezzo.a), ...letti].sort((a, b) => a.t - b.t);
       // delle posizioni si tengono solo quelle durante gli scambi
       if (lavoro.tracce?.length) { const dentro = (t) => r.punti.some((p) => t >= p.t - 1.5 && t <= p.fine + 0.5); x.tracce = [...(x.tracce || []).filter((q) => q[0] < pezzo.da - 1 || q[0] > pezzo.a), ...lavoro.tracce.filter((q) => dentro(q[0]))].sort((a, b) => a[0] - b[0]); x.camere = { ...x.camere, ...lavoro.camere }; }
-      await sistemaFuori(x); chiBatteDaSe(x, battute); x.stato = "domande"; delete x.lavoro;
+      await sistemaFuori(x); chiBatteDaSe(x, battute); x.stato = "domande"; if (lavoro.scheda?.cosa?.length) x.ripresa = { cosa: lavoro.scheda.cosa }; delete x.lavoro;
       await salvaPartita(x);
       const n = domandeDi(x);
       await avvisa({ tipo: "analisi", titolo: "Analisi finita", testo: n ? `Rispondi a ${n === 1 ? "una domanda" : `${n} domande`} e la partita è pronta` : "La partita è pronta, pubblicala per la lega", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });
