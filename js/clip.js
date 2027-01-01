@@ -1,6 +1,6 @@
 // Togli le stime. Poche clip corte: si tocca chi ha vinto lo scambio, gli altri vengono da soli, e alla fine nessun numero di quella partita e' piu' una stima.
 // Si va game per game. Chi ha vinto i game non cambia mai: e' gia' stato confermato
-import { giochi, avanti as laProssima, rispondi, rimaste, incerti, quanteClip, posa, senza } from "./precisi.js";
+import { giochi, avanti as laProssima, rispondi, rimaste, incerti, quanteClip, scritta, senza } from "./precisi.js";
 import { V, haVideo } from "./motore.js"; import * as SC from "./scorta.js";
 import { S, partita, puoToccare, salvaPartita, gio, nomiDi, tab, mappaDi, mieTutte, NESSUNO } from "./dati.js";
 import { chiedivideo, riapriVideo, apriDaSolo } from "./carica.js";
@@ -10,7 +10,7 @@ import { stelle } from "./moto.js"; import { lati } from "./campo.js";
 import { suona } from "./suoni.js";
 import { tocco } from "./telefono.js";
 import { PALLINA } from "./gesti.js"; import { zoomabile } from "./zoom.js";
-import { leggi, scrivi } from "./ricordo.js";
+import { leggi, scrivi } from "./ricordo.js"; import { conAttesa } from "./attesa.js";
 import { e, bt, icona, avatar, durata, quando, circa } from "./ui.js";
 let app; export const collega = (a) => { app = a; SC.quandoCambia(aggiornaCarta); a.guardaClip = () => !!$(".cl-gioca:not(.vista)"); // si ritaglia anche mentre si guardano, nei momenti in cui la clip si sta gia' ripetendo
   a.clipPronta = () => (pronto(app.dove().slice(8)) ? azioni.clVia() : app.disegna()); a.occupa = (si, male) => { const r = $(".cl-via"), t = r?.querySelector(".cl-i .bt"), f = $("#cl-file"); if (!r || !t) return; r.classList.toggle("cl-apre", si); t.lastChild.textContent = si ? "Apro il video" : "Scegli il video"; if (f) { f.classList.toggle("male", !!male); if (male) { suona("error"); f.querySelector("strong").textContent = /partita/.test(male) ? "Non è questo il video" : /^Quest[ao] (è|file)/.test(male) ? male.split(",")[0] : "Questo video non si apre"; } } }; };
@@ -18,7 +18,7 @@ const $ = (s) => document.querySelector(s), SEC = 8, VISTO = "padel-stime-visto"
 // Nella lega di esempio il video non c'e': le clip sono disegnate, per poter provare lo stesso
 const disegnate = () => globalThis.CLIP_DISEGNATE === true;
 // Senza il video vanno bene le clip messe da parte sul telefono, se ci sono tutte quelle che servono
-const salvate = (id) => { const c = SC.pronte(id), m = c?.size && partita(id); if (!m) return false; const G = Q?.id === id ? Q.G : giochi(copia(m), tab(m).passi, true); return G.every((g) => incerti(g, salta).every((p) => c.has(p.t))); }, pronto = (id) => disegnate() || haVideo(id) || salvate(id);
+const salvate = (id) => { const c = SC.pronte(id), m = partita(id); if (!m) return false; const G = Q?.id === id ? Q.G : giochi(copia(m), tab(m).passi, true); if (G.length && !rimaste(G, salta)) return true; return !!c?.size && G.every((g) => incerti(g, salta).every((p) => c.has(p.t))); }, pronto = (id) => disegnate() || haVideo(id) || salvate(id);
 let Q = null, demo = null, demoT = 0;
 const copia = (x) => structuredClone(x), tempo = (n) => { const m = Math.round((n * SEC) / 60); return m < 2 ? (n * SEC < 75 ? "1 minuto" : "2 minuti") : `${m} minuti`; };
 // Quante clip servono per questa partita: si conta una volta sola
@@ -39,7 +39,7 @@ export function invito(m) {
   const n = m && sipuo(m) ? tab(m).stimati : 0; if (!n) return ""; const k = circaClip(m);
   return `<button class="tic blu cl-inv" data-f="clApri:${m.id}"><span class="riga"><i class="cl-play">${icona("play")}</i><span class="f1"><h2>Togli le stime</h2><small>Circa ${k} clip, ${tempo(k)}</small></span>${icona("avanti")}</span></button>`;
 }
-const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."], maglie: ["I due compagni hanno la maglia uguale: potrei averli scambiati.", "La prossima volta mettete maglie diverse e il numero è sicuro."] };
+const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."] };
 const riga = (m, t) => `<button class="carta riga porta" data-f="clApri:${m.id}"><i class="bollo">${icona("play")}</i><span class="f1"><b>${quando(m.quando)}</b><small>${t.stimati} stime, circa ${tempo(circaClip(m))}</small></span>${icona("avanti", "p")}</button>`;
 function foglioStima(x) {
   const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), t = m && k === "scambi" ? tab(m) : null, r = t && ripresa(m, mappaDi(m, t)), vai = t ? invito(m) : "";
@@ -64,7 +64,7 @@ const salta = (p) => !!Q?.no.has(p.t);
 // ---------- le schermate ----------
 export function precisi(id) {
   const m = partita(id); if (!m || !puoToccare(m)) return null;
-  if (Q?.id !== id) Q = null; if (Q?.finita) return fine(m); if (!Q && !tab(m).stimati) return niente(m);
+  if (Q?.id !== id) Q = null; if (Q?.finita) return fine(m); if (!Q && (!tab(m).stimati || asciuga(m))) return niente(m);
   if (!sipuo(m)) return `<div class="clpt cl-fine"><div class="cl-fi"><h1>Prima le domande</h1><p>Di' chi ha vinto i game, poi si tolgono le stime.</p></div>${bt("Rispondi", `clVai:domande-${id}`, "v g largo")}</div>`;
   if (!pronto(id) || (!Q && leggi(VISTO) !== "si")) return inizio(m);
   if (!Q) comincia(m); if (!Q.ora) return fine(m); return gioca(m);
@@ -84,7 +84,7 @@ const DUE = [["Palle break", (t, i) => t.squadre[i].qAvute / 2], ["Punti di fila
 const foto = (m) => { const t = tab(m); return DUE.map(([, f]) => [f(t, 0), f(t, 1)]); };
 function fine(m) {
   const ora = foto(m), tutte = !Q.resta, io = m.giocatori.indexOf(S.mio.io), ord = io >= 2 ? [1, 0] : [0, 1], boh = Q.no.size;
-  return `<div class="clpt cl-fine"><div class="cl-fi"><i class="cl-ok" ${tutte ? 'id="cl-ok"' : ""}>${icona("ok")}</i><h1>${tutte ? "Via tutte le stime" : Q.detti === 1 ? "1 clip salvata" : `${Q.detti} clip salvate`}</h1><p>${tutte ? `${Q.detti} clip e i numeri sono sicuri.${mappaDi(m)?.inc ? " Solo chi sta a rete resta stimato: maglie uguali." : ""}${boh ? ` ${boh === 1 ? "Uno scambio non si capiva" : `${boh} scambi non si capivano`}: ${boh === 1 ? "l'ho messo" : "li ho messi"} io.` : ""}` : `Continua quando vuoi, si riparte da qui. Ne ${quanteClip(Q.G, salta) === 1 ? "manca una" : `mancano circa ${quanteClip(Q.G, salta)}`}.`}</p>
+  return `<div class="clpt cl-fine"><div class="cl-fi"><i class="cl-ok" ${tutte ? 'id="cl-ok"' : ""}>${icona("ok")}</i><h1>${tutte ? "Via tutte le stime" : Q.detti === 1 ? "1 clip salvata" : `${Q.detti} clip salvate`}</h1><p>${tutte ? `${Q.detti} clip e i numeri sono sicuri.${boh ? ` ${boh === 1 ? "Uno scambio non si capiva" : `${boh} scambi non si capivano`}: ${boh === 1 ? "l'ho messo" : "li ho messi"} io.` : ""}` : `Continua quando vuoi, si riparte da qui. Ne ${quanteClip(Q.G, salta) === 1 ? "manca una" : `mancano circa ${quanteClip(Q.G, salta)}`}.`}</p>
   ${tutte ? `<div class="cl-pd"><span></span>${ord.map((i) => volti(m, "AB"[i])).join("")}${DUE.map(([n], k) => `<b>${n}</b>${ord.map((i) => `<span class="n"><s>≈${Q.foto[k][i]}</s>${ora[k][i]}</span>`).join("")}`).join("")}</div>` : ""}</div>
   <div class="cl-fb">${tutte ? bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo") : bt("Continua", "clRiprendi", "v g largo", "play") + bt("Esci", "clEsci", "largo")}</div></div>`;
 }
@@ -95,13 +95,20 @@ function comincia(m) {
   for (const g of G) Q.ini.set(g.n, rimaste([g])); scegli(); partenza();
 }
 function scegli() { Q.ora = laProssima(Q.G, salta); Q.resta = rimaste(Q.G, salta); Q.prima = false; }
-// Salva senza chiamare l'arbitro. Un game rimasto a meta' non deve chiudersi da solo: il risultato confermato resta quello
-const firma = (m) => tab(m).passi.filter((p) => p.evento.game).map((p) => p.evento.game).join("");
+// Salva senza chiamare l'arbitro: il risultato confermato resta quello
+const passi = (m) => tab(m).passi, finito = (q, m) => !rimaste(q.G, (p) => q.no.has(p.t)) && (!m.fissata || tab(m).stimati > 0);
 async function salva() {
-  const q = Q, prima = q && partita(q.id); if (!prima || q.fatte.length === q.salvati) return; q.salvati = q.fatte.length; const no = (p) => q.no.has(p.t);
-  let m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G, no); if (firma(m) !== firma(prima)) { m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G.filter((g) => !g.aperto), no); for (const g of q.G) if (g.aperto) for (const p of g.punti) { const x = m.punti.find((y) => y.t === p.t); if (x?.v) { x.certo = x.v; delete x.stima; } } }
-  if (!rimaste(q.G, no)) { m.fissata = true; for (const p of m.punti) if (p.v) { p.certo = p.v; delete p.stima; } } if (m.tracce?.length) delete m.mappa; await salvaPartita(m); if (m.fissata) void SC.butta(m.id);
+  const q = Q, prima = q && partita(q.id); if (!prima || (q.fatte.length === q.salvati && !finito(q, prima))) return; q.salvati = q.fatte.length;
+  const m = scritta(prima, q.G, passi, (p) => q.no.has(p.t), q.via); await salvaPartita(m); if (m.fissata) void SC.butta(m.id);
 }
+// Ci sono ancora scambi segnati come stima, ma nessuna clip puo' dire niente di piu' (per esempio un punto fuori dall'inquadratura): il segno si toglie da solo, senza chiedere il video
+const daSolo = new Set();
+export function asciuga(m) {
+  if (!m || m.stato !== "pubblicata" || !sipuo(m) || daSolo.has(m.id) || !tab(m).stimati) return false; const G = giochi(copia(m), tab(m).passi, true); if (!G.length || rimaste(G)) return false;
+  daSolo.add(m.id); const x = scritta(m, G, passi); void salvaPartita(x).then(() => SC.butta(x.id)).catch((y) => console.warn("clip", y)).finally(() => daSolo.delete(m.id)); return true;
+}
+// All'avvio: le partite rimaste con un segno che nessuno puo' togliere si sistemano da sole
+export const asciugaTutte = () => mieTutte().filter((y) => y.dove === S.mio.lega && y.tab.stimati).slice(-12).filter((y) => asciuga(y.m)).length;
 const lampo = (f) => { const b = $(`.cl-a [data-f="${f}"]`); if (!b) return; b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 320); };
 const ricorda = () => { Q.fatte.push({ G: copia(Q.G), no: new Set(Q.no), via: new Set(Q.via), detto: Q.detto }); if (Q.fatte.length > 60) { Q.fatte.shift(); Q.salvati--; } };
 // Dopo ogni risposta cambia solo quello che cambia: il video resta al suo posto, cosi' la clip dopo parte subito
@@ -149,7 +156,7 @@ export function dopo() {
 
 export const azioni = {
   stima(x) { foglioStima(x); },
-  async clApri(id) { Q = null; if (!haVideo(id) && !disegnate()) { await SC.prendi(id); if (!pronto(id)) await apriDaSolo(id); } app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
+  async clApri(id) { Q = null; if (asciuga(partita(id))) { app.chiudi(); app.disegna(); return app.nota("Stime tolte"); } if (!haVideo(id) && !disegnate()) await conAttesa(async () => { await SC.prendi(id); if (!pronto(id)) await apriDaSolo(id); }, "Preparo le clip"); app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
   clVia() { scrivi(VISTO, "si"); const m = partita(app.dove().slice(8)); if (!Q) comincia(m); app.disegna(); },
   clVince(v) { if (!Q?.ora || Q.aspetta) return; tocco("MEDIUM"); ricorda(); rispondi(Q.G, Q.ora.p, v); Q.detti++; return dopoRisposta(v); },
   clBoh() { if (!Q?.ora || Q.aspetta) return; tocco(); ricorda(); Q.detti++; Q.no.add(Q.ora.p.t); return dopoRisposta(null, "clBoh"); },

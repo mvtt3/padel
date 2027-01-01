@@ -44,7 +44,7 @@ export async function taglia(lettore, da, a, area) {
 
 // ---------- mettere da parte ----------
 // Quali scambi vanno tenuti: quelli che non si sanno. da e fino sono secondi della partita intera
-export const servono = (m) => m.punti.filter((p) => p.stima || p.dubbio || !p.certo).map((p) => ({ t: p.t, da: Math.max(p.t - 0.5, p.fine - PRIMA, 0), a: p.fine + DOPO }));
+export const servono = (m) => m.punti.filter((p) => !p.aggiunto && (p.stima || p.dubbio || !p.certo)).map((p) => ({ t: p.t, da: Math.max(p.t - 0.5, p.fine - PRIMA, 0), a: p.fine + DOPO }));
 const ST = new Map(), LAV = new Map(), URLS = new Map(); let avvisa = () => {}; export const quandoCambia = (f) => { avvisa = f; };
 // { n: quante servono, fatte, byte, finito, corre } oppure null se per questa partita non si e' ancora guardato
 export const stato = (id) => ST.get(id) || null;

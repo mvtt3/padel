@@ -5,7 +5,7 @@ import { CONFIG } from "./regole.js";
 import { PEZZI, applica } from "./skin.js";
 import * as Ve from "./vetrina.js";
 import { nuovoId } from "./store.js";
-import { mappa } from "./mappe.js";
+import { mappa, unisci } from "./mappe.js";
 export { nuovoId };
 
 export const COLL = ["leghe", "giocatori", "partite", "avvisi", "uscite", "config", "letture", "verifiche"];
@@ -42,7 +42,7 @@ export function scalda(puo) {
   const l = (S.partite || []).filter((m) => m.stato === "pubblicata" && !m.mappa && m.tracce?.length && !mappe.has(m)).slice(-30), dopo = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 250));
   const passo = () => { if (!puo()) return void setTimeout(passo, 1200); const m = l.pop(); if (!m) return; if (partita(m.id) === m) mappaDi(m, tab(m)); dopo(passo); }; if (l.length) dopo(passo);
 }
-export function mappaDi(m, t = null) { if (m.mappa) return m.mappa; if (!m.tracce?.length) return null; if (!mappe.has(m)) mappe.set(m, mappa(m, t)); return mappe.get(m); }
+export function mappaDi(m, t = null) { if (m.mappa) return unisci(m.mappa); if (!m.tracce?.length) return null; if (!mappe.has(m)) mappe.set(m, mappa(m, t)); return mappe.get(m); }
 async function metti(c, x, altro) { const l = S.tutti[c], i = l.findIndex((y) => y.id === x.id); if (i < 0) l.push(x); else l[i] = x; cambiato(); await S.store.salva(c, x.id, x, altro); return x; }
 async function leva(c, id) { S.tutti[c] = S.tutti[c].filter((x) => x.id !== id); cambiato(); await S.store.cancella(c, id); }
 export const salvaPartita = (m) => metti("partite", { ...m, lega: m.lega ?? S.mio.lega });

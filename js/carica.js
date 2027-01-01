@@ -13,6 +13,7 @@ import { V, J, SVEGLIA, apriFile, tieni, riapri, lavora, riprendi, rigiudica, ma
 import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi, domandeDi } from "./dati.js";
 import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
 import { foglioPro } from "./piano.js";
+import { attesa, basta, respiro } from "./attesa.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { impronta, stessoVideo } from "./impronta.js";
@@ -260,10 +261,10 @@ export const cambi = {
   det(k, el) { C[k] = k === "quando" ? new Date(el.value).getTime() || Date.now() : el.value.trim(); if (k === "quando" && $("c-quando")) app.foglio(foglioOpzioni()); },
   async riapri(arg, el) {
     const [id, poi] = arg.split(":"), f = [...el.files], m = partita(id); if (!f.length) return;
-    if (poi !== "clip") app.nota("Apro il video"); else app.occupa(true);
-    try { await riapri(m, f); } catch (x) { if (poi === "clip") return app.occupa(false, x.message); return app.nota(x.message); }
-    if (poi === "riprendi") return azioni.riprendi(id);
-    tieniClip(id, app.guardaClip); const st = await SC.guarda(id); if (!st.finito && !st.copie && !st.copia && V.partita === id) void mettiCopia(id, V.sorgente.parti.map((p, i) => ({ i, p })).filter((x) => x.p)); if (poi === "clip") return app.clipPronta();
+    attesa("Apro il video", "Ci metto qualche secondo"); await respiro();
+    try { await riapri(m, f); } catch (x) { basta(); if (poi === "clip") return app.occupa(false, x.message); return app.nota(x.message); }
+    if (poi === "riprendi") { basta(); return azioni.riprendi(id); }
+    tieniClip(id, app.guardaClip); const st = await SC.guarda(id); setTimeout(basta, 60); if (!st.finito && !st.copie && !st.copia && V.partita === id) void mettiCopia(id, V.sorgente.parti.map((p, i) => ({ i, p })).filter((x) => x.p)); if (poi === "clip") return app.clipPronta();
     if (bozza) app.foglio(foglioPunto(m, bozza.i, bozza.p)); app.disegna();
   },
   npt(k, el) { const x = secondi(el.value); if (Number.isFinite(x)) bozza.p[k] = x; },

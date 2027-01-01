@@ -93,7 +93,13 @@ export function mappa(m0, tab = null, filtro = null) {
     for (const g of [0, 1, 2, 3]) if (u[g]) { const q = o.v[g][zona(u[g][1])]; q[0]++; q[1] += p.vince === (g < 2 ? "A" : "B"); const r = o.v6[g][zona(u[g][1]) * 2 + (u[g][0] >= 50)]; r[0]++; r[1] += p.vince === (g < 2 ? "A" : "B"); }
     for (const c of ["A", "B"]) { const a = u[c === "A" ? 0 : 2], b = u[c === "A" ? 1 : 3]; if (!a || !b) continue; const q = o.form[c][a[1] < 50 && b[1] < 50 ? 0 : a[1] >= 60 && b[1] >= 60 ? 2 : 1]; q[0]++; q[1] += p.vince === c; }
   }
-  return o;
+  return unisci(o);
+}
+// Due compagni con la maglia simile: non si sa chi dei due e' chi, ma dove stanno in due si sa. Le loro posizioni si sommano, e tutti e due hanno lo stesso numero, che e' vero
+export function unisci(o) {
+  if (!o?.inc || o.uniti) return o; const somma = (a, b) => (Array.isArray(a) ? a.map((x, i) => somma(x, b[i])) : a + b);
+  for (const c of o.inc) { const [i, j] = c === "A" ? [0, 1] : [2, 3]; for (const k of ["g", "z", "v", "gf", "v6", "dr", "corsa"]) if (o[k]?.[i] && o[k][j]) { o[k][i] = somma(o[k][i], o[k][j]); o[k][j] = structuredClone(o[k][i]); } }
+  o.uniti = true; return o;
 }
 // Quale coppia e' dalla parte del telefono in ogni scambio, dai colori di chi e' vicino meno quelli di chi e' lontano: quando girano campo la differenza si rovescia.
 // Non serve sapere i colori prima: i due gruppi si trovano da soli, e il primo tocco sulla foto dice quale dei due e' la prima coppia. -> Map(inizio dello scambio -> "A" | "B"), vuota se si vestono tutti uguale

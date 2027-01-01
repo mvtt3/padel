@@ -6,7 +6,7 @@ export const bassa = (m) => { const z = altezza(m); return z != null && z < BASS
 const FRASI = {
   buio: ["C'era poca luce", "Con più luce vedo meglio"], sfocato: ["L'immagine era sfocata", "Pulisci l'obiettivo prima di girare"], mosso: ["Il telefono si muoveva", "Con un cavalletto vedo meglio"],
   storto: ["Il telefono era storto", "Mettilo dritto, su un cavalletto"], coperto: ["Qualcosa copriva il campo", "Lascia libera la vista"], tagliato: ["Il campo non ci stava tutto", "Più indietro, oppure 0,5x"],
-  campo: ["Il campo si vedeva male", "Dritto e fermo, dietro il vetro"], maglie: ["Due compagni vestiti uguali", "Con maglie diverse non li scambio"],
+  campo: ["Il campo si vedeva male", "Dritto e fermo, dietro il vetro"], maglie: ["Due compagni vestiti uguali", "Con maglie diverse li conto uno per uno"],
 };
 // m.ripresa.cosa = i difetti visti all'inizio dell'analisi, inc = le coppie con la maglia uguale. null = partita senza video analizzato
 export function ripresa(m, mp = null) {

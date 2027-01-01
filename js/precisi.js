@@ -30,7 +30,7 @@ export function giochi(m, passi, tutti = false) {
 }
 // La clip che conviene rivedere adesso: quella che, qualunque sia la risposta, rende sicuri piu' scambi
 export function prossima(G, salta = () => false) {
-  let m = null; for (const g of G) { const E = somma(g.M), stra = (l) => (g.rotto ? l : strade(l, g.o)); g.punti.forEach((p, i) => { if (noto(p) || i === g.punti.length - 1 || salta(p)) return; const x = g.M[i]; if (x < 0.04 || x > 0.96) return; let e = 0; for (const [v, k] of [[1, x], [0, 1 - x]]) { const l = [...g.l]; l[i] = v; const M = stra(l); e += k * (M ? somma(M) : E); } const guadagno = e - E; if (!m || guadagno > m.guadagno + 1e-9) m = { p, guadagno }; }); }
+  let m = null; for (const g of G) { const E = somma(g.M), stra = (l) => (g.rotto ? l : strade(l, g.o)); g.punti.forEach((p, i) => { if (noto(p) || p.aggiunto || i === g.punti.length - 1 || salta(p)) return; const x = g.M[i]; if (x < 0.04 || x > 0.96) return; let e = 0; for (const [v, k] of [[1, x], [0, 1 - x]]) { const l = [...g.l]; l[i] = v; const M = stra(l); e += k * (M ? somma(M) : E); } const guadagno = e - E; if (!m || guadagno > m.guadagno + 1e-9) m = { p, guadagno }; }); }
   return m && m.guadagno > 0.02 ? m : null;
 }
 // Su quanti scambi ci si puo' aspettare di aver ragione, da 0 a 1
@@ -46,7 +46,8 @@ export function rispondi(G, p, v) { const g = G.find((y) => y.punti.includes(p))
 // ---------- togliere tutte le stime ----------
 // Si va game per game, nell'ordine in cui si e' giocato: in ogni game si chiede la clip che ne sistema di piu', finche' non c'e' piu' niente di incerto. Misurato su 10 set veri: circa 20 clip a set, e gli scambi dedotti da soli sono giusti 95 volte su 100
 const sicuro = (x) => Math.max(x, 1 - x) >= SICURO;
-export const incerti = (g, salta = () => false) => g.punti.filter((p, i) => !noto(p) && !salta(p) && !sicuro(g.M[i]));
+// Un punto aggiunto dall'app per far tornare il game nel video non c'e': non si puo' chiedere a nessuno, lo decidono gli altri scambi del game
+export const incerti = (g, salta = () => false) => g.punti.filter((p, i) => !noto(p) && !p.aggiunto && !salta(p) && !sicuro(g.M[i]));
 export const rimaste = (G, salta) => G.reduce((n, g) => n + incerti(g, salta).length, 0);
 function scelta(g, salta) { const x = prossima([g], (p) => salta(p)); if (x) return x.p; const l = incerti(g, salta); return l.length ? l.reduce((a, p) => { const c = (q) => Math.max(g.M[g.punti.indexOf(q)], 1 - g.M[g.punti.indexOf(q)]); return c(p) < c(a) ? p : a; }) : null; }
 // La prossima clip da far vedere, null = finito
@@ -67,6 +68,13 @@ export function posa(m, G, boh = () => false) {
   const di = new Map(m.punti.map((p) => [p.t, p]));
   for (const g of G) { if (g.punti.some((p) => di.get(p.t)?.dubbio)) continue; const v = g.aperto ? null : percorso(g.l, g.o), resta = new Set(incerti(g, boh)); g.punti.forEach((q, i) => { const p = di.get(q.t); if (!p) return; if (v) p.v = v[i] ? g.v : altra(g.v); else if (g.aperto && noto(q)) p.v = q.certo; if (resta.has(q)) return; p.certo = p.v; delete p.stima; if (boh(q)) p.boh = true; }); }
   return m;
+}
+// La partita com'e' dopo le risposte, senza chiamare l'arbitro. Un game rimasto a meta' non deve chiudersi da solo: il risultato confermato resta quello.
+// Se non c'e' piu' niente da chiedere, nessuno scambio resta segnato come stima. passi = (m) => gli scambi con il punteggio, no = quelli che non si capivano, via = quelli che non erano punti
+export function scritta(prima, G, passi, no = () => false, via = new Set()) {
+  const senzaVia = () => { const m = structuredClone(prima); m.punti = m.punti.filter((p) => !via.has(p.t)); return m; }, firma = (m) => passi(m).filter((p) => p.evento.game).map((p) => p.evento.game).join("");
+  let m = posa(senzaVia(), G, no); if (firma(m) !== firma(prima)) { m = posa(senzaVia(), G.filter((g) => !g.aperto), no); for (const g of G) if (g.aperto) for (const p of g.punti) { const x = m.punti.find((y) => y.t === p.t); if (x?.v) { x.certo = x.v; delete x.stima; } } }
+  if (!rimaste(G, no)) { m.fissata = true; for (const p of m.punti) { if (p.v) p.certo = p.v; delete p.stima; } } if (m.tracce?.length) delete m.mappa; return m;
 }
 // "Non era un punto": si toglie solo se il game si chiude lo stesso, con lo stesso vincitore. Torna il game nuovo, o null se quello scambio serve
 export function senza(g, p) { const i = g.punti.indexOf(p); if (i < 0 || i === g.punti.length - 1) return null; const via = (l) => l.filter((_, k) => k !== i), l = via(g.l); if (g.aperto) return { ...g, l, M: via(g.M), punti: via(g.punti) }; if (!percorso(l, g.o)) return null; const M = strade(l, g.o); return { ...g, l, M: M || [...l], rotto: !M, punti: via(g.punti) }; }

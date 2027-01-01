@@ -33,6 +33,7 @@ import * as Bd from "./badge.js";
 import * as Gu from "./guida.js";
 import * as Im from "./impostazioni.js";
 import * as Pi from "./piano.js";
+import { attesa, basta } from "./attesa.js";
 import * as Ar from "./armadietto.js";
 import { attaccaMonete } from "./gira.js";
 import { suona, ascolta, riprendiSuoni } from "./suoni.js";
@@ -112,7 +113,7 @@ function partite() {
 }
 const coppiaNomi = (m, c) => nomiDi(m, c).map(e).join(" e ");
 function partitaVista(id) {
-  const m = partita(id); if (!m) return null;
+  let m = partita(id); if (!m) return null; if (Cl.asciuga(m)) m = partita(id);
   if (m.stato === "analisi") return U.analisi(id);
   const t = tab(m), [a, b] = t.squadre, s = F.scheda, mia = puoToccare(m);
   const corpo = { riassunto, esplora: esploraVista, punti: puntiVista, numeri: numeriVista }[s] || riassunto;
@@ -130,7 +131,7 @@ function riassunto(m, t, a, b) {
   <div class="col"><section class="carta fatti"><h3>In breve</h3>${fatti.map(([ic, p, q]) => `<div class="riga"><i class="bollo">${icona(ic)}</i><span class="f1"><b>${p}</b><small>${q}</small></span></div>`).join("")}</section>
   ${Gr.pronta(m) ? `<a class="carta riga porta" href="#grafici-${m.id}"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>I grafici</b><small>Con i consigli per te</small></span>${icona("avanti", "p")}</a>` : ""}<button class="carta riga porta" data-f="scheda:esplora"><i class="bollo">${icona("campo")}</i><span class="f1"><b>Esplora in 3D</b><small>Scegli tu cosa guardare</small></span>${icona("avanti", "p")}</button><button class="carta riga porta" data-f="scheda:numeri"><i class="bollo">${icona("grafico")}</i><span class="f1"><b>Numeri avanzati</b><small>Tutti, spiegati uno per uno</small></span>${icona("avanti", "p")}</button></div></div>`;
 }
-const esploraVista = (m, t) => { const D = D3(m, t); return `${D.tutta ? "" : `<div class="carta riga">${icona("info")}<span class="f1"><b>Mancano le mappe</b><small>${videoDi(m).some((v) => v.quando) ? "Nel video il campo non si vedeva bene" : "Si fanno quando il video viene analizzato"}</small></span></div>`}${D.tutta?.inc ? `<div class="carta riga">${icona("info")}<span class="f1"><b>Maglie uguali</b><small>${["A", "B"].filter((c) => D.tutta.inc.includes(c)).map((c) => coppiaNomi(m, c)).join(", ")}: potrei averli scambiati</small></span></div>` : ""}${Ex.carta(D)}`; };
+const esploraVista = (m, t) => { const D = D3(m, t); return `${D.tutta ? "" : `<div class="carta riga">${icona("info")}<span class="f1"><b>Mancano le mappe</b><small>${videoDi(m).some((v) => v.quando) ? "Nel video il campo non si vedeva bene" : "Si fanno quando il video viene analizzato"}</small></span></div>`}${D.tutta?.inc ? `<div class="carta riga">${icona("info")}<span class="f1"><b>Maglie simili</b><small>In campo conto ${["A", "B"].filter((c) => D.tutta.inc.includes(c)).map((c) => coppiaNomi(m, c)).join(", ")} insieme</small></span></div>` : ""}${Ex.carta(D)}`; };
 const numeriVista = (m, t) => numeriPartita(m, t, D3(m, t));
 // I punti, un game per riquadro. L'app li ha gia' contati tutti: rivederli per dire chi ha chiuso e' in piu', quindi gli scambi stanno dietro "Rivedi"
 const PV = new Set();
@@ -314,7 +315,7 @@ document.addEventListener("click", (ev) => {
   const x = ev.target; if (!x.matches?.("input[type=file][data-c]")) return; let via = false, t; const video = x.accept.startsWith("video"), dal = Date.now();
   // il campo resta in mano nostra finche' il telefono non risponde, anche se intanto la pagina si ridisegna. Lo schermo resta acceso: se si spegne, l'iPhone smette di preparare il video
   inPrestito = x; if (video) { segnaVideo("scelgo"); acceso(true); }
-  const finito = () => { if (via) return; via = true; clearTimeout(t); document.removeEventListener("visibilitychange", torna); removeEventListener("focus", torna); $("prende")?.remove(); }, torna = () => { if (via || document.hidden || $("prende")) return; clearTimeout(t); t = setTimeout(() => { if (via) return; document.body.insertAdjacentHTML("beforeend", `<div id="prende" role="status"><span><i class="girino"></i><b>Prendo il video${iphone() ? "<small>Se è lungo ci mette un po'</small>" : ""}</b></span></div>`); $("prende").onclick = finito; setTimeout(finito, iphone() ? 6e5 : 45000); }, 350); };
+  const finito = () => { if (via) return; via = true; clearTimeout(t); document.removeEventListener("visibilitychange", torna); removeEventListener("focus", torna); basta(); }, torna = () => { if (via || document.hidden || $("prende")) return; clearTimeout(t); t = setTimeout(() => { if (via) return; attesa("Prendo il video", iphone() ? "Se è lungo ci mette un po'" : "Ci metto qualche secondo", finito); setTimeout(finito, iphone() ? 6e5 : 45000); }, 350); };
   document.addEventListener("visibilitychange", torna); addEventListener("focus", torna); x.addEventListener("change", finito, { once: true }); x.addEventListener("cancel", () => { finito(); if (!video) return; const sec = Math.round((Date.now() - dal) / 1000); segnaVideo("vuoto", { sec }); if (!J.attivo) acceso(false); if (iphone() && sec > 25 && !$("sopra").firstChild) foglio(foglioIphone(true)); }, { once: true });
   x.onchange = () => { finito(); if (!x.isConnected) alCambio(x); };
 });
@@ -373,6 +374,6 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
     tira: () => !["carica", "mano", "domande", "registra", "precisi"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },
   });
-  ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); setTimeout(() => U.riprendiScorta().catch((x) => console.warn("scorta", x)), 6000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
+  ascolta(); No.rinfresca(); Im.applicaAnimazioni(); provaPasso(); ritira(); setInterval(ritira, 20000); setTimeout(() => { if (Cl.asciugaTutte() && !fermo()) disegna(); }, 900); setTimeout(() => U.riprendiScorta().catch((x) => console.warn("scorta", x)), 6000); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ritira, 1500); }); // le analisi lasciate in fila
   await tieniVersione().catch(() => {}); cerca(); document.addEventListener("visibilitychange", () => { if (!document.hidden) cerca(); });
 })();
