@@ -14,7 +14,7 @@ const salvo = (m) => { try { return giochi(m, tab(m).passi); } catch { return []
 // La scheda che invita: quanti ne sono giusti adesso e quante clip servono
 export function invito(m) {
   if (!puoToccare(m) || m.punti.some((p) => p.dubbio) || !m.punti.some((p) => p.w)) return ""; const G = salvo(m), ora = precisione(G); if (!G.length || ora >= 0.985) return ""; const n = quante(G, ora < META - 0.01 ? META : 0.99); if (!n) return "";
-  return `<button class="tic blu cl-inv" data-f="clApri:${m.id}"><span class="riga">${anello(ora)}<span class="f1"><h2>Punto per punto</h2><small>${n} clip, ${n * SEC < 90 ? "un minuto" : `${Math.round((n * SEC) / 60)} minuti`}, e arrivo ${ora < META - 0.01 ? "a circa 90%" : "al massimo"}</small></span>${icona("avanti")}</span></button>`;
+  return `<button class="tic blu cl-inv" data-f="clApri:${m.id}"><span class="riga">${anello(ora)}<span class="f1"><h2>Punto per punto</h2><small>${n} clip, ${n * SEC < 90 ? "1 minuto" : `${Math.round((n * SEC) / 60)} minuti`}, poi ≈${ora < META - 0.01 ? "90%" : "97%"}</small></span>${icona("avanti")}</span></button>`;
 }
 const anello = (x, g = "") => `<span class="cl-an ${g}" style="--v:${perc(x)}"><b class="n">${perc(x)}<i>%</i></b></span>`;
 const coppia = (m, c, dove) => `<button class="cl-c ${c === "A" ? "a" : "b"}" data-f="clVince:${c}"><span class="volti">${(c === "A" ? [0, 1] : [2, 3]).filter((i) => m.giocatori[i] !== NESSUNO).map((i) => avatar(gio(m.giocatori[i]))).join("")}</span><span class="f1"><b class="troncata">${nomiDi(m, c).map(e).join(" e ")}</b><small>${dove}</small></span></button>`;
@@ -46,8 +46,15 @@ function avanti() {
 }
 function prepara() { if (!Q?.ora) return; const fuori = [$("cl-0"), $("cl-1")].find((x) => x && !x.classList.contains("su")); if (!fuori) return; const x = prossima(Q.G, (y) => Q.no.has(y.t) || y === Q.ora.p); if (x) metti(fuori, x.p); }
 async function salva() { if (!Q || Q.detti.size === Q.salvati) return; const q = Q, m = structuredClone(partita(q.id)); if (!m) return; q.salvati = q.detti.size; for (const [t, v] of q.detti) { const p = m.punti.find((x) => x.t === t); if (p) { p.v = p.certo = v; delete p.dubbio; delete p.stima; } } await rigiudica(m); }
+// Perche' un numero ha scritto "stima", e cosa fare per renderlo preciso
+const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."], maglie: ["I due compagni hanno la maglia uguale: potrei averli scambiati.", "La prossima volta mettete maglie diverse e il numero è sicuro."], metri: ["Guardo dove sei una volta al secondo e unisco le posizioni.", "Gli scatti brevi possono sfuggire."] };
+function foglioStima(x) {
+  const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), come = k !== "scambi" ? "" : m ? invito(m) : `<p class="m">Apri una partita e fai Punto per punto: più clip rivedi, più il numero è preciso.</p>`;
+  app.foglio(`<div class="pila fo-st"><span class="sti gran"><i class="ci">≈</i> stima</span><h2>Perché è una stima?</h2><p>${a}</p><p class="m">${b}</p>${come}${bt("Ho capito", "chiudi+", come && m ? "largo" : "v largo")}</div>`);
+}
 export const azioni = {
-  clApri(id) { Q = null; app.vai(`precisi-${id}`); },
+  stima(x) { foglioStima(x); },
+  clApri(id) { Q = null; app.chiudi(); app.vai(`precisi-${id}`); },
   clVince(v) { if (!Q?.ora) return; tocco("MEDIUM"); const p = Q.ora.p; rispondi(Q.G, p, v); Q.detti.set(p.t, v); avanti(); if (Q.detti.size - Q.salvati >= 5) salva().catch((x) => console.warn("clip", x)); },
   clBoh() { if (!Q?.ora) return; Q.no.add(Q.ora.p.t); avanti(); }, clAncora() { Q.meta = 1.01; app.disegna(); },
   clPrima() { Q.prima = Q.prima ? 0 : 5; dopo(); }, clLento() { lento = !lento; dopo(); },

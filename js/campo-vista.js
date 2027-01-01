@@ -1,5 +1,5 @@
 // Il campo disegnato: dall'alto con le zone calde, oppure in 3D con le colonne. Solo SVG fermo, leggero anche sui telefoni economici.
-import { e, icona } from "./ui.js";
+import { e, icona, sti } from "./ui.js";
 import { ZONE } from "./mappe.js";
 
 const CREMA = "#fffaf0", LIME = "#c6e01e", OK = "#3fbf6f", NO = "#e5484d", MEZZO = "#f0b429";
@@ -34,9 +34,9 @@ export function dallAlto(d, strato) {
 // Una frase che dice cosa fare, solo quando i numeri la reggono
 export function consiglio(d) {
   const p = (i) => (d.v[i][0] >= 12 ? pc(d.v[i][1], d.v[i][0]) : null), r = p(0), f = p(2), tot = d.z.reduce((a, b) => a + b, 0) || 1, rete = Math.round((100 * d.z[0]) / tot);
-  if (r != null && f != null && r - f >= 10) return { ic: "su", t: "A rete vinci di più", s: `${r}% dei punti, in fondo ${f}%${rete < 40 ? ". Sali di più" : ""}` };
-  if (r != null && f != null && f - r >= 10) return { ic: "giu", t: "In fondo vinci di più", s: `${f}% dei punti, a rete ${r}%` };
+  if (r != null && f != null && r - f >= 10) return { st: !!d.st, ic: "su", t: "A rete vinci di più", s: `${r}% dei punti, in fondo ${f}%${rete < 40 ? ". Sali di più" : ""}` };
+  if (r != null && f != null && f - r >= 10) return { st: !!d.st, ic: "giu", t: "In fondo vinci di più", s: `${f}% dei punti, a rete ${r}%` };
   const mezzo = Math.round((100 * d.z[1]) / tot); if (mezzo >= 38) return { ic: "attento", t: "Troppo a metà campo", s: `${mezzo}% del tempo, meglio avanti o indietro` };
   return null;
 }
-export const rigaConsiglio = (c) => (c ? `<section class="carta riga">${icona(c.ic)}<span class="f1"><b>${e(c.t)}</b><br><span class="m">${e(c.s)}</span></span></section>` : "");
+export const rigaConsiglio = (c) => (c ? `<section class="carta riga">${icona(c.ic)}<span class="f1"><b>${e(c.t)}</b><br><span class="m">${e(c.s)}</span></span>${sti("scambi", !!c.st)}</section>` : "");

@@ -22,7 +22,7 @@ function inTesta(s) {
   return g > 0 ? "A" : g < 0 ? "B" : null;
 }
 
-const vuote = () => ({ partite: 0, vinte: 0, punti: 0, puntiVinti: 0, vincenti: 0, errori: 0, serviti: 0, servitiVinti: 0, risposti: 0, rispostiVinti: 0, gameServizio: 0, gameTenuti: 0, breakAvute: 0, breakFatte: 0, break: 0, breakContro: 0, breakSalvate: 0, decisivi: 0, decisiviVinti: 0, ace: 0, doppiFalli: 0, set: 0, setVinti: 0, game: 0, gameVinti: 0, durata: 0, scambi: 0, lungo: 0, serie: 0, colpi: {}, sbagli: {}, mvp: 0, voto: 0, senzaNome: 0 });
+const vuote = () => ({ partite: 0, vinte: 0, punti: 0, puntiVinti: 0, vincenti: 0, errori: 0, serviti: 0, servitiVinti: 0, risposti: 0, rispostiVinti: 0, gameServizio: 0, gameTenuti: 0, breakAvute: 0, breakFatte: 0, break: 0, breakContro: 0, breakSalvate: 0, qAvute: 0, qFatte: 0, qContro: 0, qSalvate: 0, qSerie: 0, stime: 0, decisivi: 0, decisiviVinti: 0, ace: 0, doppiFalli: 0, set: 0, setVinti: 0, game: 0, gameVinti: 0, durata: 0, scambi: 0, lungo: 0, serie: 0, colpi: {}, sbagli: {}, mvp: 0, voto: 0, senzaNome: 0 });
 
 // null = da chiedere, "boh" = nessuno lo sa, [0 o 1, 2 o 3] = chi dei due batte per primo. Le partite di prima non ce l'hanno e restano com'erano
 export const nonSaChiBatte = (m) => m.batte === null || m.batte === "boh";
@@ -61,8 +61,10 @@ export function tabellino(m) {
       if (p.come === "errore") { r.errori++; r.sbagli[colpo] = (r.sbagli[colpo] || 0) + 1; if (colpo === "servizio") r.doppiFalli++; }
     }
   });
-  // l'ordine dentro il game e' ricostruito: quello che dipende dall'ordine non si conta
+  // Dove l'ordine dentro il game e' ricostruito, quello che dipende dall'ordine e' una stima: sta a parte (q...), si fa vedere segnato e non fa vincere badge.
+  // Misurato il 1 gennaio su 8 set veri senza nessuna clip: palle break con 0,9 di scarto su 3, punti di fila 0,8 su 5. Punti, servizio, risposta, break e turni restano giusti o a uno di scarto: quelli non sono stime
   const stimati = passi.filter((p) => p.stima).length;
+  t.forEach((r) => { r.qAvute = r.breakAvute; r.qFatte = r.breakFatte; r.qContro = r.breakContro; r.qSalvate = r.breakSalvate; r.qSerie = r.serie; r.stime = +(stimati > 0); });
   if (stimati) t.forEach((r) => { r.serie = r.breakAvute = r.breakFatte = r.breakContro = r.breakSalvate = 0; });
   t.forEach((r, g) => {
     const v = vinta === coppiaDi(g);
@@ -82,8 +84,8 @@ export function voto(r, vinta) {
   const k = Math.min(1, r.punti / 30);
   const saldo = (r.vincenti - r.errori + r.senzaNome) / r.punti;
   const resa = r.puntiVinti / r.punti - 0.5;
-  const caldi = r.decisivi + r.breakAvute + r.breakContro;
-  const freddo = caldi ? (r.decisiviVinti + r.breakFatte + r.breakSalvate) / caldi - 0.5 : 0;
+  const caldi = r.decisivi + r.qAvute + r.qContro; // con le palle break stimate sbaglia di 0,1. Lasciandole fuori sbagliava di 0,23
+  const freddo = caldi ? (r.decisiviVinti + r.qFatte + r.qSalvate) / caldi - 0.5 : 0;
   const x = 6 + k * (saldo * 9 + resa * 5 + freddo * 1.2) + (vinta ? 0.5 : -0.2);
   return Math.round(Math.max(4, Math.min(10, x)) * 10) / 10;
 }
@@ -92,7 +94,7 @@ export function somma(lista) {
   const r = vuote();
   for (const x of lista) for (const k in r) {
     if (k === "colpi" || k === "sbagli") for (const c in x[k]) r[k][c] = (r[k][c] || 0) + x[k][c];
-    else if (k === "lungo" || k === "serie") r[k] = Math.max(r[k], x[k]);
+    else if (k === "lungo" || k === "serie" || k === "qSerie") r[k] = Math.max(r[k], x[k]);
     else r[k] += x[k];
   }
   return r;
@@ -176,7 +178,7 @@ export const CLASSIFICHE = [
   { id: "saldo", nome: "Saldo", vale: (c) => (c.tot.vincenti + c.tot.errori ? c.tot.vincenti - c.tot.errori : null), testo: (v) => (v > 0 ? "+" + v : String(v)), spiega: "Vincenti meno errori" },
   { id: "servizio", nome: "Servizio", vale: (c) => (c.tot.serviti >= 4 ? perc(c.tot.servitiVinti, c.tot.serviti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando serve, da 4 servizi in su" },
   { id: "risposta", nome: "Risposta", vale: (c) => (c.tot.risposti >= 4 ? perc(c.tot.rispostiVinti, c.tot.risposti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando servono gli altri" },
-  { id: "decisivi", nome: "Punti pesanti", vale: (c) => { const n = c.tot.decisivi + c.tot.breakAvute + c.tot.breakContro; return n >= 3 ? perc(c.tot.decisiviVinti + c.tot.breakFatte + c.tot.breakSalvate, n) : null; }, testo: (v) => v + "%", spiega: "Punti secchi, palle break giocate e salvate" },
+  { id: "decisivi", nome: "Punti pesanti", stima: true, vale: (c) => { const n = c.tot.decisivi + c.tot.qAvute + c.tot.qContro; return n >= 3 ? perc(c.tot.decisiviVinti + c.tot.qFatte + c.tot.qSalvate, n) : null; }, testo: (v) => v + "%", spiega: "Punti secchi, palle break giocate e salvate" },
   { id: "smash", nome: "Smash", vale: (c) => c.tot.colpi.smash || null, testo: (v) => String(v), spiega: "Vincenti di smash" },
 ];
 export function classifica(car, voce) {
@@ -335,12 +337,13 @@ export function confronta(veri, letti) {
 // ---------- quello che un appassionato vuole sapere ----------
 // Gli scambi per durata, chi parte bene nel game, come va quando scotta. l = [{ tab, g }]
 export const DURATE = [{ nome: "Corti", testo: "fino a 6 s", fino: 6 }, { nome: "Medi", testo: "da 6 a 12 s", fino: 12 }, { nome: "Lunghi", testo: "oltre 12 s", fino: 1e9 }];
+// Ogni voce e' [quanti, vinti, quanti sono stime]. Si contano tutti gli scambi: tenendo solo quelli sicuri lo sbaglio era piu' del doppio, perche' restavano quasi solo le fini dei game
 export function momenti(l) {
-  const o = { durate: DURATE.map(() => [0, 0]), primo: [0, 0], sotto: [0, 0], sopra: [0, 0], pesanti: [0, 0], set: [[0, 0], [0, 0], [0, 0]] }, su = (k, v) => { k[0]++; k[1] += v; };
+  const z = () => [0, 0, 0], o = { durate: DURATE.map(z), primo: z(), sotto: z(), sopra: z(), pesanti: z(), set: [z(), z(), z()] }; let q = 0; const su = (k, v) => { k[0]++; k[1] += v; k[2] += q; };
   for (const { tab, g } of l) {
     const c = coppiaDi(g), i = c === "A" ? 0 : 1;
     tab.passi.forEach((p, n) => {
-      if (p.stima) return; const v = p.vince === c, d = p.fine - p.t;
+      const v = p.vince === c, d = p.fine - p.t; q = +!!p.stima;
       if (d > 0) su(o.durate[DURATE.findIndex((x) => d <= x.fino)], v);
       if (n === 0 || tab.passi[n - 1].evento.game) su(o.primo, v);
       if (!p.tb && p.punti) { const a = p.punti[i], b = p.punti[1 - i]; if (a < b) su(o.sotto, v); else if (a > b) su(o.sopra, v); }

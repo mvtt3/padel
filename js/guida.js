@@ -16,7 +16,7 @@ export function guida() {
   ${voce("Da dove arrivano i dati", ["Tutto dal video che carichi.", ["Il telefono prende un fotogramma al secondo e trova il campo e i giocatori.", "L'analisi guarda i fotogrammi e trova ogni scambio: quando comincia, chi batte, da che parte.", "Chi batte e da che lato dicono dove finiscono i game.", "Tu confermi il risultato e chi ha vinto i game: bastano pochi tocchi."]])}
   ${voce("Quanto è preciso", minuti)}
   ${voce("Le mappe del campo", ["Le righe del campo dicono dov'è ognuno, in metri. L'errore è di qualche decina di centimetri.", ["A rete vuol dire entro 5 metri, in fondo oltre i 7.", "Se due compagni hanno la maglia uguale potrei scambiarli.", "Se le righe non si vedono la partita esce lo stesso, senza mappe."]])}
-  ${voce("Quello che non sappiamo", ["Se non dici chi ha vinto ogni punto, dentro un game i punti si contano ma non si sa in che ordine. Per questo alcune statistiche restano vuote invece di essere inventate."])}</div>${altre("guida")}</main>`;
+  ${voce("Quello che non sappiamo", ["Se non dici chi ha vinto ogni punto, dentro un game i punti si contano ma non si sa in che ordine. Per questo le statistiche che dipendono dall'ordine, come le palle break e i punti di fila, hanno il segno ≈ e la parola stima.", "Con Punto per punto rivedi poche clip e diventano precise."])}</div>${altre("guida")}</main>`;
 }
 export function privacy() {
   return intesta("Privacy", "profilo") + `<main class="guida"><p class="m">Aggiornata il ${AGG}</p><p>Quali dati usa PitchEye Padel, perché, e cosa puoi fare tu. Come chiede il regolamento europeo (GDPR).</p><div class="carta" style="padding-block:4px">

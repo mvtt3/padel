@@ -26,7 +26,7 @@ function legami(l, k) {
 }
 const quota = (a, b) => (b ? a / b : 0);
 // Dove gioca: le mappe del mese sommate, solo dove si sa chi e' chi
-const campo = (l, mappaDi) => { if (!mappaDi) return null; const s = sommaMappe(l.map((g) => ({ m: g.m, g: g.g, mp: mappaDi(g.m, g.tab), passi: [] }))), n = s ? s.z.reduce((a, b) => a + b, 0) : 0; return n >= 60 ? { g: s.g, z: s.z, v: s.v, n, partite: s.partite, quota: s.z.map((x) => Math.round((100 * x) / n)) } : null; };
+const campo = (l, mappaDi) => { if (!mappaDi) return null; const s = sommaMappe(l.map((g) => ({ m: g.m, g: g.g, mp: mappaDi(g.m, g.tab), passi: [] }))), n = s ? s.z.reduce((a, b) => a + b, 0) : 0; return n >= 60 ? { g: s.g, z: s.z, v: s.v, st: s.st, n, partite: s.partite, quota: s.z.map((x) => Math.round((100 * x) / n)) } : null; };
 
 // c = la carriera di una persona (St.carriera), mappaDi = chi sa fare la mappa di una partita, se c'e'
 export function riepilogo(c, { anno, mese: m }, mappaDi = null) {

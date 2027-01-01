@@ -41,6 +41,9 @@ export function andamento(passi) {
   const game = passi.map((p, i) => (p.evento.set ? `<path d="M${x(i + 1)} 0V${H}" stroke="var(--testo)" stroke-width="2"/>` : p.evento.game ? `<path d="M${x(i + 1)} 0V${H}" stroke="var(--linea)" stroke-width="1.5"/>` : "")).join("");
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Andamento dei punti"><clipPath id="su"><path d="M0 0h${W}v${H / 2}H0z"/></clipPath><clipPath id="gi"><path d="M0 ${H / 2}h${W}v${H / 2}H0z"/></clipPath>${game}<path d="${area}" fill="var(--a)" opacity=".28" clip-path="url(#su)"/><path d="${area}" fill="var(--terra)" opacity=".3" clip-path="url(#gi)"/><path d="M0 ${H / 2}H${W}" stroke="var(--forte)" stroke-width="1.5"/><path d="${linea}" fill="none" stroke="var(--a)" stroke-width="4.5" stroke-linejoin="round" clip-path="url(#su)"/><path d="${linea}" fill="none" stroke="var(--terra)" stroke-width="4.5" stroke-linejoin="round" clip-path="url(#gi)"/></svg>`;
 }
+// Un numero stimato si riconosce sempre allo stesso modo: "≈" davanti al numero e la parola "stima" accanto al nome. Un tocco dice perche' (Clip, azione "stima")
+export const circa = (v, si = true) => (si && v != null && v !== "-" ? `<i class="ci">≈</i>${v}` : v);
+export const sti = (perche = "scambi", si = true) => (si ? `<button type="button" class="sti" data-f="stima:${perche}" aria-label="Numero stimato, tocca per sapere perché">stima</button>` : "");
 // Quando non c'e' ancora niente da vedere: il personaggio, una frase e cosa fare
 export const nulla = (titolo, testo = "", dopo = "", skin = { testa: "t-classica" }) => `<div class="carta vuoto">${personaggio(skin, { centro: true })}<h2>${titolo}</h2>${testo ? `<p class="m">${testo}</p>` : ""}${dopo}</div>`;
 export function linea(valori, min, max) {

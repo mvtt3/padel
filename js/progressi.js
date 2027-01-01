@@ -5,14 +5,16 @@ import { sommaMappe } from "./mappe.js";
 import { consiglio, rigaConsiglio } from "./campo-vista.js";
 import * as Ex from "./esplora.js";
 import { cartaProgressi } from "./grafici.js";
-import { e, num, quando, barra, chips, icona, intesta, linea, bt, nulla } from "./ui.js";
+import { e, num, quando, barra, chips, icona, intesta, linea, bt, nulla, circa, sti } from "./ui.js";
 import { raggi } from "./scena.js";
 let app; export const collega = (a) => { app = a; };
 const F = { dove: "tutte" }, perc = St.perc;
 
 export const barreColpi = (r) => { const l = St.perColpo(r), max = Math.max(1, ...l.flatMap((c) => [c.bene, c.male])); return l.map((c) => `<div class="colpo"><div class="riga tra"><span class="n" style="color:var(--no);font-size:17px;min-width:28px">${c.male}</span><b>${c.nome}</b><span class="n" style="color:var(--ok);font-size:17px;min-width:28px;text-align:right">${c.bene}</span></div><span class="bi" aria-hidden="true"><i style="--v:${c.male / max}"></i><i style="--v:${c.bene / max}"></i></span></div>`).join(""); };
-export const quadro = (nome, [n, v], testo = "") => { const p = n >= 5 ? perc(v, n) : null; return `<div><b class="n">${p == null ? "-" : `${p}%`}</b><span>${nome}</span>${testo ? `<small>${testo[0].toUpperCase() + testo.slice(1)}</small>` : ""}${barra(p || 0, 100, nome)}<span>${n < 5 ? "Ancora pochi punti" : `${v} su ${n}`}</span></div>`; };
-export const quadriMomenti = (o) => `<div class="quadri">${St.DURATE.map((d, i) => quadro(`Scambi ${d.nome.toLowerCase()}`, o.durate[i], d.testo)).join("")}${quadro("Primo punto", o.primo)}${quadro("Quando sei sotto", o.sotto)}${quadro("Punti che pesano", o.pesanti, "break e 40 pari")}</div>`;
+// [quanti, vinti, quanti sono stime]: con una stima su dieci o meno il numero non si sposta, e non si segna. sola = la scritta "stima" sta gia' nel titolo
+const incerta = ([n, , st]) => n >= 5 && st > n / 10;
+export const quadro = (nome, c, testo = "", sola = false) => { const [n, v] = c, p = n >= 5 ? perc(v, n) : null, st = incerta(c); return `<div><b class="n">${p == null ? "-" : circa(`${p}%`, st)}${sti("scambi", st && !sola)}</b><span>${nome}</span>${testo ? `<small>${testo[0].toUpperCase() + testo.slice(1)}</small>` : ""}${barra(p || 0, 100, nome)}<span>${n < 5 ? "Ancora pochi punti" : `${v} su ${n}`}</span></div>`; };
+export const quadriMomenti = (o) => `<div class="quadri">${St.DURATE.map((d, i) => quadro(`Scambi ${d.nome.toLowerCase()}`, o.durate[i], d.testo, true)).join("")}${quadro("Primo punto", o.primo, "", true)}${quadro("Quando sei sotto", o.sotto, "", true)}${quadro("Punti che pesano", o.pesanti, "break e 40 pari", true)}</div>`;
 
 export function progressi() {
   // le partite degli altri gruppi arrivano dopo, senza far aspettare
@@ -34,13 +36,13 @@ export function progressi() {
 // Tutte le mie partite come se fossero una sola: io sono sempre il posto 0
 function mieiDati(l) {
   const memo = new Map(), somma = (q) => { if (!memo.has(q)) memo.set(q, sommaMappe(l.map((x) => { const d = Ex.prepara(x.m, x.tab, mappaDi(x.m, x.tab), gio, x.g); return { m: x.m, g: x.g, mp: d.mp(q, x.g), passi: x.tab.passi }; }))); return memo.get(q); }, uno = (o) => o && { ...o, g: [o.g], gf: [o.gf], v6: [o.v6], v: [o.v], z: [o.z], dr: [o.dr], corsa: [o.corsa], lista: o.colpi }, t = somma("tutto"), io_ = io();
-  return { solo: true, passi: l.flatMap((x) => x.tab.passi.map((p) => ({ ...p, set: 1 }))), chi: [0], mio: 0, crudi: l.some((x) => x.m.tracce?.length), tutta: uno(t), somma: t, colpi: !!t?.colpi.length, certi: l.reduce((n, x) => n + x.tab.passi.filter((p) => !p.stima).length, 0), voto: () => 0, votabile: false, gioc: () => io_, coppie: ["", ""], mp: (q) => uno(somma(q)) };
+  return { solo: true, passi: l.flatMap((x) => x.tab.passi.map((p) => ({ ...p, set: 1 }))), chi: [0], mio: 0, crudi: l.some((x) => x.m.tracce?.length), tutta: uno(t), somma: t, colpi: !!t?.colpi.length, stimati: l.reduce((n, x) => n + x.tab.stimati, 0), voto: () => 0, votabile: false, gioc: () => io_, coppie: ["", ""], mp: (q) => uno(somma(q)) };
 }
 export function numeriMiei() {
   const l = mieTutte(F.dove); if (!l.length) return null; const r = St.somma(l.map((x) => x.r)), o = St.momenti(l), s = somma2(l);
-  return intesta("Numeri avanzati", "progressi") + `<main><p class="m">${l.length === 1 ? "Su 1 partita" : `Su ${l.length} partite`}</p><div class="due"><div class="col"><section class="pila"><h2>Quando vinci i punti</h2>${quadriMomenti(o)}</section></div><div class="col"><section class="pila"><h2>Servizio e risposta</h2><div class="quadri">${quadro("Punti al servizio", [r.serviti, r.servitiVinti])}${quadro("Punti in risposta", [r.risposti, r.rispostiVinti])}${quadro("Turni tenuti", [r.gameServizio, r.gameTenuti])}${quadro("Palle break salvate", [r.breakContro, r.breakSalvate])}</div></section>${s}</div></div></main>`;
+  return intesta("Numeri avanzati", "progressi") + `<main><p class="m">${l.length === 1 ? "Su 1 partita" : `Su ${l.length} partite`}</p><div class="due"><div class="col"><section class="pila"><h2>Quando vinci i punti ${sti("scambi", [...o.durate, o.primo, o.sotto, o.pesanti].some(incerta))}</h2>${quadriMomenti(o)}</section></div><div class="col"><section class="pila"><h2>Servizio e risposta</h2><div class="quadri">${quadro("Punti al servizio", [r.serviti, r.servitiVinti])}${quadro("Punti in risposta", [r.risposti, r.rispostiVinti])}${quadro("Turni tenuti", [r.gameServizio, r.gameTenuti])}${quadro("Palle break salvate", [r.qContro, r.qSalvate, (r.qContro * r.stime) / l.length])}</div></section>${s}</div></div></main>`;
 }
-function somma2(l) { const D = mieiDati(l), t = D.somma; if (!t) return ""; const n = t.z.reduce((a, b) => a + b, 0) || 1, q = (v, nome) => `<div><b class="n">${v}</b><span>${nome}</span></div>`; return `<section class="pila"><h2>In campo</h2><div class="quadri">${q(`${Math.round((100 * t.z[0]) / n)}%`, "Tempo a rete")}${q(`${Math.round((100 * t.z[2]) / n)}%`, "Tempo in fondo")}${t.dr?.[1] ? q(`${num(t.dr[0] / t.dr[1] / 10, 1)} m`, "Distanza dalla rete") : ""}${t.corsa?.[1] >= 30 ? q(`${Math.round((60 * t.corsa[0]) / t.corsa[1])} m`, "Al minuto, circa") : ""}</div></section>`; }
+function somma2(l) { const D = mieiDati(l), t = D.somma; if (!t) return ""; const n = t.z.reduce((a, b) => a + b, 0) || 1, q = (v, nome, st = "") => `<div><b class="n">${circa(v, !!st)}${sti(st, !!st)}</b><span>${nome}</span></div>`; return `<section class="pila"><h2>In campo</h2><div class="quadri">${q(`${Math.round((100 * t.z[0]) / n)}%`, "Tempo a rete")}${q(`${Math.round((100 * t.z[2]) / n)}%`, "Tempo in fondo")}${t.dr?.[1] ? q(`${num(t.dr[0] / t.dr[1] / 10, 1)} m`, "Distanza dalla rete") : ""}${t.corsa?.[1] >= 30 ? q(`${Math.round((60 * t.corsa[0]) / t.corsa[1])} m`, "Al minuto", "metri") : ""}</div></section>`; }
 const gira = (t) => String(t).replace(/(\d+)-(\d+)/g, "$2-$1");
 const ART = { Servizio: "il servizio", Risposta: "la risposta", Volée: "la volée", Smash: "lo smash", Bandeja: "la bandeja", Víbora: "la víbora", Pallonetto: "il pallonetto", "Da fondo": "il colpo da fondo", "Uscita di parete": "l'uscita di parete", Contropared: "la contropared" };
 const art = (n) => ART[n] || n;

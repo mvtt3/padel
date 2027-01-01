@@ -4,7 +4,7 @@
 import { NESSUNO, sviluppa } from "./stat.js";
 import { aTerra, camAl } from "./campo.js";
 
-export const ZONE = [{ id: "rete", nome: "A rete", fino: 40 }, { id: "meta", nome: "A metà", fino: 70 }, { id: "fondo", nome: "In fondo", fino: 101 }];
+export const ZONE = [{ id: "rete", nome: "A rete", fino: 50 }, { id: "meta", nome: "A metà", fino: 70 }, { id: "fondo", nome: "In fondo", fino: 101 }];
 // A rete = entro 5 metri. Misurato su piu' campi: chi aspetta la palla a rete sta quasi sempre fra 3 e 5 metri, chi difende oltre i 7. Con il taglio a 4 mezza rete finiva a meta' campo
 export const RETE = 5, zona = (d) => (d < RETE * 10 ? 0 : d < 70 ? 1 : 2);
 const RGB = { bianca: [235, 235, 235], nera: [38, 38, 42], grigia: [140, 144, 150], blu: [35, 65, 165], azzurra: [105, 185, 230], verde: [35, 145, 80], lime: [190, 220, 55], gialla: [240, 205, 60], arancione: [235, 125, 45], rossa: [195, 50, 45], bordeaux: [110, 30, 50], rosa: [235, 150, 185], viola: [120, 65, 180], marrone: [115, 80, 55] };
@@ -80,7 +80,7 @@ export function mappa(m0, tab = null, filtro = null) {
   for (const s of T) { const p = passi.find((q) => s[0] >= q.t - 0.5 && s[0] <= q.fine + 0.5); if (!p) continue; const v = [], l = []; for (let i = 1; i + 2 < s.length + 0; i += 3) { const y = s[i + 1]; (y < 100 ? v : l).push(y < 100 ? { x: s[i], d: 100 - y, c: s[i + 2], l: 0 } : { x: 100 - s[i], d: y - 100, c: s[i + 2], l: 1 }); } dentro.push({ t: s[0], p, [p.vicini]: v, [p.vicini === "A" ? "B" : "A"]: l }); }
   if (dentro.length < 12) return null;
   const chi = { A: riconosci(m, "A", dentro.map((s) => s.A).filter((x) => x.length)), B: riconosci(m, "B", dentro.map((s) => s.B).filter((x) => x.length)) };
-  const o = { n: dentro.length, g: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), z: [0, 1, 2, 3].map(() => [0, 0, 0]), ins: { A: [0, 0, 0], B: [0, 0, 0] }, v: [0, 1, 2, 3].map(() => [[0, 0], [0, 0], [0, 0]]), gf: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), v6: [0, 1, 2, 3].map(() => Array.from({ length: 6 }, () => [0, 0])), dr: [0, 1, 2, 3].map(() => [0, 0]), corsa: [0, 1, 2, 3].map(() => [0, 0]), form: { A: [[0, 0], [0, 0], [0, 0]], B: [[0, 0], [0, 0], [0, 0]] }, stac: { A: 0, B: 0 }, largo: { A: [0, 0], B: [0, 0] }, fine: {}, inc: [chi.A.sicuro ? "" : "A", chi.B.sicuro ? "" : "B"].join("") };
+  const o = { n: dentro.length, g: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), z: [0, 1, 2, 3].map(() => [0, 0, 0]), ins: { A: [0, 0, 0], B: [0, 0, 0] }, v: [0, 1, 2, 3].map(() => [[0, 0], [0, 0], [0, 0]]), gf: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), v6: [0, 1, 2, 3].map(() => Array.from({ length: 6 }, () => [0, 0])), dr: [0, 1, 2, 3].map(() => [0, 0]), corsa: [0, 1, 2, 3].map(() => [0, 0]), form: { A: [[0, 0], [0, 0], [0, 0]], B: [[0, 0], [0, 0], [0, 0]] }, stac: { A: 0, B: 0 }, largo: { A: [0, 0], B: [0, 0] }, fine: {}, st: 0, inc: [chi.A.sicuro ? "" : "A", chi.B.sicuro ? "" : "B"].join("") };
   const ultimi = new Map(), prima = [null, null, null, null]; if (filtro) o.n = 0;
   for (const s of dentro) { if (filtro && !filtro(s.p)) continue; if (filtro) o.n++; for (const c of ["A", "B"]) {
     const l = chi[c].scegli(s[c]);
@@ -89,7 +89,7 @@ export function mappa(m0, tab = null, filtro = null) {
   } }
   for (const [p, u] of ultimi) {
     for (const g of [0, 1, 2, 3]) if (u[g]) o.gf[g][Math.min(P - 1, Math.floor(u[g][1] / 10)) * L + Math.min(L - 1, Math.max(0, Math.floor(u[g][0] / 10)))]++;
-    if (p.stima) continue; o.fine[Math.round(p.t)] = [0, 1, 2, 3].flatMap((g) => (u[g] ? [u[g][0], u[g][1]] : [-1, -1]));
+    if (p.stima) o.st++; o.fine[Math.round(p.t)] = [0, 1, 2, 3].flatMap((g) => (u[g] ? [u[g][0], u[g][1]] : [-1, -1]));
     for (const g of [0, 1, 2, 3]) if (u[g]) { const q = o.v[g][zona(u[g][1])]; q[0]++; q[1] += p.vince === (g < 2 ? "A" : "B"); const r = o.v6[g][zona(u[g][1]) * 2 + (u[g][0] >= 50)]; r[0]++; r[1] += p.vince === (g < 2 ? "A" : "B"); }
     for (const c of ["A", "B"]) { const a = u[c === "A" ? 0 : 2], b = u[c === "A" ? 1 : 3]; if (!a || !b) continue; const q = o.form[c][a[1] < 50 && b[1] < 50 ? 0 : a[1] >= 60 && b[1] >= 60 ? 2 : 1]; q[0]++; q[1] += p.vince === c; }
   }
@@ -146,9 +146,9 @@ export function battitori(m) {
 }
 // Le mappe di una persona su piu' partite: si sommano solo quelle dove si sa chi e' chi
 export function sommaMappe(lista) {
-  const o = { n: 0, partite: 0, g: new Array(L * P).fill(0), z: [0, 0, 0], v: [[0, 0], [0, 0], [0, 0]], form: [[0, 0], [0, 0], [0, 0]], ins: [0, 0, 0], colpi: [], gf: new Array(L * P).fill(0), v6: Array.from({ length: 6 }, () => [0, 0]), dr: [0, 0], corsa: [0, 0] };
+  const o = { n: 0, partite: 0, st: 0, g: new Array(L * P).fill(0), z: [0, 0, 0], v: [[0, 0], [0, 0], [0, 0]], form: [[0, 0], [0, 0], [0, 0]], ins: [0, 0, 0], colpi: [], gf: new Array(L * P).fill(0), v6: Array.from({ length: 6 }, () => [0, 0]), dr: [0, 0], corsa: [0, 0] };
   for (const { m, g, mp, passi } of lista) {
-    if (!mp || mp.inc?.includes(g < 2 ? "A" : "B")) continue; const c = g < 2 ? "A" : "B"; o.partite++; o.n += mp.n;
+    if (!mp || mp.inc?.includes(g < 2 ? "A" : "B")) continue; const c = g < 2 ? "A" : "B"; o.partite++; o.n += mp.n; o.st += mp.st || 0;
     mp.g[g].forEach((x, i) => (o.g[i] += x)); if (mp.gf) { mp.gf[g].forEach((x, i) => (o.gf[i] += x)); mp.v6[g].forEach(([n, v], i) => { o.v6[i][0] += n; o.v6[i][1] += v; }); for (const k of [0, 1]) { o.dr[k] += mp.dr[g][k]; o.corsa[k] += mp.corsa[g][k]; } } for (let i = 0; i < 3; i++) { o.z[i] += mp.z[g][i]; o.ins[i] += mp.ins[c][i]; for (const k of [0, 1]) { o.v[i][k] += mp.v[g][i][k]; o.form[i][k] += mp.form[c][i][k]; } }
     o.colpi.push(...colpiDi(mp, passi, g));
   }

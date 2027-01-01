@@ -20,7 +20,7 @@ export function leggi(m0, g) {
   P.forEach((p, i) => { if (p.evento.game) { game.push({ n: game.length + 1, punti: P.slice(da, i + 1), v: p.evento.game, mio: p.evento.game === io, serve: p.battitore, coppia: p.serve, tb: !!p.tb, set: p.set }); da = i + 1; } });
   let a = 0, b = 0, set = 1; for (const x of game) { if (x.set !== set) { a = b = 0; set = x.set; } x.mio ? a++ : b++; x.fatto = [a, b]; x.brk = !x.tb && x.coppia !== x.v; }
   const chi = new Map(game.flatMap((x) => x.punti.map((p) => [p, x])));
-  const L = { m, g, co, io, loro, tab, P, game, di: (p) => chi.get(p), certi: P.filter((p) => !p.stima).length, colpi: P.some((p) => p.chi != null && p.come !== "non si vede") };
+  const L = { m, g, co, io, loro, tab, P, game, di: (p) => chi.get(p), colpi: P.some((p) => p.chi != null && p.come !== "non si vede") };
   L.quando = { tutto: () => true, servizio: (p) => p.serve === io, risposta: (p) => p.serve !== io, vinti: (p) => chi.get(p)?.mio === true, persi: (p) => chi.get(p)?.mio === false };
   const memo = {}; L.mp = (q) => (memo[q] ??= mappa(m, tab, q === "tutto" ? null : L.quando[q]));
   letti.set(m0, L); return L;

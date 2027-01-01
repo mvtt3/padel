@@ -113,7 +113,7 @@ function servi() { const b = M.el.querySelector(".ms-palla"); if (!b || calma())
 const ZONE = [["A rete", "del tempo a rete", 0, 50], ["A metà", "del tempo a metà campo", 50, 70], ["In fondo", "del tempo in fondo", 70, 100]];
 function zona(w) {
   const i = +M.zona, q = w.campo.quota[i], era = w.campoPrima?.quota[i] ?? null, [n, v] = w.campo.v[i];
-  return `<div class="ms-zona ms-cambia"><div class="ms-gr" style="margin-top:12px"><b style="font-size:72px">${su(q, 0, "%")}</b><p>${ZONE[i][1]}${n >= 15 ? `<br>da lì vinci il ${perc(v, n)}%` : ""}</p></div>${era == null ? "" : delta(q - era, q === era ? `Come a ${mese(w.mese - 1)}` : `${segnato(q - era)} rispetto a ${mese(w.mese - 1)}`, 1)}</div>`;
+  return `<div class="ms-zona ms-cambia"><div class="ms-gr" style="margin-top:12px"><b style="font-size:72px">${su(q, 0, "%")}</b><p>${ZONE[i][1]}${n >= 15 ? `<br>da lì vinci ${w.campo.st ? "circa il" : "il"} ${perc(v, n)}%` : ""}</p></div>${era == null ? "" : delta(q - era, q === era ? `Come a ${mese(w.mese - 1)}` : `${segnato(q - era)} rispetto a ${mese(w.mese - 1)}`, 1)}</div>`;
 }
 function campoMio(w) {
   const X = 34, L = 232, A = 232, Y = (d) => 14 + (d * A) / 100, me = +M.zona;
