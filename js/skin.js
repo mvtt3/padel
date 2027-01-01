@@ -211,7 +211,7 @@ const SPECCHIO = new Set(["corsaro", "sottobosco", "cono", "frontiera", "neve", 
 const dietro = (p, k, id) => (!p?.[k] ? "" : SPECCHIO.has(id) ? `<g transform="translate(798 0) scale(-1 1)">${p[k]}</g>` : p[k]);
 
 // centro = in mezzo ci sta il corpo, e la racchetta esce di lato: serve dove il personaggio sta in piedi su qualcosa
-export function personaggio(skin, { vista = "intero", classe = "", titolo = "", fermo = false, centro = false } = {}) {
+export function personaggio(skin, { vista = "intero", classe = "", titolo = "", fermo = false, centro = false, volto = null } = {}) {
   const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && colora(PER_ID[v[k]], v.tinte[v[k]]);
   // cappelli alti, orecchie e mantelli chiedono un po' di spazio in piu'
   const alto = [d("capo"), d("testa")].some((x) => x?.alto), largo = !!d("schiena");
@@ -219,7 +219,7 @@ export function personaggio(skin, { vista = "intero", classe = "", titolo = "", 
   if (centro && vista === "intero") { box = alto || largo ? "0 28 798 1306" : "38 146 722 1158"; classe += " centro"; }
   const polso = d("polso") ? polsino(d("polso")) : "";
   const corpo = `${dietro(d("schiena"), "die", v.schiena)}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${dietro(d("schiena"), "dav", v.schiena)}${coppia(polso)}${mano}${d("pala") ? impugna(d("pala")) : `<g transform="translate(798 0) scale(-1 1)">${mano}</g>`}`;
-  return `<svg class="pg ${classe}" viewBox="${fermo ? "50 28 850 1306" : box}" ${fermo ? 'preserveAspectRatio="xMidYMax meet" ' : ""}style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
+  return `<svg class="pg ${classe}" viewBox="${fermo ? "50 28 850 1306" : box}" ${fermo ? 'preserveAspectRatio="xMidYMax meet" ' : ""}style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${volto ? volto(d("testa").c, u) : ""}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
 }
 export function anteprima(p, tinta) {
   const u = "a" + ++conta, d = colora(p, tinta);

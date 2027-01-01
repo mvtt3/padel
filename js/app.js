@@ -26,6 +26,7 @@ import * as Mu from "./muovi.js";
 import * as Or from "./organizza.js";
 import * as Rg from "./registra.js";
 import * as Cl from "./clip.js";
+import * as Me from "./mese.js";
 import * as Ru from "./ruote.js";
 import * as No from "./notifiche.js";
 import * as Bd from "./badge.js";
@@ -54,7 +55,7 @@ const conta = (v) => `<b class="n" data-conta="${v}">${v}</b>`;
 function ilMese(g, c) {
   const xs = c.partite.filter((x) => stessoMese(x.m.quando)), n = xs.length, v = xs.filter((x) => x.vinta).length, voto = n ? xs.reduce((t, x) => t + x.r.voto, 0) / n : 0;
   const tre = c.partite.length ? [[n ? `${perc(v, n)}%` : "-", "Vittorie"], [c.ovr, "Overall"], c.fila > 1 ? [`<i class="accesa">${icona("fiamma")}</i>${c.fila}`, "Di fila"] : [n ? num(voto, 1) : "-", "Voto"]] : [["1", "Registra"], ["2", "Carica"], ["3", "Guarda"]];
-  return `<section class="eroe">${campoAlto}<span class="alone"></span><span class="orbita"></span><a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a><div class="dentro">${n ? `<small>Il tuo ${MESI[new Date().getMonth()]}</small><p class="grosso">${conta(v)}<span>${v === 1 ? "vinta" : "vinte"}<br><em>su ${n} ${n === 1 ? "giocata" : "giocate"}</em></span></p><span class="vp" aria-hidden="true">${v ? `<i style="flex:${v}"></i>` : ""}${n - v ? `<i style="flex:${n - v}${v ? "" : ";background:#ffffff4d"}"></i>` : ""}</span>` : `<h1 class="troncata"${g.nome.length > 8 ? ' style="font-size:21px"' : ""}>Ciao ${e(g.nome)}</h1><p>${c.partite.length ? "Ancora nessuna partita" : "Carica la prima partita"}</p>`}</div><div class="tess">${tre.map(([a, b]) => `<div><b class="n">${a}</b><span>${b}</span></div>`).join("")}</div></section>`;
+  return `<section class="eroe">${campoAlto}<span class="alone"></span><span class="orbita"></span><a class="pupo" href="#armadietto" aria-label="Il tuo personaggio">${K.personaggio(g.skin)}</a><div class="dentro">${n ? `<small>Il tuo ${MESI[new Date().getMonth()]}</small><p class="grosso">${conta(v)}<span>${v === 1 ? "vinta" : "vinte"}<br><em>su ${n} ${n === 1 ? "giocata" : "giocate"}</em></span></p><span class="vp" aria-hidden="true">${v ? `<i style="flex:${v}"></i>` : ""}${n - v ? `<i style="flex:${n - v}${v ? "" : ";background:#ffffff4d"}"></i>` : ""}</span>` : `<h1 class="troncata"${g.nome.length > 8 ? ' style="font-size:21px"' : ""}>Ciao ${e(g.nome)}</h1><p>${c.partite.length ? `Nessuna partita a ${MESI[new Date().getMonth()]}` : "Carica la prima partita"}</p>`}</div><div class="tess">${tre.map(([a, b]) => `<div><b class="n">${a}</b><span>${b}</span></div>`).join("")}</div></section>`;
 }
 const ilMvp = () => Object.values(car()).map((c) => { const xs = c.partite.filter((x) => stessoMese(x.m.quando)); return { id: c.id, n: xs.length, v: xs.filter((x) => x.vinta).length, voto: xs.length ? xs.reduce((t, x) => t + x.r.voto, 0) / xs.length : 0 }; }).filter((x) => x.n).sort((a, b) => b.voto - a.voto || b.v - a.v)[0];
 function mvpMese() {
@@ -84,7 +85,7 @@ function home() {
   const prossima = us ? sezione("Prossima partita", Or.cartaUscita(us, true), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
   return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata ${lega().nome.length > 11 ? "lungo" : ""}">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
   ${L.cartaInstalla()}${cartaNuova()}${No.invito()}
-  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : puoCaricare() ? carica : ""}${us ? prossima : ""}${Ps.carta(g)}${Ps.cartaDoppio(g)}</div>
+  <div class="due"><div class="col">${aperte.length ? `<section class="pila">${bigliettoAperta(aperte[0])}${aperte.slice(1, 4).map(rigaAperta).join("")}</section>` : ""}${Me.carta()}${ilMese(g, c)}${aperte.length || !scrive() ? "" : S.giocatori.length < 4 && !daSolo() ? amici : puoCaricare() ? carica : ""}${us ? prossima : ""}${Ps.carta(g)}${Ps.cartaDoppio(g)}</div>
   <div class="col">${daSolo() ? "" : us ? "" : prossima}${daSolo() ? (c.partite.length ? biglietto({ tono: "acqua", ic: "grafico", sopra: "Solo per te", titolo: "I tuoi progressi", testo: "Partite migliori, errori e mappe", va: "progressi", lato: icona("avanti"), derive: ["grafico", "palla", "stella"] }) : "") : mvpMese()}${rec.length ? sezione("Ultime partite", `<div class="fila">${rec.map(mini).join("")}</div>`, "partite") : ""}
   ${sezione("Sfide della settimana", `<div class="fila">${sf.map(sfidina).join("")}</div>`, "stagione", "Vedi", "tabStagione:sfide")}
   ${biglietto({ tono: "acqua", ic: "bilancia", sopra: "La regola del giorno", titolo: "Lo sapevi?", testo: FATTI[Math.floor(Date.now() / 864e5) % FATTI.length], va: "regole", lato: icona("avanti"), derive: ["bilancia", "rete", "palla", "libro"] })}</div></div></main>`;
@@ -193,7 +194,7 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra, precisi: Cl.precisi };
+const VISTE = { mese: () => { setTimeout(() => { history.replaceState(null, "", "#home"); Me.apri(); }, 0); return home(); }, home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra, precisi: Cl.precisi };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
@@ -240,7 +241,7 @@ const avvertenza = () => (S.store?.modo === "locale" ? `<p class="m" style="padd
 let ritorno = null;
 // Nessuna scritta va a capo: se non ci sta si rimpicciolisce, e solo alla fine si taglia coi puntini
 function stringi(r = document) {
-  const l = []; for (const x of r.querySelectorAll("#app *, #sopra *")) if (x.clientWidth > 8 && x.scrollWidth > x.clientWidth + 1 && !x.closest("svg,.fila,.chips,.pista,.scala") && [...x.childNodes].some((n) => (n.nodeType === 3 ? n.data.trim() : n.nodeType === 1 && /^inline$/.test(getComputedStyle(n).display) && n.textContent.trim())) && getComputedStyle(x).whiteSpace === "nowrap") l.push([x, x.clientWidth / x.scrollWidth]);
+  const l = []; for (const x of r.querySelectorAll("#app *, #sopra *, .ms *")) if (x.clientWidth > 8 && x.scrollWidth > x.clientWidth + 1 && !x.closest("svg,.fila,.chips,.pista,.scala,.ms-fondo,.ms-voci,.ms-teste,.ms-pos") && [...x.childNodes].some((n) => (n.nodeType === 3 ? n.data.trim() : n.nodeType === 1 && /^inline$/.test(getComputedStyle(n).display) && n.textContent.trim())) && getComputedStyle(x).whiteSpace === "nowrap") l.push([x, x.clientWidth / x.scrollWidth]);
   const f = []; for (const [x, k] of l) for (const y of [x, ...x.querySelectorAll("*")]) if (!y.closest("svg") && [...y.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) f.push([y, parseFloat(getComputedStyle(y).fontSize), k]);
   for (const [y, d, k] of f) y.style.fontSize = `${Math.max(d * 0.74, Math.min(d, 11.5), d * k * 0.985).toFixed(2)}px`;
   for (const [x] of l) if (x.scrollWidth > x.clientWidth + 1) x.classList.add("stretto");
@@ -257,13 +258,13 @@ let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTime
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
 SVEGLIA.cambia = (tutto) => { const p = $("pil"); if (p) { p.innerHTML = U.pillola(); p.style.padding = p.innerHTML ? "8px 16px 0" : "0"; } const d = dove(); if (d.startsWith("analisi") || (d.startsWith("gestionale") && !d.startsWith("gestionale-verifica") && J.prova && !$("sopra").firstChild && !document.activeElement?.matches("select,input"))) disegna(); else if (tutto && !fermo()) disegna(); };
 SVEGLIA.fatto = (id, prova) => { if (prova) nota("Lettura finita"); else { suona("notify"); nota("Analisi finita"); if (dove().startsWith("analisi")) vai(`domande-${id}`); } };
-const app = { disegna, foglio, chiudi, nota, vai, dove, arriva: U.arriva, APK: L.APK, scheda: (x) => { F.scheda = x; } };
+const app = { stringi, disegna, foglio, chiudi, nota, vai, dove, arriva: U.arriva, APK: L.APK, scheda: (x) => { F.scheda = x; } };
 N.foglioMoneta(); Gr.foglio();
-for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc, Rg, Cl]) x.collega(app);
+for (const x of [U, L, M, Ge, Pr, N, Ps, Ex, Gr, Bd, Gu, Im, Ar, Or, No, Acc, Rg, Cl, Me]) x.collega(app);
 
 const conferma = (t, p, f, et) => foglio(`<h2>${t}</h2><p>${p}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt(et, f, "r f1", "cestino")}</div>`);
 const AZIONI = {
-  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, ...Rg.azioni, ...Cl.azioni, chiudi, velo0: () => {},
+  ...U.azioni, ...L.azioni, ...M.azioni, ...Ge.azioni, ...Pr.azioni, ...N.azioni, ...Ps.azioni, ...Ex.azioni, ...Gr.azioni, ...Bd.azioni, ...Im.azioni, ...Ar.azioni, ...Or.azioni, ...No.azioni, ...Acc.azioni, ...Rg.azioni, ...Cl.azioni, ...Me.azioni, chiudi, velo0: () => {},
   vaiPunti() { F.scheda = "punti"; }, vaiDomande(id) { vai(partita(id)?.punti.length ? `domande-${id}` : `partita-${id}`); },
   profTab(x) { F.prof = x; disegna(); }, scheda(x) { F.scheda = x; disegna(); }, voce(x) { F.voce = x; disegna(); },
   async ioNome() { const n = $("io-nome").value.trim(); if (!n) return nota("Scrivi il tuo nome"); await salvaGiocatore({ ...io(), nome: n }); chiudi(); disegna(); nota("Salvato"); },
@@ -328,7 +329,7 @@ addEventListener("hashchange", () => {
 });
 
 // quando i dati cambiano si ridisegna, ma non sotto le dita di chi sta scrivendo o guardando un video
-const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].includes(dove().split("-")[0]) || Rg.aperta() || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || document.activeElement?.matches("input,select,textarea");
+const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].includes(dove().split("-")[0]) || Rg.aperta() || dove().startsWith("gestionale-verifica") || $("sopra").firstChild || Me.aperto() || document.activeElement?.matches("input,select,textarea");
 (async () => {
   if (Acc.perApp()) { document.documentElement.removeAttribute("data-apre"); $("app").innerHTML = Acc.perApp(); return; }
   await pronto; applicaTema(); riprendiSuoni(); riprendiVibra(); vibraApertura(); Im.applicaAnimazioni();
@@ -348,10 +349,10 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
       if (!S.arrivati[c]) { S.arrivati[c] = true; if (++pronte === COLL.length) ok(); } else if (!fermo()) disegna();
     }, () => { S.lento = true; ok(); if (!fermo()) disegna(); });
   });
-  disegna(); setTimeout(Rg.rimetti, 1200); setTimeout(raccontaRimasto, 6000);
+  disegna(); Me.esce(() => dove() === "home" && !$("sopra").firstChild && !document.querySelector(".ben,.gest")); setTimeout(Rg.rimetti, 1200); setTimeout(raccontaRimasto, 6000);
   if (Acc.ritorno) await Acc.finisci().catch(() => {}); ascoltaLink(Acc.daLink);
   // Le pagine nuove si caricano subito dopo l'apertura, quando l'app va sullo sfondo o se tiri giu', mai sotto le dita
-  tastoIndietro(() => { if (Ru.chiudi()) return true; if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");
+  tastoIndietro(() => { if (Ru.chiudi() || Me.chiudi()) return true; if (!$("sopra").firstChild) return Rg.indietro(); chiudi(); return true; }, () => dove() === "home");
   let dito = 0; addEventListener("pointerdown", () => (dito = Date.now()), { passive: true, capture: true }); addEventListener("scroll", () => (dito = Date.now()), { passive: true });
   setTimeout(() => scalda(() => !J.attivo && !document.hidden && Date.now() - dito > 700), 1800);
   let guardato = 0; const calmo = () => !J.attivo && !fermo() && (document.hidden || performance.now() < 7000);
