@@ -7,6 +7,7 @@ import { Occhio } from "./occhio.js"; import { lati } from "./campo.js";
 import * as A from "./ai.js";
 import { racconta } from "./arrivo.js";
 import { Sorgente, Unita } from "./video.js";
+import * as SC from "./scorta.js"; import { altroVideo, impronta } from "./impronta.js";
 import { usa } from "./store.js";
 import { acceso, permessoAvvisi, avvisoTelefono, lavoroSfondo, fineSfondo } from "./telefono.js";
 import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf, domandeDi } from "./dati.js";
@@ -66,7 +67,10 @@ async function sistemaFuori(m) {
 export const rigiudica = async (m) => salvaPartita(await sistemaFuori(m));
 
 // ---------- i file ----------
+// Una foto, un documento: si dice subito cos'e', invece di provare ad aprirlo
+export const nonVideo = (f) => { const t = f.type || "", n = f.name || ""; return t.startsWith("video/") || /\.(mp4|mov|m4v|3gp|3g2|webm|mkv|avi|mts|m2ts|hevc|qt)$/i.test(n) ? "" : t.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(n) ? "Questa è una foto, mi serve il video" : t || /\.[a-z0-9]{2,5}$/i.test(n) ? "Questo file non è un video" : ""; };
 export async function apriFile(files) {
+  for (const f of files) { const no = nonVideo(f); if (no) throw new Error(no); }
   const parti = [];
   try { for (const f of files) { const s = await Sorgente.apri(f); s.nome = f.name; s.data = f.lastModified; parti.push(s); } } catch (x) { parti.forEach((p) => p.chiudi()); throw x; }
   return parti;
@@ -77,9 +81,15 @@ export const tieni = (id, u) => { if (V.sorgente && V.sorgente !== u && !J.attiv
 // Riaprire i video di una partita: ogni file va al suo set guardando la durata
 export async function riapri(m, files) {
   const parti = await apriFile(files), v = videoDi(m), miei = V.partita === m.id && !J.attivo ? V.sorgente?.parti : null, posti = v.map((_, i) => miei?.[i] || null), prima = posti.filter(Boolean).length;
-  for (const p of parti) { const i = v.findIndex((x, k) => !posti[k] && Math.abs(x.durata - p.durata) <= 3); if (i < 0) p.chiudi(); else posti[i] = p; }
-  if (posti.filter(Boolean).length === prima) throw new Error("Non è lo stesso video, la durata è diversa");
+  for (const p of parti) { let i = v.findIndex((x, k) => !posti[k] && Math.abs(x.durata - p.durata) <= 3); if (i >= 0 && v[i].firma) { p.firma = await impronta(p).catch(() => null); if (altroVideo(v[i], p)) i = -1; } if (i < 0) p.chiudi(); else posti[i] = p; }
+  if (posti.filter(Boolean).length === prima) throw new Error("Non è il video di questa partita");
   const u = new Unita(posti, v.map((x) => x.durata)); if (miei) V.sorgente = null; tieni(m.id, u); return u;
+}
+
+// Le clip degli scambi incerti si mettono da parte appena il video e' aperto e la partita e' letta: dopo il video si puo' cancellare. occupato = mentre qualcuno guarda le clip si aspetta
+export function tieniClip(id, occupato = () => false) {
+  const m = partita(id); if (!m || m.stato === "analisi" || m.fissata || !haVideo(id) || !V.sorgente.inizi) return; const [sx, dx] = lati(V.sorgente.inizi.map((_, i) => m.camere?.[i])) || [0, 100];
+  return SC.metti(m, V.sorgente, () => J.attivo || occupato(), { su: 0, giu: 100, ...m.config?.area, sx, dx });
 }
 
 // ---------- l'analisi ----------
@@ -135,7 +145,7 @@ export async function lavora(m, lavoro, prova = false) {
     }
     J.attivo = false; J.id = null;
     avvisoTelefono("Analisi finita", "Rispondi a qualche domanda e la partita è pronta");
-    SVEGLIA.fatto(m.id, prova);
+    SVEGLIA.fatto(m.id, prova); if (!prova) tieniClip(m.id);
   } catch (err) {
     if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && !["video", "quota"].includes(err?.code)) racconta({ passo: "analisi", err: String(err?.reason || err?.code || err?.message || "").slice(0, 80), min: Math.round(durataTot(m) / 60) }); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
     if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");

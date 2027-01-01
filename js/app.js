@@ -25,7 +25,7 @@ import * as Gr from "./grafici.js";
 import * as Mu from "./muovi.js";
 import * as Or from "./organizza.js";
 import * as Rg from "./registra.js";
-import * as Cl from "./clip.js";
+import * as Cl from "./clip.js"; import * as SC from "./scorta.js";
 import * as Me from "./mese.js";
 import * as Ru from "./ruote.js";
 import * as No from "./notifiche.js";
@@ -143,7 +143,7 @@ function puntiVista(m, t) {
     const p = G[0], u = G.at(-1), v = u.evento.game, altra = v === "A" ? "B" : "A", n = (c) => G.filter((x) => x.vince === c).length, ap = !t.stimati || PV.has(`${m.id}${k}`), detti = G.map((x, i) => [x, i]).filter(([x]) => !x.stima && x.chi != null), lungo = Math.max(...G.map(dura));
     return `<section class="carta gioco"><div class="giochi"><span><h3>${p.tb ? "Tie-break" : `Game ${p.game[0] + p.game[1] + 1}`}${t.stato.set.length > 1 || p.set > 1 ? `, set ${p.set}` : ""}</h3>${p.tb ? "" : `<span class="m">${p.battitore != null ? `Batte ${e(gio(m.giocatori[p.battitore]).nome)}` : mieiQui ? (p.serve === mieiQui ? "Battete voi" : "Battono loro") : ""}</span>`}</span>${v ? `<span class="gv ${v.toLowerCase()}">${U.coppiaVolti(m, v)}<b class="n">${n(v)}-${n(altra)}</b></span>` : ""}</div>${ap ? G.map(riga).join("") : detti.map(([x, i]) => riga(x, i)).join("")}${t.stimati ? `<div class="riga tra gioco-p"><span class="m">${ap ? "Tocca uno scambio" : `${G.length} scambi, il più lungo ${lungo} s`}</span><button class="chip" data-f="apriGioco:${m.id}${k}" aria-expanded="${ap}">${ap ? "Chiudi" : mia ? "Rivedi" : "Vedi"}</button></div>` : ""}</section>`;
   }).join("");
-  return `${t.stimati ? `<div class="carta riga"><i class="bollo" style="--sf:var(--ok2);--ink:var(--ok)">${icona("ok")}</i><span class="f1"><b>Ho contato ${t.passi.length} scambi</b><small>${mia ? "Rivederli è facoltativo" : "Uno per uno, game per game"}</small></span></div>${Cl.invito(m)}` : mia ? `<p class="m">Tocca un punto per rivederlo o correggerlo.</p>` : ""}${h}${mia ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
+  return `${t.stimati ? `<div class="carta riga"><i class="bollo" style="--sf:var(--ok2);--ink:var(--ok)">${icona("ok")}</i><span class="f1"><b>Ho contato ${t.passi.length} scambi</b><small>${mia ? "Rivederli è facoltativo" : "Uno per uno, game per game"}</small></span></div>` : mia ? `<p class="m">Tocca un punto per rivederlo o correggerlo.</p>` : ""}${h}${mia ? bt("Aggiungi un punto", `nuovoPunto:${m.id}:${Math.round(m.punti.at(-1).fine + 5)}`, "largo", "piu") : ""}`;
 }
 import { chiamata } from "./regole.js";
 const chiamaBreve = (s) => { const c = chiamata(s); return c.startsWith("Vantaggio") ? "Vantaggio" : c === "Punto de oro" || c === "Star point" ? "40-40" : c; };
@@ -281,7 +281,7 @@ const AZIONI = {
   async rp(a) { const i = a.indexOf(":"), id = a.slice(0, i), m = structuredClone(partita(id)), y = document.querySelector(".foglio").scrollTop; m.regole = L.cambiaRegola(m.regole, a.slice(i + 1)); await rigiudica(m); AZIONI.regolePartita(id); document.querySelector(".foglio").scrollTop = y; disegna(); },
   async ritira(id) { const m = structuredClone(partita(id)); m.stato = "domande"; await salvaPartita(m); chiudi(); disegna(); nota("Partita ritirata"); },
   elimina(id) { conferma("Eliminare la partita?", "Spariscono punti e statistiche, per tutti. Non si torna indietro.", `eliminaSi:${id}`, "Elimina"); },
-  async eliminaSi(id) { if (J.id === id) { J.ctl?.abort(); J.id = null; J.errore = null; } chiudi(); vai("partite"); await togli("partite", id); for (const x of S.tutti.letture.filter((l) => l.partita === id)) await togli("letture", x.id); if (S.tutti.verifiche.some((v) => v.id === id)) await togli("verifiche", id); disegna(); nota("Partita eliminata"); },
+  async eliminaSi(id) { if (J.id === id) { J.ctl?.abort(); J.id = null; J.errore = null; } chiudi(); vai("partite"); void SC.butta(id); await togli("partite", id); for (const x of S.tutti.letture.filter((l) => l.partita === id)) await togli("letture", x.id); if (S.tutti.verifiche.some((v) => v.id === id)) await togli("verifiche", id); disegna(); nota("Partita eliminata"); },
   aggiornaOra() { nota("Aggiorno"); setTimeout(() => NUOVA.subito?.(), 250); }, novitaViste() { raccontate(); disegna(); },
   guarda(id) { Ar.vaiA(K.pezzo(id).parte); vai("armadietto"); },
 };

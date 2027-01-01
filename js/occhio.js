@@ -53,6 +53,12 @@ export class Occhio {
     g.drawImage(v, 0, 0, W * geo.kv, H * geo.kv); const vicino = g.getImageData(0, 0, N, N).data.buffer;
     g.fillRect(0, 0, N, N); for (const [x, y] of [[geo.x0, 0], [geo.x1, geo.meta]]) g.drawImage(v, x * sx, geo.y0 * sy, geo.l * sx, geo.h * sy, 0, y, geo.l * geo.kl, geo.alta); return { vicino, lontano: g.getImageData(0, 0, N, N).data.buffer, geo, cam, W, H };
   }
+  // C'e' qualcuno nel video? Sette momenti lungo tutta la durata, pochi secondi. Torna quante persone si vedono ogni volta, null se non si e' potuto guardare. Prima del campo: cercarlo dove non c'e' e' lento
+  static async gente(p) {
+    const o = new Occhio(), n = []; let s = null;
+    try { s = await Sorgente.apri(p.file, p); await o.apri(); for (let i = 0; i < 7; i++) { if ((await s.vai(((i + 0.5) * p.durata) / 7, 1.1)) === false) break; const d = o.ritagli(s.v, null, 0), { chi } = await o.chiedi({ op: "foto", ...d }, [d.vicino]); n.push(chi.length); if (n.length === 3 && n.every((x) => x > 1)) break; } } catch (x) { console.warn("gente", x?.message || x); return null; } finally { o.spegni("fine"); s?.chiudi(); }
+    return n.length > 2 ? n : null;
+  }
   // Le foto dove si vedono tutti: si guardano una decina di momenti all'inizio e si tengono dalla migliore alla peggiore
   static async foto(p, cam, vai, entro = 65, ecco = null) {
     const o = new Occhio(), l = []; let s = null;

@@ -9,14 +9,14 @@ import { tocco, acceso } from "./telefono.js";
 import { segnaVideo, cartaInterrotto, rigaIphone, foglioIphone } from "./arrivo.js";
 import { finisceSet, proponi, spinta } from "./giochi.js";
 import { Unita, mmss, secondi } from "./video.js";
-import { V, J, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila } from "./motore.js";
+import { V, J, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila, tieniClip } from "./motore.js";
 import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi, domandeDi } from "./dati.js";
 import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { impronta, stessoVideo } from "./impronta.js";
 import { registrate, ancoraQui, prendi } from "./registra.js";
-import { invito } from "./clip.js";
+import { cartaVideo } from "./clip.js";
 import { sfondo } from "./telefono.js";
 import { e, bt, scelte, icona, intesta, avatar, barra, durata, quando, quandoOra, segnapunti } from "./ui.js";
 
@@ -46,16 +46,22 @@ const INQUADRA = `<svg viewBox="0 0 176 104" aria-hidden="true"><rect x="3" y="3
 export function carica() {
   if (!scrive()) return intesta("Carica") + `<main><div class="carta vuoto">${icona("lucchetto")}<p>Per caricare serve un invito. Chiedilo a chi ti ha mandato il link.</p></div></main>`;
   if (!puoCaricare() && !C?.a) return intesta("Carica") + nonAdmin();
-  C ??= nuovo(); if (pieno()) return CG.vista();
+  C ??= nuovo(); if (C.strano && !C.parti.includes(C.strano)) C.strano = null; if (C.strano) return strano(); if (pieno()) return CG.vista();
   return intesta(C.parti.length ? "Chi gioca" : C.a ? "Un altro set" : "Carica", null, C.parti.length || C.a || C.mano ? `<button class="tondo" data-f="annullaCarica" aria-label="Annulla">${icona("chiudi")}</button>` : "") + `<main class="carica">${fasi(0)}${C.apre ? `<div class="lavora"><div class="rimb"></div><h2>${e(C.apre)}</h2><p class="m">Il video resta sul tuo telefono</p></div>` : C.parti.length ? chiGioca() : video()}</main>`;
 }
+// Nessuno in campo in tutto il video: non e' una partita. Lo dice il telefono in due secondi, prima di far scegliere chi gioca e senza spendere
+function strano() {
+  const p = C.strano, i = C.parti.indexOf(p), tanti = C.parti.length > 1; return intesta("Carica", null, `<button class="tondo" data-f="annullaCarica" aria-label="Annulla">${icona("chiudi")}</button>`) + `<main class="carica"><section class="carta strano"><div class="strano-v"><canvas id="strano" width="640" height="360"></canvas><i>${icona("aiuto")}</i></div><h2>Qui non vedo una partita</h2><p class="m">${tanti ? `Nel video ${i + 1} non` : "Nel video non"} c'è nessuno che gioca</p>${bt("Scegli un altro video", `stranoCambia:${i}`, "g largo", "video")}${bt("È la partita, vai avanti", "stranoVale", "largo")}</section></main>`;
+}
+async function ritrattoStrano() { const c = $("strano"), p = C?.strano; if (!c || !p) return; try { await p.vai(p.durata * 0.4, 1.1); if (!c.isConnected) return; c.height = Math.round((c.width * p.h) / p.w); c.getContext("2d").drawImage(p.v, 0, 0, c.width, c.height); } catch {} }
 // Com'e' il video, detto subito e senza bloccare niente
 const esitoVideo = (p) => (C?.mano ? "" : !p.esame ? `<span class="et"><i class="girino"></i>Lo guardo</span>` : p.esame.note.length ? `<button class="et oro" data-f="notaVideo:${C.parti.indexOf(p)}">${icona("attento", "p")}Controlla</button>` : `<span class="et ok">${icona("ok", "p")}Si vede bene</span>`);
 // Prima se il video si vede, poi chi c'e' in campo: tutto sul telefono e gratis
 async function esamina(c) {
   const vivo = () => C === c, cerca = !c.a && !c.foto.length && !c.mano; if (cerca) { c.cerca = c.scelta = true; app.disegna(); }
   for (const p of [...c.parti]) {
-    if (!vivo() || c.mano) return; if (!p.esame) { p.esame = await Occhio.esamina(p); const x = vivo() && $(`esame-${c.parti.indexOf(p)}`); if (x) x.innerHTML = esitoVideo(p); }
+    if (!vivo() || c.mano) return; if (!p.esame && !p.vale) { const n = await Occhio.gente(p); if (!vivo()) return; if (n && n.every((x) => !x)) { c.strano = p; c.cerca = c.scelta = false; return app.disegna(); } }
+    if (!p.esame) { p.esame = await Occhio.esamina(p); const x = vivo() && $(`esame-${c.parti.indexOf(p)}`); if (x) x.innerHTML = esitoVideo(p); }
     if (cerca && p === c.parti[0] && vivo()) {
       const quanti = c.singolo ? 2 : 4; let prime = false;
       // con sei foto si sa gia' chi gioca e chi guarda: appena una ha tutti si comincia, e dopo dodici secondi si comincia comunque.
@@ -76,7 +82,7 @@ const accesa = () => !S.store?.motori || S.store.motori.includes("anthropic") ||
 const scegli = (t, c = "") => `<label class="bt ${c}" for="f-video" tabindex="0">${icona("carica")}${t}</label><input id="f-video" type="file" accept="video/*" multiple hidden data-c="video">`;
 function video() {
   const m = C.a && partita(C.a), set = m ? videoDi(m).length : 0, recenti = m || C.mano ? [] : S.partite.filter((x) => puoToccare(x) && Date.now() - x.quando < 3 * 864e5 && x.stato !== "analisi" && videoDi(x).length && videoDi(x).length < 3 && (!tab(x).stato.vinta || x.corta)).sort((a, b) => b.quando - a.quando).slice(0, 2);
-  return `<section class="tic gial prendi">${INQUADRA}<h2>${m ? `Set ${set + 1}` : C.mano ? "Segna tu i punti" : "Carica la partita"}</h2><p>${m ? "Continua la partita di prima" : C.mano ? "Guardi il video e tocchi chi vince" : "Al resto penso io"}</p>${m || C.mano ? "" : `<button class="bt largo" data-f="regInizia"><i class="reg-pal"></i>Registra ora</button>`}${scegli("Scegli il video", m || C.mano ? "largo" : "largo due-b")}</section>${C.errore ? `<div class="carta riga">${icona("attento")}<p class="f1">${e(C.errore)}</p></div>` : cartaInterrotto()}
+  return `<section class="tic gial prendi">${INQUADRA}<h2>${m ? `Set ${set + 1}` : C.mano ? "Segna tu i punti" : "Carica la partita"}</h2><p>${m ? "Continua la partita di prima" : C.mano ? "Guardi il video e tocchi chi vince" : "Al resto penso io"}</p>${m || C.mano ? "" : `<button class="bt largo" data-f="regInizia"><i class="reg-pal"></i>Registra ora</button>`}${scegli("Scegli il video", m || C.mano ? "largo" : "largo due-b")}${C.mano ? "" : `<small class="tieni-r">${icona("film", "p")}Tieni il video finché non te lo dico io</small>`}</section>${C.errore ? `<div class="carta riga">${icona("attento")}<p class="f1">${e(C.errore)}</p></div>` : cartaInterrotto()}
   ${C.mano || m ? rigaIphone() : `${registrate()}<div class="tre-c">${[[icona("campo"), "Tutto il campo"], [RUOTA, "In orizzontale"], [icona("film"), "Un video a set"]].map(([i, t]) => `<span>${i}<b>${t}</b></span>`).join("")}</div>
   ${recenti.map((x) => `<button class="carta riga porta" data-f="aggiungiSet:${x.id}"><i class="bollo">${icona("piu")}</i><span class="f1"><b>Aggiungi un set</b><small>${quando(x.quando)}, ${tab(x).risultato}</small></span>${icona("avanti", "p")}</button>`).join("")}
   <button class="carta riga porta" data-f="caricaMano"><i class="bollo">${icona("mano")}</i><span class="f1"><b>Segna tu i punti</b><small>Gratis, guardando il video</small></span>${icona("avanti", "p")}</button>
@@ -93,10 +99,11 @@ const pronto = () => (CG.mancano() ? "Di' chi gioca" : daSolo() && C.io == null 
 function chiGioca() {
   const no = C.a ? "" : pronto(), mano = C.mano || !accesa(), tasto = mano ? "Segna i punti" : "Avvia l'analisi";
   const vid = `<section class="carta vid-l">${C.parti.map((p, i) => `<div class="riga"><b class="f1">Set ${(C.a ? videoDi(partita(C.a)).length : 0) + i + 1}<small>${durata(p.durata)}</small></b><span id="esame-${i}">${esitoVideo(p)}</span>${i ? `<button class="tic-t" data-f="suVideo:${i}" aria-label="Sposta prima">${icona("su")}</button>` : ""}<button class="tic-t" data-f="viaVideo:${i}" aria-label="Togli">${icona("cestino")}</button></div>`).join("")}${C.parti.length + (C.a ? videoDi(partita(C.a)).length : 0) < 3 ? `<label class="riga aggiungi" for="f-video" tabindex="0">${icona("piu")}<b>Aggiungi un altro set</b></label><input id="f-video" type="file" accept="video/*" multiple hidden data-c="video">` : ""}</section>`;
+  const fuori = mano || !C.parti.some((p) => p.esame && !p.esame.cam) ? "" : `<div class="carta riga fuori-c"><i class="bollo" style="--sf:var(--oro2);--ink:var(--oro)">${icona("campo")}</i><span class="f1"><b>Non vedo il campo</b><small>È una partita di padel?</small></span><button class="bt s" data-f="viaVideo:${C.parti.findIndex((p) => p.esame && !p.esame.cam)}">Cambia</button></div>`;
   const fine = `<div class="attacca">${bt(no || tasto, "avvia", `${no ? "" : "g"} largo`, no ? "" : mano ? "mano" : "fulmine", no ? "disabled" : "")}</div>`;
-  if (C.a) return vid + fine;
+  if (C.a) return vid + fuori + fine;
   const coppia = (t, l) => `<div class="lato-c"><span class="lab">${t}</span><div class="${C.singolo ? "" : "due-c"}">${l.map(scheda).join("")}</div></div>`, qui = C.singolo ? [0] : [0, 1], la = C.singolo ? [2] : [2, 3], mia = C.io == null ? null : C.io < 2;
-  return `<div class="riga tra titolo-c"><h2>${no ? "Chi gioca?" : "Tutto giusto?"}</h2>${C.foto.length ? `<button class="cambia-f" data-f="cgIndietro">${icona("cambia", "p")}Rifai</button>` : ""}</div>
+  return `<div class="riga tra titolo-c"><h2>${no ? "Chi gioca?" : "Tutto giusto?"}</h2>${C.foto.length ? `<button class="cambia-f" data-f="cgIndietro">${icona("cambia", "p")}Rifai</button>` : ""}</div>${fuori}
   <div class="lati">${mia === null ? coppia("Vicino al telefono", qui) + coppia("Oltre la rete", la) : coppia(C.singolo ? "Tu" : "La tua coppia", mia ? qui : la) + coppia(C.singolo ? "Il tuo avversario" : "Gli avversari", mia ? la : qui)}</div>${vid}
   <button class="carta riga porta" data-f="opzioni"><i class="bollo">${icona("ruota")}</i><span class="f1"><b>Altre opzioni</b><small>${C.singolo ? "Uno contro uno" : "Due contro due"}, ${quando(C.quando)}</small></span>${icona("avanti", "p")}</button>
   ${accesa() || C.mano ? "" : `<div class="carta riga">${icona("info")}<span class="f1"><b>Analisi automatica spenta</b><small>Per ora i punti li segni tu</small></span></div>`}${fine}`;
@@ -118,15 +125,17 @@ function figure() {
 const LOSAI = REGOLE.flatMap(([, , r]) => r).filter((t) => t.length > 40 && t.length < 150);
 export const mostraDato = () => LOSAI[Math.floor(Date.now() / 15000) % LOSAI.length];
 export const pillola = () => { if (!J.id || J.prova || app.dove().startsWith("analisi") || app.dove().startsWith("gestionale")) return ""; if (J.errore) return `<a class="et ${J.pausa ? "cam" : "no"}" href="#analisi-${J.id}" style="text-decoration:none">${icona(J.pausa ? "pausa" : "attento", "p")}${J.pausa ? "Analisi in pausa" : "Analisi ferma"}</a>`; return J.attivo ? `<a class="et cam" href="#analisi-${J.id}" style="text-decoration:none">${J.stato?.fase === "attesa" ? "Analisi in arrivo" : `<span class="n">${A.percento(J.stato)}%</span>Analisi in corso`}</a>` : ""; };
+// Il video serve fino alla fine, e un po' anche dopo: si dice mentre si aspetta
+const tieniVideo = (m) => (videoDi(m).every((v) => ancoraQui([v.nome])) ? "" : `<div class="tieni-v"><i>${icona("film")}</i><span class="f1"><b>Tieni il video</b><small>Ti dico io quando puoi cancellarlo</small></span></div>`);
 export function analisi(id) {
   const m = partita(id); if (!m) return null;
   if (m.stato !== "analisi") return domande(id);
   const mio = J.id === id && !J.prova, corre = mio && J.attivo, lav = (mio && J.lavoro?.scheda && J.lavoro) || m.lavoro, sk = !corre && lav?.scheda;
   if (sk && A.ferma(lav)) { const mai = sk.esito === "impossibile"; return intesta("Analisi", "partite") + `<main>${fasi(1)}<section class="carta pila"><h2>${mai ? "Questo video non si può analizzare" : "Questo video si vede male"}</h2>${sk.difetti.length ? `<ul class="pila" style="gap:8px;padding-left:20px">${sk.difetti.map((d) => `<li>${e(d[0].toUpperCase() + d.slice(1))}</li>`).join("")}</ul>` : `<p>${mai ? "Non riesco a vedere il campo." : ""}</p>`}<p class="m">${mai ? "Non viene contato nei minuti del mese." : "Posso analizzarlo lo stesso, ma qualche punto potrebbe mancare o essere sbagliato."}</p>${mai ? "" : bt("Analizza lo stesso", `loStesso:${id}`, "largo", "play")}${bt("Cambia video", `cambiaVideo:${id}`, "g largo", "video")}</section>${sk.consiglio ? `<div class="carta riga">${icona("video")}<p class="f1"><b>La prossima volta</b><br><span class="m">${e(sk.consiglio)}</span></p></div>` : ""}</main>`; }
-  if (corre ? J.stato?.fase === "attesa" : inFila(m.lavoro) && !mio) return intesta("Analisi", "partite") + `<main>${fasi(1)}<div class="lavora"><div class="rimb"></div><h2>Il video è arrivato</h2><p>${sfondo ? "Fai pure altro, ti avviso quando è pronto" : No.stato() === "accese" ? "Chiudi pure l'app, ti arriva una notifica" : "Chiudi pure l'app e riaprila tra 15 minuti"}</p></div>${No.aspettando()}<div class="carta riga">${icona("bilancia")}<p class="f1"><b>Lo sapevi?</b><br><span class="m">${mostraDato()}</span></p></div>${bt("Elimina questa partita", `elimina:${id}`, "r largo", "cestino")}</main>`;
+  if (corre ? J.stato?.fase === "attesa" : inFila(m.lavoro) && !mio) return intesta("Analisi", "partite") + `<main>${fasi(1)}<div class="lavora"><div class="rimb"></div><h2>Il video è arrivato</h2><p>${sfondo ? "Fai pure altro, ti avviso quando è pronto" : No.stato() === "accese" ? "Chiudi pure l'app, ti arriva una notifica" : "Chiudi pure l'app e riaprila tra 15 minuti"}</p></div>${No.aspettando()}${tieniVideo(m)}<div class="carta riga">${icona("bilancia")}<p class="f1"><b>Lo sapevi?</b><br><span class="m">${mostraDato()}</span></p></div>${bt("Elimina questa partita", `elimina:${id}`, "r largo", "cestino")}</main>`;
   const p = A.percento(corre || mio ? J.stato : null), r = corre ? manca() : null;
   return intesta("Analisi", "partite") + `<main>${fasi(1)}<div class="lavora ${corre ? "" : "fermo"}"><div class="rimb"></div><h2>${corre ? "Analisi in corso" : mio && J.pausa ? "In pausa" : "Analisi ferma"}</h2>${corre || p ? `<p class="n" style="font-size:60px">${p}%</p>${barra(p, 100, "Analisi")}` : ""}${corre ? `<p class="m">${r ? `Mancano circa ${durata(r)}` : "Preparo il video sul telefono"}</p>${bt("Metti in pausa", "pausa", "s", "pausa")}` : `<p>${e(mio && J.errore ? J.errore : "Si era fermata a metà. Si riparte da dove era arrivata.")}</p>${mancano(m).length ? chiedivideo(id, videoDi(m).length > 1 ? `Riapri il video del set ${mancano(m).join(" e ")}` : "Riapri il video e riprendi", "riprendi", "g") : bt("Riprendi", `riprendi:${id}`, "g largo", "play")}`}</div>
-  ${corre ? `<div class="resta-t">${icona(sfondo ? "ok" : "telefono")}<span class="f1"><b>${sfondo ? "Puoi uscire dall'app" : "Resta su questa app"}</b><small>${sfondo ? "Va avanti da sola, ti avviso io" : "Se esci si ferma, manca poco"}</small></span></div><div class="carta riga">${icona("bilancia")}<p class="f1"><b>Lo sapevi?</b><br><span class="m">${mostraDato()}</span></p></div>` : `${bt("Elimina questa partita", `elimina:${id}`, "r largo", "cestino")}`}</main>`;
+  ${corre ? `<div class="resta-t">${icona(sfondo ? "ok" : "telefono")}<span class="f1"><b>${sfondo ? "Puoi uscire dall'app" : "Resta su questa app"}</b><small>${sfondo ? "Va avanti da sola, ti avviso io" : "Se esci si ferma, manca poco"}</small></span></div>${tieniVideo(m)}<div class="carta riga">${icona("bilancia")}<p class="f1"><b>Lo sapevi?</b><br><span class="m">${mostraDato()}</span></p></div>` : `${bt("Elimina questa partita", `elimina:${id}`, "r largo", "cestino")}`}</main>`;
 }
 
 // ---------- 4. le domande ----------
@@ -197,7 +206,7 @@ export function domande(id) {
   if (i == null) {
     const cb = chiBatteDi(m, t); if (cb) return vistaBatte(m, cb);
     const g = t.mvp;
-    return intesta("Partita pronta", "partite") + `<main>${fasi(3)}${segnapunti(m, t, gio, { link: false, gran: true })}<section class="tic gial">${deriva(["coppa", "stella", "palla", "manda"])}<h2>${m.stato === "pubblicata" ? "Pubblicata" : "Tutto a posto"}</h2><p>${m.stato === "pubblicata" ? (daSolo() ? "È già nelle tue statistiche." : "La lega la vede già.") : daSolo() ? "Così entra nelle tue statistiche." : "Così la vede tutta la lega."}</p>${m.regolaVista ? `<p class="m" style="color:inherit">Sul 40 pari avete giocato ${{ oro: "il punto secco", vantaggi: "coi vantaggi", star: "con lo star point" }[m.regole.parita] || "diversamente"}: si capisce da chi batte.</p>` : ""}${m.stato === "pubblicata" ? `<a class="bt" href="#partita-${id}">Vai alla partita</a>` : bt("Pubblica", `pubblica:${id}`, "", "manda")}</section>${g != null ? `<div class="carta riga">${avatar(gio(m.giocatori[g]), "gr", true)}<span class="f1"><span class="m">MVP</span><br><b class="d" style="font-size:20px">${e(gio(m.giocatori[g]).nome)}</b></span><b class="n" style="font-size:32px">${String(t.giocatori[g].voto).replace(".", ",")}</b></div>` : ""}<a class="bt largo" href="#partita-${id}">Guarda le statistiche</a>${invito(m)}${senza.length ? `<section class="carta pila"><h3>Vuoi anche vincenti ed errori?</h3><p class="m">Rivedi ${senza.length === 1 ? "un punto" : `${senza.length} punti`} e di' chi li ha chiusi. Puoi fermarti quando vuoi.</p>${bt("Comincia", `autori:${id}`, "largo", "tu")}</section>` : ""}${dub.length ? bt(`Rivedi ${dub.length === 1 ? "la domanda saltata" : `le ${dub.length} domande saltate`}`, "rivedi", "largo") : ""}<a class="m" style="text-align:center;min-height:44px" href="#partita-${id}" data-f="vaiPunti" hidden></a>${m.punti.some((p) => p.serve) ? `<button class="m" style="min-height:44px;justify-self:center;text-decoration:underline" data-f="rifai:${id}">Il risultato non torna?</button>` : ""}</main>`;
+    return intesta("Partita pronta", "partite") + `<main>${fasi(3)}${segnapunti(m, t, gio, { link: false, gran: true })}<section class="tic gial">${deriva(["coppa", "stella", "palla", "manda"])}<h2>${m.stato === "pubblicata" ? "Pubblicata" : "Tutto a posto"}</h2><p>${m.stato === "pubblicata" ? (daSolo() ? "È già nelle tue statistiche." : "La lega la vede già.") : daSolo() ? "Così entra nelle tue statistiche." : "Così la vede tutta la lega."}</p>${m.regolaVista ? `<p class="m" style="color:inherit">Sul 40 pari avete giocato ${{ oro: "il punto secco", vantaggi: "coi vantaggi", star: "con lo star point" }[m.regole.parita] || "diversamente"}: si capisce da chi batte.</p>` : ""}${m.stato === "pubblicata" ? `<a class="bt" href="#partita-${id}">Vai alla partita</a>` : bt("Pubblica", `pubblica:${id}`, "", "manda")}</section>${cartaVideo(m)}${g != null ? `<div class="carta riga">${avatar(gio(m.giocatori[g]), "gr", true)}<span class="f1"><span class="m">MVP</span><br><b class="d" style="font-size:20px">${e(gio(m.giocatori[g]).nome)}</b></span><b class="n" style="font-size:32px">${String(t.giocatori[g].voto).replace(".", ",")}</b></div>` : ""}<a class="bt largo" href="#partita-${id}">Guarda le statistiche</a>${senza.length ? `<section class="carta pila"><h3>Vuoi anche vincenti ed errori?</h3><p class="m">Rivedi ${senza.length === 1 ? "un punto" : `${senza.length} punti`} e di' chi li ha chiusi. Puoi fermarti quando vuoi.</p>${bt("Comincia", `autori:${id}`, "largo", "tu")}</section>` : ""}${dub.length ? bt(`Rivedi ${dub.length === 1 ? "la domanda saltata" : `le ${dub.length} domande saltate`}`, "rivedi", "largo") : ""}<a class="m" style="text-align:center;min-height:44px" href="#partita-${id}" data-f="vaiPunti" hidden></a>${m.punti.some((p) => p.serve) ? `<button class="m" style="min-height:44px;justify-self:center;text-decoration:underline" data-f="rifai:${id}">Il risultato non torna?</button>` : ""}</main>`;
   }
   if (!autore && Z.uno !== id && !m.punti[i].set && !resto.some((k) => m.punti[k].sospetto)) { if (Z.id !== id) Object.assign(Z, { id, scelte: {}, vede: null }); const G = giochi(m, t, resto); if (G.qui.length > 1) return vistaGiochi(m, t, G); }
   // i game di un set si segnano tutti insieme: contano come una domanda sola
@@ -227,7 +236,7 @@ function foglioPunto(m, i, p) {
 // ---------- dopo ogni disegno ----------
 // Il ritratto di ognuno, dalla foto dove e' stato scelto
 function ritratti() { if (C) for (const i of POSTI()) { const x = $(`gc-${i}`), q = C.segni[i], I = q?.foto?.img; if (!x || !I?.width) continue; const hh = (q.y1 - q.y0) * I.height * 1.18, ww = Math.min(I.width, (hh * x.width) / x.height), h2 = Math.min(I.height, (ww * x.height) / x.width), sx = Math.max(0, Math.min(I.width - ww, ((q.x0 + q.x1) / 2) * I.width - ww / 2)), sy = Math.max(0, Math.min(I.height - h2, ((q.y0 + q.y1) / 2) * I.height - h2 / 2)), y = x.getContext("2d"); y.imageSmoothingQuality = "high"; y.drawImage(I, sx, sy, ww, h2, 0, 0, x.width, x.height); } }
-export function dopo() { ritratti(); if (C) CG.dopo(); else document.documentElement.classList.remove("in-scel"); attaccaClip(); }
+export function dopo() { ritratti(); if (C?.strano) ritrattoStrano(); if (C) CG.dopo(); else document.documentElement.classList.remove("in-scel"); attaccaClip(); }
 
 const MIN = 20;
 // Un video conta una volta sola: se la partita c'e' gia' ci si va, invece di rifarla
@@ -253,7 +262,7 @@ export const cambi = {
     if (poi !== "clip") app.nota("Apro il video"); else app.occupa(true);
     try { await riapri(m, f); } catch (x) { if (poi === "clip") return app.occupa(false, x.message); return app.nota(x.message); }
     if (poi === "riprendi") return azioni.riprendi(id);
-    if (poi === "clip") return app.clipPronta();
+    tieniClip(id, app.guardaClip); if (poi === "clip") return app.clipPronta();
     if (bozza) app.foglio(foglioPunto(m, bozza.i, bozza.p)); app.disegna();
   },
   npt(k, el) { const x = secondi(el.value); if (Number.isFinite(x)) bozza.p[k] = x; },
@@ -273,6 +282,8 @@ export const azioni = {
   notaVideo(i) { const n = C.parti[i].esame.note; app.foglio(`<h2>${n.length === 1 ? e(n[0][0]) : "Questo video si può migliorare"}</h2>${n.map(([t, s]) => `${n.length > 1 ? `<h3>${e(t)}</h3>` : ""}<p class="m">${e(s)}</p>`).join("")}<p class="m">Puoi andare avanti lo stesso, oppure scegliere un altro video.</p><div class="riga">${bt("Cambia video", `viaVideo:${i}`, "f1")}${bt("Va bene così", "chiudi", "v f1")}</div>`); },
   apriGia(id) { const m = partita(id); azioni.annullaCarica(); app.chiudi(); app.vai(m.stato === "analisi" ? `analisi-${id}` : m.stato === "domande" ? `domande-${id}` : `partita-${id}`); },
   async riapriReg(arg) { await cambi.riapri(arg, { files: await prendi(nomiVideo(arg.split(":")[0])) }); },
+  stranoCambia(i) { C.strano = null; C.parti.splice(Number(i), 1)[0]?.chiudi(); if (!C.parti.length) { const a = C.a; C = nuovo(a); } app.disegna(); document.getElementById("f-video")?.click(); if (C.parti.length) void esamina(C).catch(() => {}); },
+  stranoVale() { C.strano.vale = true; C.strano = null; app.disegna(); void esamina(C).catch(() => {}); },
   aiutoIphone() { app.foglio(foglioIphone()); },
   consigli() { app.foglio(`<div class="riga tra"><h2>Consigli per il video</h2><button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div><div class="carta consigli">${CONSIGLI.map(([i, t, d], k) => `<div class="riga ${k ? "" : "uno"}"><i>${i ? icona(i) : RUOTA}</i><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div><p class="m">Sono consigli, non regole: va bene il telefono che hai. Se il video ha un problema te lo dico prima di iniziare.</p><p class="m">${quotaRiga()}</p>`); },
   ...CG.azioni, opzioni() { app.foglio(foglioOpzioni()); },

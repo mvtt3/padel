@@ -9,6 +9,8 @@ export async function impronta(p) {
   return o;
 }
 const diversi = (a, b) => { let n = 0; for (let i = 0; i < 16; i += 2) for (let x = parseInt(a.slice(i, i + 2), 16) ^ parseInt(b.slice(i, i + 2), 16); x; x &= x - 1) n++; return n; };
+// Di sicuro un altro video, anche se dura uguale. Nel dubbio dice di no: lo stesso video passato da WhatsApp o dall'iPhone cambia un po'. Due video a caso si staccano di circa 96
+export const altroVideo = (a, b) => a?.firma?.v?.length === 3 && b?.firma?.v?.length === 3 && !(a.firma.h && a.firma.h === b.firma.h) && a.firma.v.reduce((n, x, i) => n + diversi(x, b.firma.v[i]), 0) > 62;
 // a e b: { durata, firma }
 export function stessoVideo(a, b) {
   if (!a?.firma || !b?.firma) return !!a?.w && a.w === b?.w && a.h === b.h && a.durata > 60 && Math.abs(a.durata - b.durata) < 0.02; if (a.firma.h && a.firma.h === b.firma.h) return true;

@@ -2,6 +2,8 @@
 // pochi scambi scelti bene e tutti gli altri vengono da soli. Qui si calcola quanto e' sicuro ogni scambio e qual e' la clip che ne sistema di piu'.
 import { bassa } from "./ripresa.js";
 const altra = (c) => (c === "A" ? "B" : "A");
+// Uno scambio si sa quando e' confermato e non e' piu' una stima. Le partite lette prima del 1 gennaio 2027 hanno tutti e due i segni insieme: li' vale la stima
+const noto = (p) => !!p.certo && !p.stima;
 // Quanto vale quello che l'AI ha detto di passaggio, misurato su 433 scambi veri. Col telefono sotto 1,2 metri vale meno: a dirlo si fanno una o due clip in piu', ma alla fine sono giusti 87 scambi su 100 invece di 84
 export const vale = (c, basso = false) => (basso ? (c >= 65 ? 0.62 : c >= 60 ? 0.6 : 0.54) : c >= 65 ? 0.78 : c >= 60 ? 0.66 : 0.54);
 // l = per ogni scambio la probabilita' che lo vinca chi ha vinto il game. Torna la stessa cosa sapendo che il game finisce proprio li' e lo vince lui
@@ -19,39 +21,39 @@ export function giochi(m, passi, tutti = false) {
   const di = new Map(m.punti.map((p) => [p.t, p])), G = [], giu = bassa(m); let g = [];
   const chiudi = (v) => {
     if (g.at(-1).x.dubbio) return void (g = []); // di questo game non si sa ancora chi l'ha vinto
-    const l = g.map(({ x, q }) => { if (x.certo) return x.certo === v ? 1 : 0; const vicini = x.serve ? (x.serve === "vicini" ? q.serve : altra(q.serve)) : null; if (!x.w || !vicini) return 0.5; const suo = (x.w === "vicini" ? vicini : altra(vicini)) === v; return suo ? vale(x.wc, giu) : 1 - vale(x.wc, giu); });
+    const l = g.map(({ x, q }) => { if (noto(x)) return x.certo === v ? 1 : 0; const vicini = x.serve ? (x.serve === "vicini" ? q.serve : altra(q.serve)) : null; if (!x.w || !vicini) return 0.5; const suo = (x.w === "vicini" ? vicini : altra(vicini)) === v; return suo ? vale(x.wc, giu) : 1 - vale(x.wc, giu); });
     const o = { tb: g[0].q.tb ? g[0].q.tbA || 7 : false, parita: m.regole?.parita }, M = strade(l, o); G.push({ v, o, l, M: M || l, rotto: !M, punti: g.map(({ x }) => x), vicini: g[0].x.serve ? (g[0].x.serve === "vicini" ? g[0].q.serve : altra(g[0].q.serve)) : null, n: G.length + 1 }); g = [];
   };
   for (const q of passi) { const x = di.get(q.t); if (!x) continue; g.push({ x, q }); if (q.evento.game) chiudi(q.evento.game); }
-  if (tutti && g.length) { const l = g.map(({ x, q }) => (x.certo ? +(x.certo === "A") : !x.w || !x.serve ? 0.5 : ((x.w === "vicini") === (x.serve === "vicini") ? q.serve : altra(q.serve)) === "A" ? vale(x.wc, giu) : 1 - vale(x.wc, giu))); G.push({ v: "A", o: { tb: g[0].q.tb ? g[0].q.tbA || 7 : false, parita: m.regole?.parita }, l, M: [...l], rotto: true, aperto: true, punti: g.map(({ x }) => x), vicini: g[0].x.serve ? (g[0].x.serve === "vicini" ? g[0].q.serve : altra(g[0].q.serve)) : null, n: G.length + 1 }); }
+  if (tutti && g.length) { const l = g.map(({ x, q }) => (noto(x) ? +(x.certo === "A") : !x.w || !x.serve ? 0.5 : ((x.w === "vicini") === (x.serve === "vicini") ? q.serve : altra(q.serve)) === "A" ? vale(x.wc, giu) : 1 - vale(x.wc, giu))); G.push({ v: "A", o: { tb: g[0].q.tb ? g[0].q.tbA || 7 : false, parita: m.regole?.parita }, l, M: [...l], rotto: true, aperto: true, punti: g.map(({ x }) => x), vicini: g[0].x.serve ? (g[0].x.serve === "vicini" ? g[0].q.serve : altra(g[0].q.serve)) : null, n: G.length + 1 }); }
   return G;
 }
 // La clip che conviene rivedere adesso: quella che, qualunque sia la risposta, rende sicuri piu' scambi
 export function prossima(G, salta = () => false) {
-  let m = null; for (const g of G) { const E = somma(g.M), stra = (l) => (g.rotto ? l : strade(l, g.o)); g.punti.forEach((p, i) => { if (p.certo || i === g.punti.length - 1 || salta(p)) return; const x = g.M[i]; if (x < 0.04 || x > 0.96) return; let e = 0; for (const [v, k] of [[1, x], [0, 1 - x]]) { const l = [...g.l]; l[i] = v; const M = stra(l); e += k * (M ? somma(M) : E); } const guadagno = e - E; if (!m || guadagno > m.guadagno + 1e-9) m = { p, guadagno }; }); }
+  let m = null; for (const g of G) { const E = somma(g.M), stra = (l) => (g.rotto ? l : strade(l, g.o)); g.punti.forEach((p, i) => { if (noto(p) || i === g.punti.length - 1 || salta(p)) return; const x = g.M[i]; if (x < 0.04 || x > 0.96) return; let e = 0; for (const [v, k] of [[1, x], [0, 1 - x]]) { const l = [...g.l]; l[i] = v; const M = stra(l); e += k * (M ? somma(M) : E); } const guadagno = e - E; if (!m || guadagno > m.guadagno + 1e-9) m = { p, guadagno }; }); }
   return m && m.guadagno > 0.02 ? m : null;
 }
 // Su quanti scambi ci si puo' aspettare di aver ragione, da 0 a 1
 export const precisione = (G) => { let s = 0, n = 0; for (const g of G) { s += somma(g.M); n += g.M.length; } return n ? s / n : 0; };
 // Quante clip mancano circa per arrivare a una certa precisione: si prova da soli, dando per vera la risposta piu' probabile
-export function quante(G, fino = 0.95, max = 40) { G = G.map((g) => ({ ...g, l: [...g.l], punti: g.punti.map((p) => ({ ...p })) })); let n = 0; while (n < max && precisione(G) < fino) { const x = prossima(G); if (!x) break; const g = G.find((y) => y.punti.includes(x.p)), i = g.punti.indexOf(x.p); x.p.certo = "x"; g.l[i] = g.M[i] >= 0.5 ? 1 : 0; g.M = (g.rotto ? null : strade(g.l, g.o)) || g.l; n++; } return n; }
+export function quante(G, fino = 0.95, max = 40) { G = G.map((g) => ({ ...g, l: [...g.l], punti: g.punti.map((p) => ({ ...p })) })); let n = 0; while (n < max && precisione(G) < fino) { const x = prossima(G); if (!x) break; const g = G.find((y) => y.punti.includes(x.p)), i = g.punti.indexOf(x.p); x.p.certo = "x"; delete x.p.stima; g.l[i] = g.M[i] >= 0.5 ? 1 : 0; g.M = (g.rotto ? null : strade(g.l, g.o)) || g.l; n++; } return n; }
 // Gli scambi ormai sicuri smettono di essere una stima. Chi li ha vinti non si tocca: lo ha gia' deciso il giudice, qui si guarda solo se torna
 export const SICURO = 0.955;
 export function assesta(m, passi) { for (const g of giochi(m, passi)) if (!g.rotto) g.punti.forEach((p, i) => { const x = p.v === g.v ? g.M[i] : 1 - g.M[i]; if (p.stima && !p.aggiunto && x >= SICURO) delete p.stima; }); return m; }
 // Se le risposte non tornano con le regole vuol dire che in quel game manca uno scambio o ce n'e' uno di troppo (rotto): li' ognuno vale per se'.
 // Una risposta di chi guarda: cambia quello che si sa di tutto il game
-export function rispondi(G, p, v) { const g = G.find((y) => y.punti.includes(p)), i = g.punti.indexOf(p); p.certo = v; g.l[i] = v === g.v ? 1 : 0; const M = g.rotto ? null : strade(g.l, g.o); g.rotto = !M; g.M = M || [...g.l]; return g; }
+export function rispondi(G, p, v) { const g = G.find((y) => y.punti.includes(p)), i = g.punti.indexOf(p); p.certo = v; delete p.stima; g.l[i] = v === g.v ? 1 : 0; const M = g.rotto ? null : strade(g.l, g.o); g.rotto = !M; g.M = M || [...g.l]; return g; }
 // ---------- togliere tutte le stime ----------
 // Si va game per game, nell'ordine in cui si e' giocato: in ogni game si chiede la clip che ne sistema di piu', finche' non c'e' piu' niente di incerto. Misurato su 10 set veri: circa 20 clip a set, e gli scambi dedotti da soli sono giusti 95 volte su 100
 const sicuro = (x) => Math.max(x, 1 - x) >= SICURO;
-export const incerti = (g, salta = () => false) => g.punti.filter((p, i) => !p.certo && !salta(p) && !sicuro(g.M[i]));
+export const incerti = (g, salta = () => false) => g.punti.filter((p, i) => !noto(p) && !salta(p) && !sicuro(g.M[i]));
 export const rimaste = (G, salta) => G.reduce((n, g) => n + incerti(g, salta).length, 0);
 function scelta(g, salta) { const x = prossima([g], (p) => salta(p)); if (x) return x.p; const l = incerti(g, salta); return l.length ? l.reduce((a, p) => { const c = (q) => Math.max(g.M[g.punti.indexOf(q)], 1 - g.M[g.punti.indexOf(q)]); return c(p) < c(a) ? p : a; }) : null; }
 // La prossima clip da far vedere, null = finito
 export function avanti(G, salta = () => false) { for (const g of G) if (incerti(g, salta).length) { const p = scelta(g, salta); if (p) return { g, p }; } return null; }
 // Quante clip mancano: ogni game si conta da solo, dando per vera la risposta piu' probabile
 export function quanteClip(G, salta = () => false) {
-  let n = 0; for (const y of G) { const g = { ...y, l: [...y.l], M: [...y.M], punti: y.punti.map((p) => ({ ...p })) }; for (let k = 0; k < 40 && incerti(g, salta).length; k++) { const p = scelta(g, salta); if (!p) break; const i = g.punti.indexOf(p); p.certo = "x"; g.l[i] = g.M[i] >= 0.5 ? 1 : 0; const M = g.rotto ? null : strade(g.l, g.o); g.M = M || g.l.map((v, j) => (g.punti[j].certo ? v : g.M[j])); n++; } } return n;
+  let n = 0; for (const y of G) { const g = { ...y, l: [...y.l], M: [...y.M], punti: y.punti.map((p) => ({ ...p })) }; for (let k = 0; k < 40 && incerti(g, salta).length; k++) { const p = scelta(g, salta); if (!p) break; const i = g.punti.indexOf(p); p.certo = "x"; delete p.stima; g.l[i] = g.M[i] >= 0.5 ? 1 : 0; const M = g.rotto ? null : strade(g.l, g.o); g.M = M || g.l.map((v, j) => (noto(g.punti[j]) ? v : g.M[j])); n++; } } return n;
 }
 // La fila di scambi piu' probabile che chiude il game proprio li' e lo da' a chi l'ha vinto: da qui non si esce, cosi' il risultato confermato non cambia mai. null = con quegli scambi il game non si puo' chiudere
 export function percorso(l, { parita = "oro", tb = false } = {}) {
@@ -63,7 +65,7 @@ export function percorso(l, { parita = "oro", tb = false } = {}) {
 // boh = quelli che chi guardava non ha capito: li mette l'app. L'arbitro qui non si chiama: rifacendo i conti da capo spostava un game gia' confermato (un 6-3 diventava 5-4)
 export function posa(m, G, boh = () => false) {
   const di = new Map(m.punti.map((p) => [p.t, p]));
-  for (const g of G) { if (g.punti.some((p) => di.get(p.t)?.dubbio)) continue; const v = g.aperto ? null : percorso(g.l, g.o), resta = new Set(incerti(g, boh)); g.punti.forEach((q, i) => { const p = di.get(q.t); if (!p) return; if (v) p.v = v[i] ? g.v : altra(g.v); else if (g.aperto && q.certo) p.v = q.certo; if (resta.has(q)) return; p.certo = p.v; delete p.stima; if (boh(q)) p.boh = true; }); }
+  for (const g of G) { if (g.punti.some((p) => di.get(p.t)?.dubbio)) continue; const v = g.aperto ? null : percorso(g.l, g.o), resta = new Set(incerti(g, boh)); g.punti.forEach((q, i) => { const p = di.get(q.t); if (!p) return; if (v) p.v = v[i] ? g.v : altra(g.v); else if (g.aperto && noto(q)) p.v = q.certo; if (resta.has(q)) return; p.certo = p.v; delete p.stima; if (boh(q)) p.boh = true; }); }
   return m;
 }
 // "Non era un punto": si toglie solo se il game si chiude lo stesso, con lo stesso vincitore. Torna il game nuovo, o null se quello scambio serve

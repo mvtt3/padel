@@ -2,7 +2,6 @@
 import * as St from "./stat.js";
 import { ZONE } from "./mappe.js";
 import { conta } from "./esplora.js";
-import { ripresa } from "./ripresa.js";
 import { e, num, icona, avatar, circa, sti } from "./ui.js";
 const corto = (n) => { const x = String(n).replace(/^Avversario/, "Avv.").replace(/^Compagno$/, "Comp."); return x.length <= 7 || x.startsWith("Avv.") ? x : x.split(" ")[0].slice(0, 7); };
 const su = (a, b) => (b ? `${a}<small>su ${b}</small>` : null), pc = (a, b, min = 3) => (b >= min ? `${Math.round((100 * a) / b)}%` : null), T = (x) => (x == null ? "-" : x);
@@ -24,6 +23,6 @@ export function numeriPartita(m, t, D) {
   const L = St.DURATE.map((d, i) => { const x = P.filter((p) => { const s = p.fine - p.t; return s > 0 && St.DURATE.findIndex((y) => s <= y.fino) === i; }), v = x.length >= 3; return [d.nome, d.testo[0].toUpperCase() + d.testo.slice(1), [x.length || null, v ? su(x.filter((p) => p.vince === "A").length, x.length) : null, v ? su(x.filter((p) => p.vince === "B").length, x.length) : null], x.some((p) => p.stima) ? "-" : "", [false, true, true]]; });
   const scambi = `<section class="carta pila"><h3>Gli scambi</h3><div class="tre-n"><span><b class="n">${P.length}</b>Giocati</span><span><b class="n">${a.scambi ? Math.round(a.durata / a.scambi) : "-"} s</b>In media</span><span><b class="n">${Math.round(a.lungo)} s</b>Il più lungo</span></div></section>` + (L.some(([, , v]) => v[1]) ? tavola(`Chi vince gli scambi ${sti(stime, L.some((x) => x[3]))}`, `<span></span>${due}`, L, 3) : tavola("Quanto durano", `<span></span>`, L.map(([x, y, v]) => [x, y, [v[0]]]), 1));
   const colpi = D.colpi ? `<section class="carta pila"><h3>I colpi</h3>${D.chi.map((g) => { const r = t.giocatori[g], l = St.perColpo(r); return l.length ? `<div class="riga">${avatar(D.gioc(g), "pi")}<span class="f1 colpi-l">${l.slice(0, 4).map((c) => `<span class="riga tra"><b>${c.nome}</b><span class="n"><i class="ok">${c.bene}</i> <i class="no">${c.male}</i></span></span>`).join("")}</span></div>` : ""; }).join("")}<p class="m">Verde i vincenti, rosso gli errori.</p></section>` : "";
-  const rip = ripresa(m, mp), note = [mp ? `Da ${mp.n} momenti del video` : ""].filter(Boolean);
-  return `${stime ? `<button class="carta riga porta stime" data-f="stima:${stime}"><span class="sti gran"><i class="ci">≈</i> stima</span><span class="f1"><b>Numeri stimati</b><small>${rip && !rip.bene ? rip.titolo : "Tocca per sapere perché"}</small></span>${icona("avanti", "p")}</button>` : ""}<div class="due"><div class="col">${coppie}${insieme}${scambi}</div><div class="col">${uno}${colpi}${note.length ? `<a class="carta riga porta" href="#guida"><i class="bollo">${icona("info")}</i><span class="f1"><b>Come sono calcolati</b>${note.map((x) => `<small>${x}</small>`).join("")}</span>${icona("avanti", "p")}</a>` : ""}</div></div>`;
+  const note = [mp ? `Da ${mp.n} momenti del video` : ""].filter(Boolean);
+  return `<div class="due"><div class="col">${coppie}${insieme}${scambi}</div><div class="col">${uno}${colpi}${note.length ? `<a class="carta riga porta" href="#guida"><i class="bollo">${icona("info")}</i><span class="f1"><b>Come sono calcolati</b>${note.map((x) => `<small>${x}</small>`).join("")}</span>${icona("avanti", "p")}</a>` : ""}</div></div>`;
 }

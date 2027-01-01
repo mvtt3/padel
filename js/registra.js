@@ -1,5 +1,6 @@
 // Registrare la partita con l'app: prima tre schede che dicono come si fa, poi la fotocamera che dice se il campo si vede tutto.
 // Il video resta nel telefono, leggero. Quando si ferma, parte da solo il giro di sempre: chi gioca, analisi, domande.
+import { guarda } from "./scorta.js";
 import { guscio, iphone, android, chiedi, tocco, acceso } from "./telefono.js";
 import { leggi, scrivi } from "./ricordo.js";
 import { righe } from "./inquadra.js";
@@ -164,6 +165,6 @@ export const azioni = {
   regApri(nome) { const r = elenco.find((x) => x.nome === nome), m = r && usata(r); if (!r) return; app.foglio(`${testaF("Registrazione")}<p class="m">${quando(r.quando)}, ${durata(r.durata)}, ${peso(r.mb)}${r.amezzo ? ". L'app si era chiusa, questa è la parte salvata" : ""}</p>${m ? `<a class="bt g largo" href="#${m.stato === "pubblicata" ? "partita" : m.stato === "analisi" ? "analisi" : "domande"}-${m.id}" data-f="chiudi+">Apri la partita</a>` : bt("Analizza", `regAnalizza:${e(nome)}`, "g largo", "fulmine")}${bt("Salva nel telefono", `regSalva:${e(nome)}`, "largo", "scarica")}${bt("Elimina", `regElimina:${e(nome)}`, "r largo", "cestino")}`); },
   async regAnalizza(nome) { app.chiudi(); await analizza(nome); },
   async regSalva(nome) { const f = await file(nome); if (navigator.canShare?.({ files: [f] }) && iphone()) { try { await navigator.share({ files: [f] }); return app.chiudi(); } catch (x) { if (x?.name === "AbortError") return; } } const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: nome }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); app.chiudi(); app.nota("Lo trovi nei download"); },
-  regElimina(nome) { app.foglio(`<h2>Eliminare il video?</h2><p>Le statistiche restano. Il video sparisce dal telefono.</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt("Elimina", `regEliminaSi:${e(nome)}`, "r f1", "cestino")}</div>`); },
+  async regElimina(nome) { const r = elenco.find((x) => x.nome === nome), m = r && usata(r), st = m && (await guarda(m.id)), serve = m && (m.stato === "analisi" ? "L'analisi non è finita, senza video si ferma." : m.punti.some((p) => p.stima) && !st?.finito ? "Ti serve ancora per rivedere qualche punto. Le statistiche restano." : ""); app.foglio(`<h2>${serve ? "Il video serve ancora" : "Eliminare il video?"}</h2><p>${serve || "Le statistiche restano. Il video sparisce dal telefono."}</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt("Elimina", `regEliminaSi:${e(nome)}`, "r f1", "cestino")}</div>`); },
   async regEliminaSi(nome) { await butta(nome); app.chiudi(); app.disegna(); app.nota("Video eliminato"); },
 };
