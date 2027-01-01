@@ -1,5 +1,6 @@
 // Il mio piano: quanti minuti restano, cosa puoi fare e cosa no, e cosa cambia con un altro piano. Tutto qui, scritto in chiaro.
-import { S, lega, io, admin, daSolo, scrive, puoCaricare, quota, conf, passDi, videoDi, inizioMese, tab, salvaLega } from "./dati.js";
+import { S, lega, io, admin, daSolo, scrive, puoCaricare, quota, conf, passDi, videoDi, inizioMese, tab, salvaLega, avvisa, spazi } from "./dati.js";
+import { leggi, scrivi } from "./ricordo.js";
 import { minutiDi, PARTITA } from "./ai.js";
 import { riparte, chiCarica } from "./lega.js";
 import { visto } from "./stat.js";
@@ -36,23 +37,33 @@ function tabella(quali, acceso, corta) {
   const mio = mioPiano(), cl = (k) => (k === acceso ? "mio" : ""), riga = (t, v) => `<div role="row"><span role="rowheader">${t}</span>${quali.map((k) => `<b role="cell" class="${cl(k)}">${v[k]}</b>`).join("")}</div>`;
   return `<div class="pn-t c${quali.length}" role="table" aria-label="I piani a confronto"><div role="row" class="ts"><span></span>${quali.map((k) => `<b role="columnheader" class="${cl(k)}">${k === mio ? "<small>Il tuo</small>" : ""}${["Gratis", "Solo Pro", "Lega Pro"][k]}</b>`).join("")}</div>${righe.map((r) => riga(...r)).join("")}</div>`;
 }
+// Chi non e' admin non puo' comprare per la lega: o lo chiede all'admin, o si fa fare admin e paga lui per tutti. Si dice chiaro prima, non dopo
+const nonAdminPro = () => (daSolo() || admin() || lega().piano !== "gratis" ? "" : `<div class="pro-n">${icona("gente")}<span><b>Vale per tutta la lega</b><small>Paga uno, la usano tutti</small></span></div>${bt(`Chiedila a ${chiCarica()}`, "chiediPro", "v g largo", "campana")}${bt("La pago io per tutti", "pagoIo", "largo")}`);
 // La schermata che propone il Pro. finiti = ci si arriva perche' i minuti del mese sono finiti
 export function foglioPro(finiti = false) {
   const c = conf(), solo = daSolo(), k = solo ? 1 : 2, n = Math.round((solo ? c.proSolo : c.pro) / PARTITA), posso = lega().piano === "gratis" && admin();
   return `<div class="pro-s"><div class="pro-e"><span class="spira"></span><span class="lume"></span>${raggi("gir")}<button class="tondo" data-f="chiudi" aria-label="Chiudi">${icona("chiudi", "p")}</button>
   <div class="pro-x"><small>${icona("corona", "p")}${finiti ? "Minuti finiti" : solo ? "Solo Pro" : "Lega Pro"}</small><b class="n">${n}</b><strong>partite</strong><em>${solo ? "ogni mese" : "ogni mese, per la lega"}</em></div><span class="pro-p">${personaggio({ ...(io()?.skin || {}), capo: "k-corona" }, { vista: "busto" })}</span></div>
-  <div class="pro-c">${tabella([0, k], k, true)}${posso ? `${bt(`Attiva a ${euro((solo ? c.prezzoSolo : c.prezzo) ?? (solo ? 9.99 : 19.99))} al mese`, "proSi", "v g largo", "corona")}<p>${finiti ? `Per ora è gratis. Oppure aspetti il ${riparte()}` : "Per ora è gratis, così lo provi"}</p>` : ""}${finiti ? bt("Segna tu i punti", "caricaMano", "largo", "mano") : ""}</div></div>`;
+  <div class="pro-c">${tabella([0, k], k, true)}${posso ? `${bt(`Attiva a ${euro((solo ? c.prezzoSolo : c.prezzo) ?? (solo ? 9.99 : 19.99))} al mese`, "proSi", "v g largo", "corona")}<p>${finiti ? `Per ora è gratis. Oppure aspetti il ${riparte()}` : solo ? "Per ora è gratis, così lo provi" : "Paghi tu, la usano tutti. Per ora è gratis"}</p>` : nonAdminPro()}${finiti ? bt("Segna tu i punti", "caricaMano", "largo", "mano") : ""}</div></div>`;
 }
 export function piano() {
   const l = lega(), q = quota(), g = io(), gratis = l.piano === "gratis", mia = admin(), fine = q.limite !== Infinity && !q.resta;
-  return intesta("Il mio piano", "impostazioni") + `<main class="impo pn"><section class="pn-e ${fine ? "fine" : ""}"><span class="et ${gratis ? "" : "oro"}">${gratis ? "" : icona("corona", "p")}${nomePiano(l)}</span>${q.inizio ? regalo("Usali quando vuoi") : ""}${cerchio(q)}<h2>${q.limite === Infinity ? "Video senza limiti" : fine ? "Minuti finiti" : q.resta === 1 ? "Minuto rimasto" : "Minuti rimasti"}</h2><p>${q.limite === Infinity ? "Carica quanto vuoi" : fine ? `Tornano il ${riparte()}` : quantoSono(q.resta).replace(/^./, (x) => x.toUpperCase())}</p>${q.limite === Infinity ? "" : `<div class="pn-d"><span><small>Usati</small><b class="n">${migliaia(Math.min(q.usati, q.limite))} su ${migliaia(q.limite)}</b></span><span><small>${q.inizio ? "Poi ogni mese" : "Si riparte"}</small><b class="n">${q.inizio ? minuti(conf().gratis) : `Il ${riparte()}`}</b></span></div>`}${gratis && mia && scrive() ? bt(daSolo() ? "Passa a Solo Pro" : "Passa a Lega Pro", "pro", "g largo", "corona") : ""}</section>
+  return intesta("Il mio piano", "impostazioni") + `<main class="impo pn"><button class="pn-dove" data-f="spazi">${icona(daSolo() ? "tu" : "gente", "p")}<b class="troncata">${e(l.nome)}</b>${icona("giu", "p")}</button><section class="pn-e ${fine ? "fine" : ""}"><span class="et ${gratis ? "" : "oro"}">${gratis ? "" : icona("corona", "p")}${nomePiano(l)}</span>${q.inizio ? regalo("Usali quando vuoi") : ""}${cerchio(q)}<h2>${q.limite === Infinity ? "Video senza limiti" : fine ? "Minuti finiti" : q.resta === 1 ? "Minuto rimasto" : "Minuti rimasti"}</h2><p>${q.limite === Infinity ? "Carica quanto vuoi" : fine ? `Tornano il ${riparte()}` : quantoSono(q.resta).replace(/^./, (x) => x.toUpperCase())}</p>${q.limite === Infinity ? "" : `<div class="pn-d"><span><small>Usati</small><b class="n">${migliaia(Math.min(q.usati, q.limite))} su ${migliaia(q.limite)}</b></span><span><small>${q.inizio ? "Poi ogni mese" : "Si riparte"}</small><b class="n">${q.inizio ? minuti(conf().gratis) : `Il ${riparte()}`}</b></span></div>`}${gratis && mia && scrive() ? bt(daSolo() ? "Passa a Solo Pro" : "Passa a Lega Pro", "pro", "g largo", "corona") : gratis && !mia && !daSolo() && scrive() ? bt("Vedi la Lega Pro", "pro", "g largo", "corona") : ""}</section>
   ${daSolo() ? "" : `<p class="m pn-l">${puoCaricare() ? "Sono i minuti della lega, valgono per tutti" : `In questa lega i video li carica ${chiCarica()}`}</p>`}
   <section class="im-g"><span class="lab">I piani</span>${q.inizio ? "" : regalo("Una volta, all'inizio")}<div class="carta">${tabella([0, 1, 2], mioPiano())}</div></section>${usati()}
   <section class="im-g"><span class="lab">Il resto</span><div class="carta"><a class="im-r" href="#stagione" data-f="tabStagione:pass"><i class="q" style="--q:#e09b00">${icona("corona")}</i><span class="f1"><b>Pass</b><small>${passDi(g).premium ? "Premium attivo" : "Hai quello base"}</small></span>${icona("avanti", "p")}</a><a class="im-r" href="#negozio"><span class="pn-m">${moneta(34)}</span><span class="f1"><b>Gettoni</b><small>Ne hai ${migliaia(g.gettoni || 0)}</small></span>${icona("avanti", "p")}</a>${daSolo() ? "" : `<button class="im-r" data-f="spazi"><i class="q" style="--q:#1597a6">${icona("tu")}</i><span class="f1"><b>Il tuo spazio da solo</b><small>Ha i suoi minuti, a parte</small></span>${icona("avanti", "p")}</button>`}</div></section>
   ${l.piano === "pro" && mia && scrive() ? bt("Torna al piano gratis", "pianoGratis", "largo") : ""}</main>`;
 }
+// Una richiesta all'admin, al massimo una al giorno: chi tocca dieci volte non gli riempie il telefono
+async function chiedi(cosa, titolo, testo, va) {
+  const k = `padel-chiesto-${cosa}-${lega().id}`; if (Date.now() - Number(leggi(k) || 0) < 864e5) { app.chiudi(); return app.nota(`L'hai già chiesto a ${chiCarica()}`); }
+  await avvisa({ tipo: "lega", titolo, testo, per: lega().admin, va }); scrivi(k, String(Date.now())); app.chiudi(); app.nota(`L'ho chiesto a ${chiCarica()}`);
+}
 export const azioni = {
-  pro() { app.foglio(foglioPro(), "notte-f"); },
+  pro() { if (lega().piano !== "gratis") return app.nota(`${nomePiano()} è già attiva`.replace("Solo Pro è già attiva", "Solo Pro è già attivo")); app.foglio(foglioPro(), "notte-f"); },
+  chiediPro() { return chiedi("pro", `${io().nome} vorrebbe la Lega Pro`, "8 partite al mese per tutti. Tocca per vederla", "piano"); },
+  pagoIo() { app.foglio(`<div class="pro-s"><div class="pro-c pro-io"><i class="pro-i">${icona("corona")}</i><h2>La paghi tu per tutti</h2><p>Paghi solo tu, la usano tutti</p><p>Per comprarla devi essere admin</p>${bt(`Chiedilo a ${chiCarica()}`, "chiediAdmin", "v g largo", "campana")}${bt("Indietro", "pro", "largo")}</div></div>`, "notte-f"); },
+  chiediAdmin() { return chiedi("admin", `${io().nome} vuole pagare la Lega Pro`, `Per farlo deve essere admin. Tocca la matita accanto a ${io().nome}, poi Fai admin`, "lega"); },
   pianoGratis() { app.foglio(`<h2>Torni al piano gratis?</h2><p>Avrai ${minuti(conf().gratis)} di video al mese. Partite e numeri restano tutti.</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt("Torna gratis", "pianoGratisSi", "r f1")}</div>`); },
   async pianoGratisSi() { await salvaLega({ ...lega(), piano: "gratis" }); app.chiudi(); app.disegna(); app.nota("Sei al piano gratis"); },
 };
