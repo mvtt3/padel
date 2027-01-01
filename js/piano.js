@@ -27,8 +27,9 @@ function usati() {
 // La tabella dei piani: uguale per tutti, con accesa la colonna di chi guarda. quali = le colonne da mostrare, 0 gratis, 1 Solo Pro, 2 Lega Pro
 const mioPiano = (l = lega()) => (l.piano === "gratis" ? 0 : l.piano === "prova" ? -1 : l.tipo === "solo" ? 1 : 2);
 function tabella(quali, acceso, corta) {
-  const c = conf(), part = (n) => `${Math.round(n / PARTITA)} partite`, si = icona("ok", "p si"), no = icona("chiudi", "p no"), tutti = [si, si, si];
-  const righe = [["Ogni mese", ["1 set", part(c.proSolo), part(c.pro)]], ["Minuti", [c.gratis, c.proSolo, c.pro].map(migliaia)], ["Partite intere", [no, si, si]], ...(corta ? [["Tutti i numeri", tutti]] : [["Vale per", ["Tutti", "Solo te", "La lega"]], ["Statistiche", tutti], ["Mappe", tutti], ["Grafici", tutti], ["Togli le stime", tutti], ["Punti a mano", tutti], ["Sfide e badge", tutti], ["Pass base", tutti], ["Pass Premium", ["A parte", "A parte", "A parte"]]]), ["Al mese", ["0 €", euro(c.prezzoSolo ?? 9.99), euro(c.prezzo ?? 19.99)]]];
+  // Solo limiti veri: i minuti li conta il server. Una partita sono 90 minuti, un mese quattro settimane
+  const c = conf(), P = [c.gratis, c.proSolo, c.pro], n = (x) => Math.floor(x / PARTITA), ci = (q) => P.map((x) => icona(n(x) >= q ? "ok" : "chiudi", n(x) >= q ? "p si" : "p no"));
+  const righe = [["Ogni mese", P.map((x, i) => (i ? `${n(x)} partite` : "1 set"))], ...(corta ? [] : [["Minuti", P.map(migliaia)]]), ["Partita intera", ci(1)], ["1 a settimana", ci(4)], ...(!corta || n(P[acceso]) >= 8 ? [["2 a settimana", ci(8)]] : []), ...(corta ? [] : [["Statistiche", [0, 1, 2].map(() => icona("ok", "p si"))]]), ["Al mese", ["0 €", euro(c.prezzoSolo ?? 9.99), euro(c.prezzo ?? 19.99)]]];
   const mio = mioPiano(), cl = (k) => (k === acceso ? "mio" : ""), riga = (t, v) => `<div role="row"><span role="rowheader">${t}</span>${quali.map((k) => `<b role="cell" class="${cl(k)}">${v[k]}</b>`).join("")}</div>`;
   return `<div class="pn-t c${quali.length}" role="table" aria-label="I piani a confronto"><div role="row" class="ts"><span></span>${quali.map((k) => `<b role="columnheader" class="${cl(k)}">${k === mio ? "<small>Il tuo</small>" : ""}${["Gratis", "Solo Pro", "Lega Pro"][k]}</b>`).join("")}</div>${righe.map((r) => riga(...r)).join("")}</div>`;
 }
