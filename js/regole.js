@@ -81,6 +81,7 @@ export function situazione(s) {
     game: [...s.game],
     punti: [...s.punti],
     tb: !!s.tb,
+    ...(s.tb ? { tbA: s.tb } : {}), // a quanto finisce: 7, o 10 il super tie-break
     chiamata: chiamata(s),
   };
 }

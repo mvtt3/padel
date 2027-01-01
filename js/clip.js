@@ -1,64 +1,148 @@
-// Punto per punto: poche clip corte, si tocca chi ha vinto lo scambio e gli altri vengono da soli. La percentuale in alto e' quella vera, misurata su partite col risultato scritto
-import { giochi, prossima, precisione, quante, rispondi } from "./precisi.js";
-import { V, haVideo, rigiudica } from "./motore.js";
-import { S, partita, puoToccare, gio, nomiDi, tab, mappaDi, NESSUNO } from "./dati.js";
-import { chiedivideo } from "./carica.js";
-import { tocco } from "./telefono.js";
+// Togli le stime. Poche clip corte: si tocca chi ha vinto lo scambio, gli altri vengono da soli, e alla fine nessun numero di quella partita e' piu' una stima.
+// Si va game per game. Chi ha vinto i game non cambia mai: e' gia' stato confermato
+import { giochi, avanti as laProssima, rispondi, rimaste, quanteClip, posa, senza } from "./precisi.js";
+import { V, haVideo } from "./motore.js";
+import { S, partita, puoToccare, salvaPartita, gio, nomiDi, tab, mappaDi, mieTutte, NESSUNO } from "./dati.js";
+import { chiedivideo, riapriVideo } from "./carica.js";
+import { finta } from "./finta.js";
 import { ripresa } from "./ripresa.js";
-import { e, bt, icona, intesta, avatar, durata } from "./ui.js";
-let app; export const collega = (a) => { app = a; };
-const $ = (id) => document.getElementById(id), META = 0.95, SEC = 6;
-let Q = null;
-// Il conto da solo e' un po' ottimista, perche' ogni tanto in un game manca uno scambio o ce n'e' uno di troppo. Misurato su 8 set col giro vero dell'app: 80 vale 77, 91 vale 88, 95 vale 93, 99 vale 97
-const perc = (x) => Math.min(100, Math.round(100 * x * 0.97));
-const salvo = (m) => { try { return giochi(m, tab(m).passi); } catch { return []; } };
-// La scheda che invita: quanti ne sono giusti adesso e quante clip servono
+import { stelle } from "./moto.js";
+import { suona } from "./suoni.js";
+import { tocco } from "./telefono.js";
+import { leggi, scrivi } from "./ricordo.js";
+import { e, bt, icona, avatar, durata, quando, circa } from "./ui.js";
+let app; export const collega = (a) => { app = a; a.clipPronta = () => (pronto(app.dove().slice(8)) ? azioni.clVia() : app.disegna()); a.occupa = (si, male) => { const r = $(".cl-via"), t = r?.querySelector(".cl-i .bt"), f = $("#cl-file"); if (!r || !t) return; r.classList.toggle("cl-apre", si); t.lastChild.textContent = si ? "Apro il video" : "Scegli il video"; if (f) { f.classList.toggle("male", !!male); if (male) { suona("error"); f.querySelector("strong").textContent = /durata/.test(male) ? "Non è questo il video" : "Questo video non si apre"; } } }; };
+const $ = (s) => document.querySelector(s), SEC = 8, VISTO = "padel-stime-visto";
+// Nella lega di esempio il video non c'e': le clip sono disegnate, per poter provare lo stesso
+const disegnate = () => globalThis.CLIP_DISEGNATE === true, pronto = (id) => disegnate() || haVideo(id);
+let Q = null, demo = null, demoT = 0;
+const copia = (x) => structuredClone(x), tempo = (n) => { const m = Math.round((n * SEC) / 60); return m < 2 ? (n * SEC < 75 ? "1 minuto" : "2 minuti") : `${m} minuti`; };
+// Quante clip servono per questa partita: si conta una volta sola
+const conte = new WeakMap(); function circaClip(m) { if (!conte.has(m)) { let n = 1; try { n = quanteClip(giochi(copia(m), tab(m).passi, true)); } catch (x) { console.warn("clip", x); n = Math.round(tab(m).stimati * 0.7); } conte.set(m, Math.max(1, n)); } return conte.get(m); }
+const sipuo = (m) => puoToccare(m) && !m.punti.some((p) => p.dubbio);
+
+// ---------- i posti da cui si entra ----------
 export function invito(m) {
-  if (!puoToccare(m) || m.punti.some((p) => p.dubbio) || !m.punti.some((p) => p.w)) return ""; const G = salvo(m), ora = precisione(G); if (!G.length || ora >= 0.985) return ""; const n = quante(G, ora < META - 0.01 ? META : 0.99); if (!n) return "";
-  return `<button class="tic blu cl-inv" data-f="clApri:${m.id}"><span class="riga">${anello(ora)}<span class="f1"><h2>Punto per punto</h2><small>${n} clip, ${n * SEC < 90 ? "1 minuto" : `${Math.round((n * SEC) / 60)} minuti`}, poi ≈${ora < META - 0.01 ? "90%" : "97%"}</small></span>${icona("avanti")}</span></button>`;
+  const n = m && sipuo(m) ? tab(m).stimati : 0; if (!n) return ""; const k = circaClip(m);
+  return `<button class="tic blu cl-inv" data-f="clApri:${m.id}"><span class="riga"><i class="cl-play">${icona("play")}</i><span class="f1"><h2>Togli le stime</h2><small>Circa ${k} clip, ${tempo(k)}</small></span>${icona("avanti")}</span></button>`;
 }
-const anello = (x, g = "") => `<span class="cl-an ${g}" style="--v:${perc(x)}"><b class="n">${perc(x)}<i>%</i></b></span>`;
-const coppia = (m, c, dove) => `<button class="cl-c ${c === "A" ? "a" : "b"}" data-f="clVince:${c}"><span class="volti">${(c === "A" ? [0, 1] : [2, 3]).filter((i) => m.giocatori[i] !== NESSUNO).map((i) => avatar(gio(m.giocatori[i]))).join("")}</span><span class="f1"><b class="troncata">${nomiDi(m, c).map(e).join(" e ")}</b><small>${dove}</small></span></button>`;
+const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."], maglie: ["I due compagni hanno la maglia uguale: potrei averli scambiati.", "La prossima volta mettete maglie diverse e il numero è sicuro."] };
+const riga = (m, t) => `<button class="carta riga porta" data-f="clApri:${m.id}"><i class="bollo">${icona("play")}</i><span class="f1"><b>${quando(m.quando)}</b><small>${t.stimati} stime, circa ${tempo(circaClip(m))}</small></span>${icona("avanti", "p")}</button>`;
+function foglioStima(x) {
+  const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), t = m && k === "scambi" ? tab(m) : null, r = t && ripresa(m, mappaDi(m, t)), vai = t ? invito(m) : "";
+  // fuori da una partita il numero le mette insieme tutte: si sceglie quale sistemare, la piu' recente prima
+  const altre = k === "scambi" && !m ? mieTutte().filter((y) => y.dove === S.mio.lega && y.tab.stimati && sipuo(y.m)).slice(-3).reverse() : [];
+  const chi = t?.stimati && !vai ? `<p class="m">${m.punti.some((p) => p.dubbio) ? "Prima rispondi alle domande sui game." : `Può toglierle chi ha caricato il video${m.da ? `: ${e(gio(m.da).nome)}` : ""}.`}</p>` : "";
+  app.foglio(`<div class="pila fo-st"><span class="sti gran"><i class="ci">≈</i> stima</span><h2>Perché è una stima?</h2><p>${a}${t?.stimati ? ` Qui ${t.stimati === 1 ? "è stimato 1 scambio" : `sono stimati ${t.stimati} scambi`} su ${t.passi.length}.` : ""}</p><p class="m">${b}</p>${vai}${chi}${altre.length ? `<h3>Scegli da quale partita toglierle</h3>${altre.map((y) => riga(y.m, y.tab)).join("")}` : ""}${r ? `<div class="carta riga rip"><i class="bollo">${icona(r.bene ? "ok" : "video")}</i><span class="f1"><b>${r.titolo}</b><small>${r.testo}</small></span></div>` : ""}${bt(vai || altre.length ? "Non adesso" : "Ho capito", "chiudi+", vai || altre.length ? "largo" : "v largo")}</div>`);
+}
+
+// ---------- i pezzi della schermata ----------
+const COPPIA = (c) => (c === "A" ? "a" : "b"), volti = (m, c) => `<span class="volti">${(c === "A" ? [0, 1] : [2, 3]).filter((i) => m.giocatori[i] !== NESSUNO).map((i) => avatar(gio(m.giocatori[i]))).join("")}</span>`;
+const tastoCoppia = (m, c, lontani, vero = true) => `<${vero ? "button" : "span"} class="cl-c ${COPPIA(c)} ${lontani ? "su" : "giu"}" ${vero ? `data-f="clVince:${c}"` : ""}>${volti(m, c)}<span class="f1"><b class="troncata">${nomiDi(m, c).map(e).join(" e ")}</b><small>${lontani ? "Oltre la rete" : "Qui davanti"}</small></span><kbd>${lontani ? "↑" : "↓"}</kbd><i class="cl-mano">${icona("mano")}</i></${vero ? "button" : "span"}>`;
+const dueLati = () => { const vic = Q.ora.g.vicini || "A"; return [vic === "A" ? "B" : "A", vic]; };
+const testa = () => `<header class="cl-h"><button class="tondo" data-f="clFine" aria-label="Chiudi, quello che hai fatto resta">${icona("chiudi")}</button><span class="cl-t"><b>${Q.ora.g.aperto ? "Ultimo game" : `Game ${Q.ora.g.n} di ${Q.G.filter((g) => !g.aperto).length}`}</b><small>${Q.resta === 1 ? "Resta 1 stima" : `Restano ${Q.resta} stime`}</small></span><button class="tondo" data-f="clAnnulla" aria-label="Annulla l'ultima risposta" ${Q.fatte.length ? "" : "disabled"}>${icona("annulla")}</button></header>`;
+const barre = () => `<div class="cl-g" aria-hidden="true">${Q.G.map((g) => { const n = Q.ini.get(g.n) || 0, r = n ? 1 - rimaste([g], salta) / n : 1; return `<i class="${g.n === Q.ora?.g.n ? "qui" : ""}"><s style="width:${Math.round(100 * r)}%"></s></i>`; }).join("")}</div>`;
+const domanda = () => `<div class="cl-d"><h1><span class="pri">Guarda come finisce</span><span class="poi">Chi ha vinto il punto?</span></h1><p>${Q.fatte.length < 2 ? "Tocca la coppia che l'ha vinto" : Q.detto || "Tocca la coppia che l'ha vinto"}</p></div>`;
+const attrezzi = () => `<div class="cl-a">${[["clPrima", "annulla", "Da prima", Q.prima], ["clLento", "orologio", "Rallenta", lento], ["clBoh", "aiuto", "Non si vede", false], ["clNon", "chiudi", "Non è punto", false]].map(([f, i, t, su]) => `<button data-f="${f}" class="${su ? "on" : ""}">${icona(i)}<span>${t}</span></button>`).join("")}</div>`;
+const salta = (p) => !!Q?.no.has(p.t);
+
+// ---------- le schermate ----------
 export function precisi(id) {
   const m = partita(id); if (!m || !puoToccare(m)) return null;
-  if (!haVideo(id)) return intesta("Punto per punto", `partita-${id}`) + `<main><section class="carta vuoto">${icona("video")}<p>Per rivedere gli scambi mi serve il video.</p></section>${chiedivideo(id)}</main>`;
-  if (Q?.id !== id) { const G = salvo(m); Q = { id, G, no: new Set(), detti: new Map(), salvati: 0, ora: null, parte: precisione(G), meta: precisione(G) < META - 0.01 ? META : 1.01, n: quante(G, precisione(G) < META - 0.01 ? META : 0.99) }; }
-  scegli(); const x = precisione(Q.G), p = Q.ora?.p, g = p && Q.G.find((y) => y.punti.includes(p));
-  if (!p) return `<div class="clpt cl-fine"><div>${anello(x, "gran")}<h1>${x >= 0.985 ? "Punti sistemati" : "Molto meglio"}</h1><p>${Q.detti.size ? `Sei partito dal ${perc(Q.parte)}%. Hai visto ${Q.detti.size} clip, il resto è venuto da sé.` : "Qui non c'è altro da rivedere."}</p></div><div class="pila">${bt("Fatto", "clFine", "g largo", "ok")}${prossima(Q.G, (y) => Q.no.has(y.t)) ? bt("Continua ancora", "clAncora", "largo") : ""}</div></div>`;
-  const vic = g.vicini || "A", lon = vic === "A" ? "B" : "A", fatte = Q.detti.size + Q.no.size;
-  return `<div class="clpt"><header class="riga tra"><button class="tondo" data-f="clFine" aria-label="Chiudi">${icona("chiudi")}</button><span class="cl-t"><b>Chi ha vinto lo scambio?</b><small>Game ${g.n}, scambio ${g.punti.indexOf(p) + 1} di ${g.punti.length}</small></span>${anello(x)}</header>
-  <div class="cl-v"><video id="cl-0" muted playsinline></video><video id="cl-1" muted playsinline></video><span class="cl-b"><i id="cl-p"></i></span></div>
-  <div class="cl-s">${coppia(m, lon, "Oltre la rete")}${coppia(m, vic, "Vicini al telefono")}<div class="riga"><button class="chip f1" data-f="clPrima">Da prima</button><button class="chip f1" data-f="clLento" id="cl-l">Rallenta</button><button class="chip f1" data-f="clBoh">Non si capisce</button></div><span class="cl-q"><i style="width:${Math.round((100 * fatte) / Math.max(1, fatte + quante(Q.G, Math.min(Q.meta, 0.99))))}%"></i></span></div></div>`;
+  if (Q?.id !== id) Q = null; if (Q?.finita) return fine(m); if (!Q && !tab(m).stimati) return niente(m);
+  if (!sipuo(m)) return `<div class="clpt cl-fine"><div class="cl-fi"><h1>Prima le domande</h1><p>Di' chi ha vinto i game, poi si tolgono le stime.</p></div>${bt("Rispondi", `clVai:domande-${id}`, "v g largo")}</div>`;
+  if (!pronto(id) || (!Q && leggi(VISTO) !== "si")) return inizio(m);
+  if (!Q) comincia(m); if (!Q.ora) return fine(m); return gioca(m);
 }
-function scegli() { const x = precisione(Q.G); if (Q.ora && !Q.ora.p.certo && !Q.no.has(Q.ora.p.t)) return; Q.ora = x >= Q.meta ? null : prossima(Q.G, (y) => Q.no.has(y.t)); }
+function inizio(m) {
+  const n = Q ? quanteClip(Q.G, salta) : circaClip(m), serve = !pronto(m.id), tutti = (m.video || []).filter((x) => x.durata), v = V.partita === m.id && V.sorgente ? tutti.filter((_, i) => !V.sorgente.parti[i]) : tutti, uno = v.length === 1;
+  const passi = [["Guarda la clip", "Gli ultimi secondi dello scambio"], ["Tocca chi ha vinto", "Sopra chi è oltre la rete, sotto chi è davanti"], ["Le stime spariscono", "Dai numeri di questa partita"]];
+  return `<div class="clpt cl-via"><header class="cl-h"><button class="tondo" data-f="clEsci" aria-label="Chiudi">${icona("chiudi")}</button><span class="cl-t"></span><span class="tondo finto"></span></header>
+  <div class="cl-demo" aria-hidden="true">${tastoCoppia(m, "B", true, false)}<div class="cl-v"><canvas id="cl-finta"></canvas></div>${tastoCoppia(m, "A", false, false)}</div>
+  <div class="cl-i"><h1>Togli le stime</h1><ol>${passi.map(([a, b], i) => `<li><b>${i + 1}</b><span><strong>${a}</strong><small>${b}</small></span></li>`).join("")}</ol>
+  <div class="cl-pie">${serve ? `<div class="cl-file" id="cl-file"><i>${icona("video")}</i><span><strong>${v.length < tutti.length && v.length ? `Manca il video del set ${v.map((x) => tutti.indexOf(x) + 1).join(" e ")}` : "Serve il video della partita"}</strong><small>${v.length ? `${uno ? "Lo stesso" : `Gli stessi ${v.length}`} di ${quando(m.quando)}, ${uno ? durata(v[0].durata) : v.map((x) => durata(x.durata)).join(", ")}` : "Lo stesso che hai caricato"}</small></span></div>${chiedivideo(m.id, uno || !v.length ? "Scegli il video" : "Scegli i video", "clip", "v g")}<p class="cl-n">Resta sul tuo dispositivo, non si carica di nuovo</p>` : `${bt(Q ? "Continua" : "Comincia", "clVia", "v g largo", "play")}<p class="cl-n">Circa ${n} clip, ${tempo(n)}. Puoi fermarti quando vuoi</p>`}</div></div></div>`;
+}
+const gioca = (m) => { const [lon, vic] = dueLati(); return `<div class="clpt cl-gioca ${disegnate() ? "finte" : ""}">${testa()}${barre()}${domanda()}${tastoCoppia(m, lon, true)}<div class="cl-v" data-f="clZoom" aria-label="Tocca per ingrandire">${disegnate() ? `<canvas id="cl-finta"></canvas>` : `<video id="cl-0" muted playsinline></video><video id="cl-1" muted playsinline></video>`}<span class="cl-b"><i id="cl-p"></i></span><span class="cl-z">${icona("cerca")}</span></div>${tastoCoppia(m, vic, false)}${attrezzi()}</div>`; };
+const niente = (m) => `<div class="clpt cl-fine"><div class="cl-fi"><i class="cl-ok">${icona("ok")}</i><h1>Nessuna stima</h1><p>I numeri di questa partita sono già tutti sicuri.</p></div>${bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo")}</div>`;
+// I numeri che erano stime, per far vedere prima e dopo
+const DUE = [["Palle break", (t, i) => t.squadre[i].qAvute / 2], ["Punti di fila", (t, i) => t.squadre[i].qSerie], ["Scambi corti", (t, i) => t.passi.filter((p) => p.fine > p.t && p.fine - p.t <= 6 && p.vince === "AB"[i]).length], ["Scambi lunghi", (t, i) => t.passi.filter((p) => p.fine - p.t > 12 && p.vince === "AB"[i]).length]];
+const foto = (m) => { const t = tab(m); return DUE.map(([, f]) => [f(t, 0), f(t, 1)]); };
+function fine(m) {
+  const ora = foto(m), tutte = !Q.resta, io = m.giocatori.indexOf(S.mio.io), ord = io >= 2 ? [1, 0] : [0, 1], boh = Q.no.size;
+  return `<div class="clpt cl-fine"><div class="cl-fi">${tutte ? `<i class="cl-ok" id="cl-ok">${icona("ok")}</i>` : ""}<h1>${tutte ? "Via tutte le stime" : Q.resta === 1 ? "Resta 1 stima" : `Restano ${Q.resta} stime`}</h1><p>${tutte ? `${Q.detti} clip e i numeri sono sicuri.${mappaDi(m)?.inc ? " Solo chi sta a rete resta stimato: maglie uguali." : ""}${boh ? ` ${boh === 1 ? "Uno scambio non si capiva" : `${boh} scambi non si capivano`}: ${boh === 1 ? "l'ho messo" : "li ho messi"} io.` : ""}` : "Quello che hai fatto è salvato. Puoi riprendere da qui."}</p>
+  ${tutte ? `<div class="cl-pd"><span></span>${ord.map((i) => volti(m, "AB"[i])).join("")}${DUE.map(([n], k) => `<b>${n}</b>${ord.map((i) => `<span class="n"><s>≈${Q.foto[k][i]}</s>${ora[k][i]}</span>`).join("")}`).join("")}</div>` : ""}</div>
+  <div class="cl-fb">${tutte ? bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo") : bt("Continua", "clRiprendi", "v g largo", "play") + bt("Basta così", "clEsci", "largo")}</div></div>`;
+}
+
+// ---------- il motore ----------
+function comincia(m) {
+  const G = giochi(copia(m), tab(m).passi, true); Q = { id: m.id, G, no: new Set(), via: new Set(), fatte: [], detti: 0, salvati: 0, ora: null, resta: 0, prima: false, detto: "", ini: new Map(), foto: foto(m), finita: false, vero: new Map(m.punti.map((p) => [p.t, p.finto || p.v])) };
+  for (const g of G) Q.ini.set(g.n, rimaste([g])); scegli();
+}
+function scegli() { Q.ora = laProssima(Q.G, salta); Q.resta = rimaste(Q.G, salta); Q.prima = false; }
+// Salva senza chiamare l'arbitro. Un game rimasto a meta' non deve chiudersi da solo: il risultato confermato resta quello
+const firma = (m) => tab(m).passi.filter((p) => p.evento.game).map((p) => p.evento.game).join("");
+async function salva() {
+  const q = Q, prima = q && partita(q.id); if (!prima || q.fatte.length === q.salvati) return; q.salvati = q.fatte.length; const no = (p) => q.no.has(p.t);
+  let m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G, no); if (firma(m) !== firma(prima)) { m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G.filter((g) => !g.aperto), no); for (const g of q.G) if (g.aperto) for (const p of g.punti) { const x = m.punti.find((y) => y.t === p.t); if (x?.v) { x.certo = x.v; delete x.stima; } } }
+  if (!rimaste(q.G, no)) { m.fissata = true; for (const p of m.punti) if (p.v) { p.certo = p.v; delete p.stima; } } if (m.tracce?.length) delete m.mappa; await salvaPartita(m);
+}
+const ricorda = () => { Q.fatte.push({ G: copia(Q.G), no: new Set(Q.no), via: new Set(Q.via), detto: Q.detto }); if (Q.fatte.length > 60) { Q.fatte.shift(); Q.salvati--; } };
+// Dopo ogni risposta cambia solo quello che cambia: il video resta al suo posto, cosi' la clip dopo parte subito
+async function dopoRisposta(chi) {
+  const era = Q.resta, g = Q.ora.g.n; scegli(); const tolte = era - Q.resta, chiuso = !rimaste(Q.G.filter((x) => x.n === g), salta); Q.detto = chiuso && Q.ora ? `Game ${g} a posto` : tolte > 1 ? `Via ${tolte} stime` : tolte === 1 ? "Via 1 stima" : "Segnato";
+  if (chiuso) suona("success"); if (Q.fatte.length - Q.salvati >= 5) salva().catch((x) => console.warn("clip", x));
+  const r = $(".cl-gioca"); if (!Q.ora || !r) { Q.finita = true; await salva().catch((x) => console.warn("clip", x)); return app.disegna(); }
+  if (chi) { r.querySelector(`.cl-c.${COPPIA(chi)}`)?.classList.add("presa"); await new Promise((ok) => setTimeout(ok, 170)); if (!Q?.ora || !$(".cl-gioca")) return; } aggiorna();
+}
+function aggiorna() {
+  const r = $(".cl-gioca"), m = partita(Q.id), t = document.createElement("template"); if (!r || !m) return app.disegna(); t.innerHTML = gioca(m); const n = t.content.firstElementChild; r.classList.remove("vista");
+  for (const s of [".cl-h", ".cl-g", ".cl-d", ".cl-c.su", ".cl-c.giu", ".cl-a"]) r.querySelector(s).replaceWith(n.querySelector(s)); r.querySelector(".cl-v").classList.remove("zoom"); app.stringi?.(r); parti(); prepara();
+}
+
 // ---------- la clip: due video che si danno il cambio, cosi' la prossima e' gia' pronta ----------
-let vivo = 0, lento = false;
-const tratto = (p, prima = 0) => [Math.max(p.t - 0.5, p.fine - 4.5 - prima, 0), p.fine + 2.4];
-function metti(v, p, prima = 0) { const u = V.sorgente, [da, a] = tratto(p, prima), d = u.dove(da), z = u.inizi[d.i]; if (!d.parte) return false; if (v.dataset.k !== `${p.t}/${prima}`) { v.dataset.k = `${p.t}/${prima}`; if (v.src !== d.parte.url) v.src = d.parte.url; v.currentTime = d.t; } v.dataset.da = d.t; v.dataset.a = Math.min(a - z, d.parte.durata - 0.05); return true; }
+let vivo = 0, lento = false, film = null;
+const tratto = (p, prima) => [Math.max(p.t - 0.5, p.fine - 4.5 - (prima ? 6 : 0), 0), p.fine + 2.4], vista = () => $(".cl-gioca")?.classList.add("vista");
+function metti(v, p, prima = false) { const u = V.sorgente, [da, a] = tratto(p, prima), d = u.dove(da), z = u.inizi[d.i], k = `${p.t}/${+prima}`; if (!d.parte) return false; if (v.dataset.k !== k) { v.dataset.k = k; if (v.src !== d.parte.url) v.src = d.parte.url; v.currentTime = d.t; } v.dataset.da = d.t; v.dataset.a = Math.min(a - z, d.parte.durata - 0.05); return true; }
+function parti() {
+  if (!Q?.ora) return; const p = Q.ora.p, b = () => $("#cl-p");
+  if (disegnate()) { film?.ferma(); const c = $("#cl-finta"); if (!c) return; film = finta(c, { seme: p.t, vicina: dueLati()[1], vince: Q.vero.get(p.t) || "A", avanza: (k) => { const x = b(); if (x) x.style.width = `${100 * k}%`; }, finita: vista }); film.lento(lento); return; }
+  const v = [$("#cl-0"), $("#cl-1")]; if (!v[0] || !V.sorgente) return; const k = `${p.t}/${+Q.prima}`, qui = v.find((x) => x.dataset.k === k) || v.find((x) => !x.classList.contains("su")) || v[0], altro = v.find((x) => x !== qui), giro = ++vivo;
+  metti(qui, p, Q.prima); qui.classList.add("su"); altro.classList.remove("su"); altro.pause(); qui.playbackRate = lento ? 0.5 : 1; if (qui.dataset.da && Math.abs(qui.currentTime - qui.dataset.da) > 0.3) qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {});
+  // la domanda si accende quando lo scambio e' finito, non prima: chi guarda ha visto tutto
+  qui.ontimeupdate = () => { if (giro !== vivo) return; const da = Number(qui.dataset.da), a = Number(qui.dataset.a); if (qui.currentTime >= a - 1.7) vista(); if (qui.currentTime >= a) { qui.currentTime = da; qui.play().catch(() => {}); } const x = b(); if (x) x.style.width = `${Math.max(0, Math.min(100, (100 * (qui.currentTime - da)) / (a - da)))}%`; }; qui.onended = () => { vista(); qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {}); };
+}
+function prepara() { if (!Q?.ora || disegnate()) return; const fuori = [$("#cl-0"), $("#cl-1")].find((x) => x && !x.classList.contains("su")), x = fuori && laProssima(Q.G, (y) => salta(y) || y === Q.ora.p); if (x) metti(fuori, x.p); }
+// La prova disegnata nella pagina iniziale: la mano tocca chi ha vinto, una volta una coppia e una volta l'altra
+function mostra() {
+  const c = $(".cl-via #cl-finta"); if (!c) return; const box = $(".cl-demo"), n = demoT++, vince = n % 2 ? "B" : "A"; demo?.ferma(); for (const x of box.querySelectorAll(".cl-c")) x.classList.remove("presa", "tocca");
+  demo = finta(c, { seme: 3 + n * 5, vicina: "A", vince, finita: () => { const b = box.querySelector(`.cl-c.${COPPIA(vince)}`); b.classList.add("tocca"); setTimeout(() => b.classList.add("presa"), 700); setTimeout(() => { if (c.isConnected) mostra(); }, 2100); } });
+}
 export function dopo() {
-  const v = [$("cl-0"), $("cl-1")]; if (!v[0] || !Q?.ora || !V.sorgente) return; const p = Q.ora.p, qui = v.find((x) => x.dataset.k === `${p.t}/${Q.prima || 0}`) || v[0], altro = v.find((x) => x !== qui), giro = ++vivo;
-  metti(qui, p, Q.prima || 0); qui.classList.add("su"); altro.classList.remove("su"); altro.pause(); qui.playbackRate = lento ? 0.5 : 1; $("cl-l")?.classList.toggle("on", lento); qui.play().catch(() => {});
-  qui.ontimeupdate = () => { if (giro !== vivo) return; const da = Number(qui.dataset.da), a = Number(qui.dataset.a); if (qui.currentTime >= a) { qui.currentTime = da; qui.play().catch(() => {}); } const b = $("cl-p"); if (b) b.style.width = `${Math.max(0, Math.min(100, (100 * (qui.currentTime - da)) / (a - da)))}%`; }; qui.onended = () => { qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {}); }; qui.onclick = () => (qui.paused ? qui.play().catch(() => {}) : qui.pause());
+  if (!$(".cl-via")) { demo?.ferma(); demo = null; } if (!$(".cl-gioca")) { film?.ferma(); film = null; }
+  if ($(".cl-via")) { mostra(); const f = $("#cl-file"); if (f) { const r = $(".cl-via"); r.ondragover = (ev) => { ev.preventDefault(); f.classList.add("sopra"); }; r.ondragleave = () => f.classList.remove("sopra"); r.ondrop = (ev) => { ev.preventDefault(); f.classList.remove("sopra"); if (ev.dataTransfer.files.length) riapriVideo(`${app.dove().slice(8)}:clip`, ev.dataTransfer.files); }; } }
+  else if ($(".cl-gioca")) { parti(); prepara(); }
+  const ok = $("#cl-ok"); if (ok && !ok.dataset.f) { ok.dataset.f = "x"; delete ok.dataset.f; const r = ok.getBoundingClientRect(); if (Q?.finita && !Q.festa) { Q.festa = true; suona("success"); tocco("HEAVY"); setTimeout(() => stelle({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, 130, 18, ["#d7ee3a", "#5f8dff", "#ff8b3d"]), 250); } }
 }
-// Si cambia solo quello che cambia: i due video restano al loro posto
-function avanti() {
-  Q.prima = 0; const da = precisione(Q.G); scegli(); const r = document.querySelector(".clpt"); if (!Q.ora || !r) return app.disegna();
-  const t = document.createElement("template"); t.innerHTML = precisi(Q.id); const n = t.content.firstElementChild; r.querySelector("header").replaceWith(n.querySelector("header")); r.querySelector(".cl-s").replaceWith(n.querySelector(".cl-s")); dopo(); prepara(); return da;
-}
-function prepara() { if (!Q?.ora) return; const fuori = [$("cl-0"), $("cl-1")].find((x) => x && !x.classList.contains("su")); if (!fuori) return; const x = prossima(Q.G, (y) => Q.no.has(y.t) || y === Q.ora.p); if (x) metti(fuori, x.p); }
-async function salva() { if (!Q || Q.detti.size === Q.salvati) return; const q = Q, m = structuredClone(partita(q.id)); if (!m) return; q.salvati = q.detti.size; for (const [t, v] of q.detti) { const p = m.punti.find((x) => x.t === t); if (p) { p.v = p.certo = v; delete p.dubbio; delete p.stima; } } await rigiudica(m); }
-// Perche' un numero ha scritto "stima", e cosa fare per renderlo preciso
-const PERCHE = { scambi: ["Dipende da chi ha vinto ogni scambio, e dal video non sempre si capisce.", "Punti, game, servizio e break invece sono contati."], maglie: ["I due compagni hanno la maglia uguale: potrei averli scambiati.", "La prossima volta mettete maglie diverse e il numero è sicuro."], metri: ["Guardo dove sei una volta al secondo e unisco le posizioni.", "Gli scatti brevi possono sfuggire."] };
-function foglioStima(x) {
-  const [k, id] = x.split(":"), [a, b] = PERCHE[k] || PERCHE.scambi, m = id && partita(id), t = m && k === "scambi" ? tab(m) : null, r = t && ripresa(m, mappaDi(m, t)), come = k !== "scambi" ? "" : m ? `${invito(m)}${r ? `<div class="carta riga rip"><i class="bollo">${icona(r.bene ? "ok" : "video")}</i><span class="f1"><b>${r.titolo}</b><small>${r.testo}</small></span></div>` : ""}` : `<p class="m">Apri una partita e fai Punto per punto: più clip rivedi, più il numero è preciso.</p>`;
-  app.foglio(`<div class="pila fo-st"><span class="sti gran"><i class="ci">≈</i> stima</span><h2>Perché è una stima?</h2><p>${a}${t?.stimati ? ` Qui ${t.stimati === 1 ? "è stimato 1 scambio" : `sono stimati ${t.stimati} scambi`} su ${t.passi.length}.` : ""}</p><p class="m">${b}</p>${come}${bt("Ho capito", "chiudi+", come && m ? "largo" : "v largo")}</div>`);
-}
+
 export const azioni = {
   stima(x) { foglioStima(x); },
-  clApri(id) { Q = null; app.chiudi(); app.vai(`precisi-${id}`); },
-  clVince(v) { if (!Q?.ora) return; tocco("MEDIUM"); const p = Q.ora.p; rispondi(Q.G, p, v); Q.detti.set(p.t, v); avanti(); if (Q.detti.size - Q.salvati >= 5) salva().catch((x) => console.warn("clip", x)); },
-  clBoh() { if (!Q?.ora) return; Q.no.add(Q.ora.p.t); avanti(); }, clAncora() { Q.meta = 1.01; app.disegna(); },
-  clPrima() { Q.prima = Q.prima ? 0 : 5; dopo(); }, clLento() { lento = !lento; dopo(); },
-  async clFine() { const id = Q?.id || app.dove().slice(8); await salva(); Q = null; const m = partita(id); app.vai(m.stato === "domande" ? `domande-${id}` : `partita-${id}`); app.disegna(); },
+  clApri(id) { Q = null; app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
+  clVia() { scrivi(VISTO, "si"); const m = partita(app.dove().slice(8)); if (!Q) comincia(m); app.disegna(); },
+  clVince(v) { if (!Q?.ora || $(".cl-c.presa")) return; tocco("MEDIUM"); ricorda(); rispondi(Q.G, Q.ora.p, v); Q.detti++; return dopoRisposta(v); },
+  clBoh() { if (!Q?.ora) return; tocco(); ricorda(); Q.no.add(Q.ora.p.t); return dopoRisposta(); },
+  // prima palla, riscaldamento, palla passata: si toglie se il game torna lo stesso. Se no quello scambio ci vuole per forza, e si salta
+  clNon() { if (!Q?.ora) return; tocco(); ricorda(); const { g, p } = Q.ora, x = senza(g, p); if (x) { Q.via.add(p.t); Q.G = Q.G.map((y) => (y === g ? x : y)); } else { Q.no.add(p.t); app.nota("In questo game serve, lo lascio"); } return dopoRisposta(); },
+  clAnnulla() { const x = Q?.fatte.pop(); if (!x) return; tocco(); Q.G = x.G; Q.no = x.no; Q.via = x.via; Q.detto = ""; Q.detti = Math.max(0, Q.detti - 1); Q.salvati = -1; scegli(); aggiorna(); },
+  clPrima() { if (!Q) return; if (disegnate()) return film?.daCapo(); Q.prima = !Q.prima; aggiorna(); }, clLento() { lento = !lento; aggiorna(); },
+  clZoom(_, el, ev) { const r = el.getBoundingClientRect(), su = el.classList.toggle("zoom"); if (su) { el.style.setProperty("--x", `${(100 * (ev.clientX - r.left)) / r.width}%`); el.style.setProperty("--y", `${(100 * (ev.clientY - r.top)) / r.height}%`); } },
+  async clFine() { if (!Q) return azioni.clEsci(); await salva(); if (!Q.fatte.length) return azioni.clEsci(); Q.finita = true; app.disegna(); },
+  clRiprendi() { Q.finita = false; scegli(); app.disegna(); },
+  async clEsci() { const id = Q?.id || app.dove().slice(8); await salva(); Q = null; const m = partita(id); app.vai(m?.stato === "domande" ? `domande-${id}` : `partita-${id}`); },
+  async clNumeri(id) { await salva(); Q = null; app.vai(`partita-${id}`); app.scheda("numeri"); app.disegna(); },
 };
 export const viaClip = () => { if (Q) { salva().catch(() => {}); Q = null; } };
+// Col computer si risponde anche dalla tastiera
+globalThis.document?.addEventListener?.("keydown", (ev) => {
+  if (!Q?.ora || !$(".cl-gioca") || ev.ctrlKey || ev.metaKey || $("#sopra")?.firstChild) return; const [lon, vic] = dueLati(), f = { ArrowUp: () => azioni.clVince(lon), ArrowDown: () => azioni.clVince(vic), ArrowLeft: () => azioni.clPrima(), ArrowRight: () => azioni.clBoh(), Backspace: () => azioni.clAnnulla() }[ev.key]; if (!f) return; ev.preventDefault(); f();
+});

@@ -250,9 +250,10 @@ export const cambi = {
   det(k, el) { C[k] = k === "quando" ? new Date(el.value).getTime() || Date.now() : el.value.trim(); if (k === "quando" && $("c-quando")) app.foglio(foglioOpzioni()); },
   async riapri(arg, el) {
     const [id, poi] = arg.split(":"), f = [...el.files], m = partita(id); if (!f.length) return;
-    app.nota("Apro il video");
-    try { await riapri(m, f); } catch (x) { return app.nota(x.message); }
+    if (poi !== "clip") app.nota("Apro il video"); else app.occupa(true);
+    try { await riapri(m, f); } catch (x) { if (poi === "clip") return app.occupa(false, x.message); return app.nota(x.message); }
     if (poi === "riprendi") return azioni.riprendi(id);
+    if (poi === "clip") return app.clipPronta();
     if (bozza) app.foglio(foglioPunto(m, bozza.i, bozza.p)); app.disegna();
   },
   npt(k, el) { const x = secondi(el.value); if (Number.isFinite(x)) bozza.p[k] = x; },
@@ -261,6 +262,8 @@ export const cambi = {
 // Un video appena registrato con l'app: stesso giro di quelli scelti dalla galleria
 export function arriva(files) { C?.parti.forEach((p) => p.chiudi()); C = nuovo(); app.vai("carica"); app.disegna(); return cambi.video("", { files }); }
 const dueParti = (a) => { const i = a.indexOf(":"); return [a.slice(0, i), a.slice(i + 1)]; };
+// Il video trascinato sulla pagina, col computer
+export const riapriVideo = (arg, files) => cambi.riapri(arg, { files: [...files].filter((f) => !f.type || f.type.startsWith("video/")) });
 export const azioni = {
   annullaCarica() { C?.parti.forEach((p) => p.chiudi()); C = null; app.vai("home"); },
   aggiungiSet(id) { C?.parti.forEach((p) => p.chiudi()); C = nuovo(id); app.vai("carica"); app.disegna(); },
@@ -318,7 +321,7 @@ export const azioni = {
     const m = structuredClone(partita(id)), G = giochi(m, tab(m), m.punti.map((_, i) => i).filter((i) => m.punti[i].dubbio && !saltati.has(`${id}-${m.punti[i].t}`)));
     // se i game dicono che il set e' finito, vale quello e non il "non era finito" di prima
     const V = scelteDi(m, G); if (finisceSet(G.tutti.map((i) => (G.qui.includes(i) ? V.get(i) : m.punti[i].v)), m.regole.gameSet || 6)?.ultimo) for (const i of G.tutti) delete m.punti[i].setNo;
-    for (const i of G.qui) { const p = m.punti[i], v = V.get(i); if (v === "x") { p.finito = false; delete p.dubbio; delete p.certo; continue; } if (!v) continue; p.v = p.certo = v; delete p.dubbio; delete p.stima; if (p.ultimissimo) p.finito = true; }
+    for (const i of G.qui) { const p = m.punti[i], v = V.get(i); if (v === "x") { delete m.fissata; p.finito = false; delete p.dubbio; delete p.certo; continue; } if (!v) continue; p.v = p.certo = v; delete p.dubbio; delete p.stima; if (p.ultimissimo) p.finito = true; }
     Object.assign(Z, { id: null, scelte: {}, vede: null }); await rigiudica(m); app.disegna();
   },
   async ePunto(a) { const [id, i] = a.split(":"), m = structuredClone(partita(id)); m.punti[i].confermato = true; delete m.punti[i].sospetto; await rigiudica(m); app.disegna(); },
@@ -331,12 +334,12 @@ export const azioni = {
   // Rifa' le domande su chi ha vinto i game, anche a partita pubblicata. Quello che si e' detto dei singoli punti (chi l'ha chiuso) resta
   async rifai(id) {
     const m = structuredClone(partita(id)); if (m.corta) { m.regole = { ...m.regole, setVinti: 2 }; delete m.corta; }
-    for (const p of m.punti) if (p.serve || p.vince) { if (!p.chiCerto) delete p.certo; for (const k of ["stima", "finitoSet", "setNo", "setBoh", "finito", "quanti", "visto"]) delete p[k]; }
+    delete m.fissata; for (const p of m.punti) if (p.serve || p.vince) { if (!p.chiCerto) delete p.certo; for (const k of ["boh", "stima", "finitoSet", "setNo", "setBoh", "finito", "quanti", "visto"]) delete p[k]; }
     for (const k of [...saltati]) if (k.startsWith(`${id}-`)) saltati.delete(k);
     Object.assign(Z, { id: null, scelte: {}, vede: null, uno: null, altro: null, vinto: null, quanto: null }); Object.assign(K, { id: null, t: null, v: null, autori: null });
     if (m.tracce?.length) delete m.mappa; if (m.stato === "pubblicata") m.stato = "domande"; app.chiudi(); await rigiudica(m); app.vai(`domande-${id}`); app.disegna();
   },
-  async nonFinito(a) { const [id, i] = a.split(":"), m = structuredClone(partita(id)); m.punti[i].finito = false; delete m.punti[i].dubbio; delete m.punti[i].certo; await rigiudica(m); app.disegna(); app.nota("L'ultimo game non si conta"); }, cambiaVince() { K.v = null; app.disegna(); }, doppio(t) { K.doppio = t ? Number(t) : null; app.disegna(); }, autori(id) { K.autori = id || null; app.disegna(); },
+  async nonFinito(a) { const [id, i] = a.split(":"), m = structuredClone(partita(id)); delete m.fissata; m.punti[i].finito = false; delete m.punti[i].dubbio; delete m.punti[i].certo; await rigiudica(m); app.disegna(); app.nota("L'ultimo game non si conta"); }, cambiaVince() { K.v = null; app.disegna(); }, doppio(t) { K.doppio = t ? Number(t) : null; app.disegna(); }, autori(id) { K.autori = id || null; app.disegna(); },
   async finisce(a) {
     const [id, i, chi] = a.split(":"), m = structuredClone(partita(id)), p = m.punti[i], k = chi === "x" ? null : Number(chi);
     p.v = p.certo = (K.id === id && K.t === p.t && K.v) || p.v; delete p.dubbio; delete p.stima; p.visto = true;

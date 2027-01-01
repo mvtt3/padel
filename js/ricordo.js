@@ -1,7 +1,7 @@
 // Le cose piccole da non perdere: chi sei su questo telefono, quello che deve ancora partire, le impostazioni.
 // localStorage scrive su disco con calma, anche dopo un minuto: se nel frattempo l'app si chiude, quello che si e' scelto sparisce.
 // Qui si scrive anche in IndexedDB, che arriva subito su disco, e quando l'app riparte vale quello.
-const CHIAVI = ["padel-chiave", "padel-coda", "padel-suoni", "padel-vibra", "padel-animazioni", "padel-tema", "padel-novita", "padel-installa", "padel-consigli", "padel-video", "padel-registrate", "padel-reg-visto", "padel-mese"];
+const CHIAVI = ["padel-chiave", "padel-coda", "padel-suoni", "padel-vibra", "padel-animazioni", "padel-tema", "padel-novita", "padel-installa", "padel-consigli", "padel-video", "padel-registrate", "padel-reg-visto", "padel-mese", "padel-stime-visto"];
 const qui = { leggi(k) { try { return localStorage.getItem(k); } catch { return null; } }, scrivi(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } } };
 let base = null; const toccate = new Set();
 const apri = () => (base ??= new Promise((ok) => {

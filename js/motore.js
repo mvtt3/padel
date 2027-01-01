@@ -37,9 +37,9 @@ export const nomeRicetta = (s) => ricettaDi(s)?.nome || (s ? `${A.modello(s.legg
 
 export const durataTot = (m) => videoDi(m).reduce((n, v) => n + v.durata, 0);
 export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: videoDi(m).reduce((r, v) => [...r, r.at(-1) + v.durata], [0]).slice(0, -1) });
-export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
+export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "boh", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
-// L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia
+// L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia. Non in una partita fissata: li' chi guardava le clip ha gia' detto tutto, e rifare i conti da capo sposterebbe game gia' confermati
 const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); try { assesta(m, sviluppa(m).passi); } catch (e) { console.warn("precisi", e); } return m; };
 // Chi dei due batte lo si capisce dal video. Quello che non e' chiaro si chiede, facendo vedere la clip
 export function chiBatteDaSe(m, battute = []) {
@@ -50,13 +50,13 @@ export function chiBatteDaSe(m, battute = []) {
 // Quale coppia e' vicina e da che lato si batte: dove il telefono ha visto bene le posizioni, corregge quello che ha letto l'AI
 export function lettiMeglio(m, punti, tracce) { if (m.singolo || !tracce?.length) return punti; try { return correggi({ ...m, punti, tracce: [...tracce].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("letture", e); return punti; } }
 export function sistema(m) {
-  let g = null; if (m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null); g = A.giudica(m.punti, configDi(m)); }
+  let g = null; if (!m.fissata && m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null); g = A.giudica(m.punti, configDi(m)); }
   return segna(m, g);
 }
 // Lo stesso conto fuori dalla schermata. Se il telefono non ce la fa si fa qui, come prima
 const conti = { w: null, n: 0, attese: new Map() };
 async function sistemaFuori(m) {
-  if (!m.punti.some((p) => p.serve || p.vince)) return segna(m, null);
+  if (m.fissata || !m.punti.some((p) => p.serve || p.vince)) return segna(m, null);
   try {
     if (!conti.w) { conti.w = new Worker(new URL("./conti-lavoro.js", import.meta.url), { type: "module" }); conti.w.onmessage = ({ data }) => { conti.attese.get(data.n)?.(data); conti.attese.delete(data.n); }; conti.w.onerror = () => { for (const f of conti.attese.values()) f({ errore: "spento" }); conti.attese.clear(); conti.w = null; }; }
     const n = ++conti.n, { inizi, vicini, primo, regole, singolo } = configDi(m), r = await new Promise((ok) => { const x = setTimeout(() => ok({ errore: "lento" }), 25000); conti.attese.set(n, (d) => { clearTimeout(x); ok(d); }); conti.w.postMessage({ n, punti: m.punti, parita: m.regole?.parita, cfg: { inizi, vicini, primo, regole, singolo }, foto: m.config?.foto ?? null }); });
