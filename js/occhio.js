@@ -79,8 +79,9 @@ export class Occhio {
   async ripassa(u, da, a, gia, ogni) {
     const visti = new Set(gia); for (const p of this.tracce) visti.add(Math.round(p[0]));
     for (const [passo, parte] of [[8, 0], [8, 4], [4, 2], [2, 1]]) for (let t = Math.ceil(da) + parte; t < a; t += passo) {
+      while (u.preso && !this.chiuso && !this.spento) await new Promise((ok) => setTimeout(ok, 200)); // il video si guarda uno alla volta
       if (this.chiuso || this.spento) return; if (visti.has(t)) continue; visti.add(t); const q = u.dove(t).i, cam = this.camere[q]; if (!cam) continue;
-      try { if ((await u.vai(t, 0.55)) === false) continue; if (this.chiuso || this.spento) return; this.spia(t, u.v, q); await this.finito(200); } catch { return; } ogni?.();
+      try { u.passo = (async () => { if ((await u.vai(t, 0.55)) === false || this.chiuso || this.spento) return; this.spia(t, u.v, q); await this.finito(200); })(); await u.passo; } catch { return; } ogni?.();
     }
   }
   // Quando gli scambi si sanno, si guarda l'inizio di qualcuno in ogni game, un attimo prima e un attimo dopo la battuta: e' li' che si vede chi batte. Prima i primi scambi di ogni game

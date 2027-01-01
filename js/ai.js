@@ -64,14 +64,16 @@ export function pulisceScheda(r) {
 }
 
 // corta = la risposta a righe, senza ripetere i nomi dei campi: stesse letture, un sesto di spesa in meno (1 gennaio 2027, 542 scambi)
-export const domandaPunti = (m, da, a, corta = false, rado = false) => `${BASE(m)}
+export const domandaPunti = (m, da, a, corta = false, rado = false, riguarda = false) => `${BASE(m)}
 Le immagini sono fogli di fotogrammi in ordine di lettura (da sinistra a destra, poi la riga sotto), ${rado ? "due ogni tre secondi (guarda l'orario)" : "uno al secondo"}, dal minuto ${mmss(da)} al ${mmss(a)}. L'orario giallo in alto a sinistra di ogni fotogramma è il tempo del video.
 Trova tutti gli scambi giocati. Uno scambio comincia quando qualcuno batte: chi batte sta dietro, vicino al fondo del suo campo, fa rimbalzare la palla e la colpisce sotto la vita, mentre ${m.singolo ? "l'altro è fermo in attesa dall'altra parte" : "gli altri tre sono fermi in attesa, uno di loro a rete"}. Finisce quando la palla muore e tutti smettono di correre, camminano, raccolgono la palla o tornano al posto. Un giocatore può uscire dalla porta e rigiocarla da fuori: lo scambio continua.
 La palla è piccola e spesso non si vede: non ti serve, guarda come si muovono i giocatori. Tra uno scambio e l'altro di solito passano da 8 a 40 secondi. In un game batte sempre la stessa persona, un punto da destra e uno da sinistra. Due battute di fila dallo stesso lato, a pochi secondi, sono prima e seconda palla: segna solo la seconda.
 Questo è un primo passaggio: i tempi vanno bene anche con 2 secondi di errore e un controllo dopo toglie gli sbagli, quindi segna anche gli scambi di cui sei solo abbastanza sicuro. Non segnare il riscaldamento, i palleggi, i momenti in cui camminano, parlano, si passano o raccolgono le palle, il cambio campo. ${corta && da > 1 ? "Se il primo scambio è già in corso segnalo lo stesso, con l'inizio uguale al primo orario." : "Se il primo scambio è già in corso lascialo fuori."} Se le immagini finiscono mentre si gioca ancora, segna lo stesso l'ultimo scambio con la fine uguale all'ultimo orario${corta ? "" : ' e aggiungi "aperto":true'}.
 ${corta ? `Rispondi solo con un array JSON di array, uno per scambio, nell'ordine e senza i nomi dei campi: ["inizio","fine",serve,lato,coppia,sicurezza,vince,certo]. Esempio: [["0:12","0:25","v","d","A",90,"l",60],["0:41","0:47","v","s","A",80,"v",75]]
 serve e vince: "v" = vicini, "l" = lontani. lato: "d" = destra, "s" = sinistra. coppia = la coppia vicina, "A" o "B". null se non si sa. ${da > 1 ? `Un nono valore c'è solo in due casi: "prima" se lo scambio era già in corso nel primo fotogramma, "aperto" se nell'ultimo non è ancora finito.` : `Solo se nell'ultimo fotogramma lo scambio non è ancora finito aggiungi un nono valore, "aperto".`}` : `Rispondi solo con un array JSON, un oggetto per scambio: {"inizio":"m:ss","fine":"m:ss","serve":"vicini"|"lontani"|null,"lato":"destra"|"sinistra"|null,"coppia_vicina":"A"|"B"|null,"sicurezza":0-100,"vince":"vicini"|"lontani","certo":0-100}`}
-serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi batte. vince = chi ha vinto lo scambio, certo = quanto ne sei sicuro, 50 se tiri a indovinare: guarda gli ultimi secondi e quelli subito dopo. Chi perde si ferma a guardare la palla che gli passa o gli muore dietro, allarga le braccia, abbassa la testa, va a raccoglierla sotto la rete dopo averla messa lì. Chi vince si gira subito, si dà il cinque, torna al posto. Se non c'è nessuno scambio rispondi [].`;
+serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi batte. vince = chi ha vinto lo scambio, certo = quanto ne sei sicuro, 50 se tiri a indovinare: guarda gli ultimi secondi e quelli subito dopo. Chi perde si ferma a guardare la palla che gli passa o gli muore dietro, allarga le braccia, abbassa la testa, va a raccoglierla sotto la rete dopo averla messa lì. Chi vince si gira subito, si dà il cinque, torna al posto. Se non c'è nessuno scambio rispondi [].${riguarda ? `
+In questo tratto c'è un dubbio: a una prima occhiata sembrava un solo scambio lunghissimo. Può esserlo davvero, ma spesso sono due, tre o quattro punti uno dopo l'altro. Scorri i fotogrammi uno per uno. Ogni volta che la corsa si spegne, tutti tornano al loro posto e qualcuno dal fondo si prepara a battere mentre il compagno è già a rete, lì è cominciato un punto nuovo, anche se la pausa è stata di pochi secondi. Se invece continuano a correre e a spostarsi senza mai rimettersi in posizione di battuta è uno scambio solo: non dividerlo.` : corta ? `
+Se il video è montato, cioè senza pause tra un punto e l'altro, tra due fotogrammi vicini i giocatori saltano di colpo da un posto all'altro del campo (per esempio i vicini passano da rete a fondo campo, o cambia chi sta davanti): quello è uno stacco, lì finisce uno scambio e ne comincia subito un altro. Guarda uno stacco per uno stacco: uno scambio che supera i 40 secondi quasi sempre ne contiene due o tre.` : ""}`;
 
 // Due pezzi vicini dallo stesso lato sono lo stesso punto, o una prima palla sbagliata e la seconda. Se si batte da due lati diversi sono due punti, anche a pochi secondi:
 // chi gioca svelto riparte subito. Se invece e' uno scambio solo letto in due pezzi, se ne accorge l'arbitro dal conto del game
@@ -81,6 +83,17 @@ export function ricuci(punti) {
   const r = [], montato = serrato(punti);
   for (const p of punti) { const u = r.at(-1), g = u ? p.t - u.fine : 99, altro = p.lato && u?.lato && p.lato !== u.lato; if (u && (montato ? g <= 1 && !altro && p.serve === u.serve : g <= 1 || (!altro && g <= (p.lato ? 5.5 : 6.5)))) { u.fine = Math.max(u.fine, p.fine); u.serve ||= p.serve; u.lato ||= p.lato; if (p.w) { u.w = p.w; u.wc = p.wc; } } else r.push({ ...p }); }
   return r;
+}
+
+// Uno scambio cosi' lungo e' raro: misurato su 20 partite, tra 40 e 65 secondi una volta su due sono piu' punti attaccati, oltre i 65 sempre. Si riguarda solo quel tratto, da vicino
+export const LUNGO = 36;
+export const sospetti = (punti, da, a) => punti.filter((p) => p.fine - p.t >= LUNGO).sort((p, q) => q.fine - q.t - (p.fine - p.t)).slice(0, 8).map((p) => ({ t: p.t, fine: p.fine, da: Math.max(da, Math.floor(p.t) - 7), a: Math.min(a, Math.ceil(p.fine) + 12) })).sort((p, q) => p.t - q.t);
+// Al posto dello scambio lunghissimo vanno i punti che ci stavano dentro. Se anche da vicino e' uno solo resta com'era
+export function dividi(punti, lunghi) {
+  return punti.flatMap((p, i) => {
+    const x = lunghi?.find((y) => y.t === p.t && y.fine === p.fine && y.punti), poi = punti[i + 1], prima = punti[i - 1]; if (!x) return [p];
+    const l = x.punti.filter((q) => q.t < p.fine - 1 && q.fine > p.t + 1 && (!poi || q.t < poi.t - 2) && (!prima || q.fine > prima.fine + 1)).sort((q, r) => q.t - r.t); return l.length > 1 ? l.map((q) => ({ ...q, fine: poi ? Math.min(q.fine, poi.t - 0.5) : q.fine, serve: q.serve || p.serve, chiVicino: q.chiVicino || p.chiVicino })) : [p];
+  });
 }
 
 export const domandaFinali = (m, punti, fitto) => `${BASE(m)}
@@ -322,6 +335,21 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
   const Q = lavoro.scheda?.riquadro; if (Q && m.area.giu - m.area.su > 85 && Q.giu - Q.su < 80) { area = Q; m = { ...m, area }; vista = vistaCampo(m); }
   if (conFigure && sorgente) figure = await dalVideo(() => sorgente.figure(m.figure, m.nomi)).catch((e) => { if (e?.code === "cancelled") throw e; return null; });
   m = { ...m, figure: !!figure };
+  // La seconda occhiata agli scambi troppo lunghi. Se qualcosa va storto restano com'erano: non deve mai fermare un'analisi gia' riuscita
+  async function riguarda() {
+    lavoro.lunghi ??= sospetti(lavoro.punti, da, a); const resta = () => lavoro.lunghi.filter((x) => !x.punti && !x.salta), domanda = (x) => domandaPunti(m, x.da, x.a, true, false, true), compito = (x) => ({ passo: "trova", tipo: "punti", da: x.da, a: x.a, corta: true, riguarda: true });
+    const foto = async (x) => { sorgente.preso = true; try { await sorgente.passo?.catch(() => {}); return await dalVideo(() => sorgente.ravvicinato(x.da, x.a, vista)); } finally { sorgente.preso = false; } };
+    try {
+      for (const x of resta()) { if (x.fila) continue; if (!sorgente) { x.salta = true; continue; } const img = await foto(x); fermo(); if (s.fila && sample.ritira) x.fila = await sample.lascia(domanda(x), { images: [img.blob], model: s.trova, effort: s.sforzo, signal: segnale, compito: compito(x) }); else x.punti = puliscePunti(await chiedi(domanda(x), [img], s.trova, s.sforzo, compito(x)), x.da, x.a, true); }
+      if (resta().length) await salva();
+      for (let giro = 0; resta().length && giro < 40; giro++) {
+        avanza({ fase: "attesa", n: lavoro.lunghi.length - resta().length, di: lavoro.lunghi.length, riguarda: true }); const q = resta(), r = await sample.ritira(q.map((x) => x.fila), segnale); fermo();
+        q.forEach((x, i) => { const y = r[i]; if (!y) return; delete x.fila; if (y.guasto) { x.salta = true; return; } try { x.punti = puliscePunti(conto(y, s.trova, s.sforzo), x.da, x.a, true); } catch { x.salta = true; } });
+        if (r.some(Boolean)) await salva(); if (resta().length) { await dormi(giro < 10 ? 15000 : 40000); fermo(); }
+      }
+    } catch (e) { if (e?.code === "cancelled") throw e; console.warn("seconda occhiata", e?.message || e?.code || e); }
+    lavoro.punti = dividi(lavoro.punti, lavoro.lunghi);
+  }
   if (lavoro.fase === "cerca") {
     // pezzi tutti lunghi uguali: in un avanzo corto alla fine il modello non capisce dove si trova
     if (!lavoro.giro) { if (!sorgente) throw { code: "senza_video" }; const p = sorgente.passoPanoramica(vista); lavoro.passo = p.secondi; lavoro.largo = p.quanto ?? p.colonne; lavoro.rado = !!p.rado; lavoro.giro = giri(da, a, p, maxImg); }
@@ -356,7 +384,7 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
     });
     lavoro.punti = unisci(finestre.map(([t]) => lavoro.finestre[t]), finestre);
     if (!lavoro.punti.length) throw new Error("Nessun punto trovato nel video. Controlla che si vedano il campo e tutti i giocatori.");
-    lavoro.punti = ricuci(lavoro.punti); lavoro.fase = "finali";
+    lavoro.punti = ricuci(lavoro.punti); await riguarda(); lavoro.fase = "finali";
   }
   if (lavoro.fase === "pause") lavoro.fase = "finali"; // rimasta indietro da una versione di prima
   const punti = lavoro.punti;
@@ -407,7 +435,7 @@ export const vistaCampo = (m) => {
 // Chi ha la maglia dello stesso colore di un altro
 export const maglieUguali = (l) => l.map((x, i) => !!x && l.some((y, k) => k !== i && y === x));
 // Le tre fasi in una percentuale sola
-export const percento = (x) => { if (!x) return 0; const [da, a] = { guarda: [0, 1], invia: [1, 40], attesa: [40, 65], cerca: [1, 70], finali: [70, 92], dubbi: [92, 99] }[x.fase]; return Math.round(da + ((a - da) * x.n) / Math.max(1, x.di)); };
+export const percento = (x) => { if (!x) return 0; const [da, a] = x.riguarda ? [70, 90] : { guarda: [0, 1], invia: [1, 40], attesa: [40, 65], cerca: [1, 70], finali: [70, 92], dubbi: [92, 99] }[x.fase]; return Math.round(da + ((a - da) * x.n) / Math.max(1, x.di)); };
 
 // Il video diviso in pezzi che si sovrappongono di 20 secondi, fino a quattro fogli e nove minuti per pezzo: i secondi guardati due volte si pagano due volte,
 // e ogni pezzo in piu' ripaga la domanda e il ragionamento. Con pezzi cosi' si trovano gli stessi scambi di prima (1 gennaio 2027)

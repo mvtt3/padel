@@ -119,6 +119,12 @@ export class Sorgente {
     if (!rado) for (let i = tempi.length; i < righe * p.colonne; i++) tempi.push(i);
     try { return await this.foglio(tempi.slice(0, righe * p.colonne).map((i) => da + i), area, p.colonne, p.larg, righe); } finally { this.guardo = false; }
   }
+  // un tratto solo, coi fotogrammi piu' grandi che ci stanno in un'immagine: serve a riguardare uno scambio troppo lungo per essere vero
+  ravvicinato(da, a, area) {
+    const [, , w, h] = this.ritaglio(area), n = Math.max(1, Math.round(a - da)); let larg = Math.round(Math.min(w, 620, Math.sqrt(((3.5e6 / n) * w) / h))), colonne, righe;
+    for (;;) { colonne = Math.max(2, Math.min(8, Math.floor(LATO / larg))); righe = Math.ceil(n / colonne); if (righe * Math.round((larg * h) / w) <= LATO || larg < 120) break; larg = Math.round(larg * 0.94); }
+    return this.foglio(Array.from({ length: n }, (_, i) => da + i), area, colonne, larg, righe);
+  }
   // nove istanti sparsi, fotogramma intero: solo per capire se il video si vede
   sguardo(da, a) { return this.foglio(Array.from({ length: 9 }, (_, i) => da + ((i + 0.5) * (a - da)) / 9), { su: 0, giu: 100, sx: 0, dx: 100 }, 3, Math.min(640, this.w), 3); }
   misuraFinale(area) {
