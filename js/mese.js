@@ -13,7 +13,7 @@ import { tocco, guscio, chiedi, barraScura, condividi } from "./telefono.js";
 import { leggi, scrivi } from "./ricordo.js";
 import { buio } from "./tema.js";
 let app; export const collega = (a) => { app = a; };
-const { mese, grande, virgola } = Co, TIENI = 260, AUTO = 8500;
+const { mese, grande, virgola } = Co, TIENI = 260, AUTO = 8500, LEGGI = 6000;
 // per ogni persona su questo telefono, l'ultimo mese gia' visto
 const CHIAVE = "padel-mese", segno = (w) => `${w.anno}-${w.mese + 1}`, letti = () => { try { return JSON.parse(leggi(CHIAVE)) || {}; } catch { return {}; } };
 let memo = null, M = null;
@@ -207,7 +207,7 @@ const $ = (s) => M.el.querySelector(s);
 function salgono(r) { if (calma()) return; for (const x of r.querySelectorAll("[data-su]")) { const v = +x.dataset.su, d = +x.dataset.d, t0 = performance.now(), passo = (t) => { if (!x.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 800)); x.textContent = virgola(v * (1 - (1 - k) ** 4), d); if (k < 1) requestAnimationFrame(passo); }; x.textContent = virgola(0, d); requestAnimationFrame(passo); } }
 function inchiostro(t) { $(".ms-alto").className = `ms-alto ms-i-${t}`; barraScura(t === "notte" || t === "blu" || buio()); }
 function mostra(n, come = "") {
-  const k = M.l[n], s = SCHEDE[k]; M.n = n; M.visita++; M.ferma = false; clearTimeout(M.tt); $(".ms-pausa").classList.remove("si");
+  const k = M.l[n], s = SCHEDE[k]; M.n = n; M.visita++; M.ferma = false; clearTimeout(M.tt);
   const v = document.createElement("div"); v.className = `ms-s ms-${s.tono} ${come}`; v.innerHTML = s.html(M.w); $(".ms-s").replaceWith(v); M.el.className = `ms ms-${s.tono}`; M.el.setAttribute("aria-label", `Il tuo ${mese(M.w.mese)}, ${s.nome}`); inchiostro(s.tono);
   $(".ms-barre").style.opacity = n ? 1 : 0; $(".ms-barre").innerHTML = M.l.slice(1).map((_, i) => `<span class="${i + 1 < n || (i + 1 === n && n === M.l.length - 1) ? "fatta" : i + 1 === n ? "corre" : ""}"><i></i></span>`).join("");
   M.passati = 0; M.da = performance.now(); $(".ms-x").hidden = n === M.l.length - 1; app.stringi(M.el); salgono(v); ferma(); try { s.vivo?.(M.w); if (k === "servizio") servi(); } catch {}
@@ -224,7 +224,8 @@ function vai(m) {
   const k = GIRO[(n - 1) % GIRO.length], [tono, su_, fine, vib] = TX[k], s = SCHEDE[M.l[n]], d = document.createElement("template"); d.innerHTML = scena(k, COLORE[s.tono]); const el = d.content.firstElementChild; $(".ms-alto").before(el);
   M.tx = { a: n, el, t: [setTimeout(() => inchiostro(s.tono), tono), setTimeout(() => mostra(n, "posa"), su_), setTimeout(finisci, fine), ...(vib ? [setTimeout(() => tocco("MEDIUM"), vib)] : [])] }; ferma();
 }
-function esplora() { if (!M.n || M.n === M.l.length - 1) return; M.ferma = true; ferma(); const p = $(".ms-pausa"); p.classList.add("si"); clearTimeout(M.tt); M.tt = setTimeout(() => p.classList.remove("si"), 2200); }
+// Chi tocca qualcosa ha sei secondi per leggerlo, poi il tempo riparte da solo da dov'era. Niente scritte: non piacevano a Matteo
+function esplora() { if (!M.n || M.n === M.l.length - 1) return; M.ferma = true; ferma(); clearTimeout(M.tt); const q = M; M.tt = setTimeout(() => { if (M !== q || M.giu?.lungo) return; M.ferma = false; ferma(); }, LEGGI); }
 const AZIONI_M = {
   avanti: () => vai(1), chiudi: () => (M.n === M.l.length - 1 && performance.now() - M.da < 500 ? 0 : chiudi()), manda: () => (performance.now() - M.da < 500 ? 0 : manda(M.w)),
   salta(_, b) { tocco("MEDIUM"); suona("play"); if (!b.getAnimations().some((a) => a.id === "salto") && !calma()) b.animate(SALTA, { duration: 640, id: "salto" }); },
@@ -242,7 +243,7 @@ function segna(k, v) { const l = [...M.el.querySelectorAll(".ms-seg button")], i
 export function apri() {
   const w = ilMese(); if (!w || M) return !!M;
   const el = Object.assign(document.createElement("div"), { className: "ms ms-notte" }); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.tabIndex = -1;
-  el.innerHTML = `<div class="ms-s"></div><div class="ms-alto"><div class="ms-barre"></div><div class="ms-chi">${pers(io(), { vista: "testa" })}<b>Il tuo ${mese(w.mese)}</b><button class="ms-x" data-m="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div></div><p class="ms-pausa">In pausa, tocca il vuoto per andare avanti</p>`;
+  el.innerHTML = `<div class="ms-s"></div><div class="ms-alto"><div class="ms-barre"></div><div class="ms-chi">${pers(io(), { vista: "testa" })}<b>Il tuo ${mese(w.mese)}</b><button class="ms-x" data-m="chiudi" aria-label="Chiudi">${icona("chiudi")}</button></div></div>`;
   M = { w, el, l: [], n: 0, visita: 0, ferma: false, tx: null, giu: null }; M.l = Object.keys(SCHEDE).filter((k) => { try { return SCHEDE[k].vale(w) && !!SCHEDE[k].html(w); } catch { return false; } }); if (M.l.length < 3 || M.l[0] !== "inizio") { M = null; return false; } document.body.append(el); document.body.style.overflow = "hidden"; mostra(0); requestAnimationFrame(orologio); el.focus({ preventScroll: true }); suona("open"); tocco("MEDIUM");
   const suPulsante = (t) => t.closest("button,[data-ia],[data-z],.ms-teste,.ms-voci");
   el.addEventListener("pointerdown", (ev) => { if (suPulsante(ev.target)) { M.giu = null; return; } M.giu = { x: ev.clientX, y: ev.clientY, lungo: false }; clearTimeout(M.th); M.th = setTimeout(() => { if (M?.giu && M.n > 0 && M.n < M.l.length - 1) { M.giu.lungo = true; M.ferma = true; ferma(); } }, TIENI); });
