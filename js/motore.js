@@ -85,29 +85,34 @@ export async function riapri(m, files) {
 // ---------- l'analisi ----------
 // prova = true: la lettura serve solo al gestionale e non tocca la partita
 // Le posizioni in campo le trova il telefono, mentre prepara il video. Se non ce la fa, pazienza: la partita esce senza mappe
-async function guardaCampo(u, pezzo, lavoro) {
+async function guardaCampo(u, pezzo, lavoro, segnale) {
   if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" && !document.createElement) return null;
-  const o = new Occhio(); Object.assign(o.camere, lavoro.camere);
+  const o = new Occhio(), via = () => { o.spegni("pausa"); return null; }; Object.assign(o.camere, lavoro.camere); segnale.addEventListener("abort", via, { once: true });
   try { await o.apri(); } catch (x) { console.warn("mappe", x?.message || x); o.spegni("apri"); return null; }
-  for (let i = 0; i < u.inizi.length; i++) { const da = Math.max(pezzo.da, u.inizi[i]), a = Math.min(pezzo.a, u.inizi[i] + u.durate[i]); if (a - da > 30 && u.parti[i]) await o.campo(u, da, a, i).catch((x) => console.warn("campo", x?.message || x)); }
-  if (!Object.values(o.camere).some(Boolean)) { o.spegni("campo"); return null; }
+  for (let i = 0; i < u.inizi.length; i++) { const da = Math.max(pezzo.da, u.inizi[i]), a = Math.min(pezzo.a, u.inizi[i] + u.durate[i]); if (segnale.aborted) return via(); if (a - da > 30 && u.parti[i]) await o.campo(u, da, a, i).catch((x) => console.warn("campo", x?.message || x)); }
+  if (segnale.aborted) return via(); if (!Object.values(o.camere).some(Boolean)) { o.spegni("campo"); return null; }
+  lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(o.camere).filter(([, c]) => c)) }; // dopo una pausa il campo non si cerca di nuovo
   u.spia = (t, v, i) => o.spia(t, v, i); return o;
 }
 export async function lavora(m, lavoro, prova = false) {
-  Object.assign(J, { attivo: true, id: m.id, prova, lavoro, errore: null, stato: null, ctl: new AbortController(), via: Date.now(), viaPerc: null });
+  // riprendendo si resta alla percentuale di prima
+  const ctl = new AbortController(), segnale = ctl.signal, prima = J.coda; Object.assign(J, { attivo: true, id: m.id, prova, lavoro, errore: null, pausa: false, stato: J.id === m.id && J.lavoro === lavoro ? J.stato : null, ctl, via: Date.now(), viaPerc: null });
+  // Con la pausa la schermata si ferma subito. Quello che era a meta' si chiude da solo in un attimo, e chi riprende lo aspetta
+  const u = V.sorgente, code = [], stop = new Promise((_, no) => segnale.addEventListener("abort", () => no({ code: "cancelled" }), { once: true })), o = (p) => { code.push(p); return Promise.race([p, stop]); }; stop.catch(() => {});
   SVEGLIA.cambia(true);
-  let ultimo = Date.now();
+  let ultimo = Date.now(), guasto = false;
   acceso(true); if (!prova) { permessoAvvisi(); lavoroSfondo("Preparo il video", "Puoi usare il telefono", 0); }
-  const conserva = async () => { if (!prova) { m = { ...(partita(m.id) || m), lavoro }; await salvaPartita(m).catch(() => {}); } };
+  const conserva = async () => { if (!prova && partita(m.id)) { m = { ...(partita(m.id) || m), lavoro }; await salvaPartita(m).catch(() => {}); } };
   try {
-    const sample = await usa("sample");
+    await o(Promise.race([prima, new Promise((ok) => setTimeout(ok, 25000))])); if (u) u.stop = segnale;
+    const sample = await o(usa("sample"));
     if (!sample) throw { code: "sampling_disabled" };
     if (sample.compiti) { sample.partita = m.id; sample.prova = !!prova; }
     const cfg = configDi(m), pezzo = lavoro.pezzo || { da: 0, a: durataTot(m) };
-    if (!m.config?.area) { cfg.area = await V.sorgente.areaMossa().catch(() => cfg.area); m = { ...m, config: { ...m.config, area: cfg.area } }; if (!prova) await salvaPartita(m); }
-    const occhio = !prova && V.partita === m.id && V.sorgente && !inFila(lavoro) ? await guardaCampo(V.sorgente, pezzo, lavoro) : null;
+    if (!m.config?.area) { cfg.area = await o(V.sorgente.areaMossa().catch(() => cfg.area)); m = { ...m, config: { ...m.config, area: cfg.area } }; if (!prova) await salvaPartita(m); }
+    const occhio = !prova && V.partita === m.id && V.sorgente && !inFila(lavoro) ? await o(guardaCampo(V.sorgente, pezzo, lavoro, segnale)) : null;
     J.occhio = occhio; const raccogli = () => { if (!occhio) return; const visti = new Set((lavoro.tracce || []).map((x) => x[0])); lavoro.tracce = [...(lavoro.tracce || []), ...occhio.tracce.filter((x) => !visti.has(x[0]))].sort((x, y) => x[0] - y[0]); lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(occhio.camere).filter(([, c]) => c)) }; occhio.tracce = []; };
-    const r = await A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo }, lavoro, sample, guarda: !prova, segnale: J.ctl.signal, avanza: (x) => { if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso && !occhio.ripasso) { V.sorgente && (V.sorgente.spia = null); let u = Date.now(); const metti = () => { raccogli(); return conserva(); }; occhio.ripasso = occhio.finito().then(metti).then(() => occhio.ripassa(V.sorgente, pezzo.da, pezzo.a, (lavoro.tracce || []).map((x) => Math.round(x[0])), () => { if (Date.now() - u > 45000) { u = Date.now(); metti(); } })).catch(() => {}); } } J.stato = x; const p = A.percento(x); if (!prova) lavoroSfondo(x.fase === "attesa" ? "Aspetto il risultato" : "Preparo il video", x.fase === "attesa" ? "Ti avviso appena è pronto" : "Puoi usare il telefono", x.fase === "attesa" ? -1 : p); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } });
+    const r = await o(A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo }, lavoro, sample, guarda: !prova, segnale, avanza: (x) => { if (segnale.aborted) return; if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso && !occhio.ripasso) { V.sorgente && (V.sorgente.spia = null); let u = Date.now(); const metti = () => { raccogli(); return conserva(); }; occhio.ripasso = occhio.finito().then(metti).then(() => occhio.ripassa(V.sorgente, pezzo.da, pezzo.a, (lavoro.tracce || []).map((x) => Math.round(x[0])), () => { if (Date.now() - u > 45000) { u = Date.now(); metti(); } })).catch(() => {}); } } J.stato = x; const p = A.percento(x); if (!prova) lavoroSfondo(x.fase === "attesa" ? "Aspetto il risultato" : "Preparo il video", x.fase === "attesa" ? "Ti avviso appena è pronto" : "Puoi usare il telefono", x.fase === "attesa" ? -1 : p); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } }));
     await salvaLettura({ id: nuovoId(), lega: m.lega ?? S.mio.lega, partita: m.id, quando: Date.now(), scelta: lavoro.scelta, prova: !!prova, pezzo, costo: lavoro.costo, letti: lavoro.letti, scritti: lavoro.scritti, ms: lavoro.ms, vero: !!lavoro.vero, chiamate: lavoro.chiamate, altri: lavoro.altri, punti: r.punti.map((p) => ({ t: p.t, fine: p.fine, v: p.v, come: p.come || null, chi: p.chi ?? null, dubbio: p.dubbio || undefined })) });
     // aperta su due telefoni: se l'altro ha gia' finito, qui non si tocca niente
     if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); fineSfondo(); if (occhio) { occhio.chiuso = true; occhio.spegni("fine"); } return SVEGLIA.cambia(true); }
@@ -132,11 +137,11 @@ export async function lavora(m, lavoro, prova = false) {
   } catch (err) {
     if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && !["video", "quota"].includes(err?.code)) racconta({ passo: "analisi", err: String(err?.reason || err?.code || err?.message || "").slice(0, 80), min: Math.round(durataTot(m) / 60) }); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
     if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");
-    J.attivo = false; J.errore = err?.code === "cancelled" ? "Analisi in pausa. Tocca Riprendi quando vuoi, si riparte da qui." : A.messaggio(err);
-    await conserva();
+    J.pausa = err?.code === "cancelled"; J.errore = J.pausa ? "Riprendi quando vuoi, riparte da qui" : A.messaggio(err); guasto = true;
   }
+  J.attivo = false; if (u) u.spia = null; J.coda = Promise.allSettled(code).then(() => { if (u?.stop === segnale) u.stop = null; if (guasto && !J.attivo) return conserva(); });
   acceso(false); if (!prova) fineSfondo(); if (J.occhio) { J.occhio.chiuso = true; J.occhio.spegni("fine"); J.occhio = null; }
-  SVEGLIA.cambia(true);
+  SVEGLIA.cambia(true); if (guasto) await conserva();
 }
 // Tutto mandato: per finire non serve piu' il video, basta aspettare le risposte
 export const inFila = (l) => !!l?.giro && l.fase === "cerca" && l.giro.every(([t]) => l.finestre[t] || l.fila?.[t]);

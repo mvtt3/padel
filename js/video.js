@@ -45,8 +45,11 @@ export class Sorgente {
     this.w ??= v.videoWidth; this.h ??= v.videoHeight; this.durata ??= v.duration; await this.vaiVideo(Math.min(1, this.durata / 2));
   }
   spegniVideo() { const v = this.el; if (!v) return; if (this.v === v) this.v = null; this.el = null; v.removeAttribute("src"); v.load(); }
+  // Chi mette in pausa si aspetta che si fermi li': si guarda a ogni fotogramma, non alla fine del foglio
+  fermo() { if (this.stop?.aborted) throw { code: "cancelled" }; }
   // Sposta il video all'istante t: poi this.v e' quello da disegnare. largo = quanto si puo' sbagliare per fare prima
   async vai(t, largo = 0) {
+    this.fermo();
     const x = Math.max(0, Math.min(this.durata - 0.05, t));
     if (this.lettore && !this.lettore.guasto) { let f = null; await this.lettore.scorri([x], (_, v) => { f = v.clone ? Object.assign(v.clone(), { videoWidth: v.videoWidth, videoHeight: v.videoHeight }) : v; }, largo); if (f) { if (this.v !== f) this.lascia(); this.v = f; return; } }
     await this.vaiVideo(t); this.lascia(); this.v = this.el;
@@ -54,8 +57,9 @@ export class Sorgente {
   lascia() { if (this.v && this.v !== this.el) this.v.close?.(); }
   // Passa tanti istanti di fila: fai(i, fotogramma) disegna subito
   async scorri(tempi, fai, largo = 0) {
+    this.fermo(); const suo = fai; fai = (i, v) => { this.fermo(); suo(i, v); };
     let resta = tempi.map((_, i) => i); if (this.lettore && !this.lettore.guasto) resta = await this.lettore.scorri(tempi, fai, largo);
-    for (const i of resta) { await this.vaiVideo(tempi[i]); fai(i, this.el); }
+    for (const i of resta) { this.fermo(); await this.vaiVideo(tempi[i]); fai(i, this.el); }
   }
   // Fino a che punto ci si accontenta del fotogramma intero piu' vicino: i telefoni ne mettono uno al secondo
   get largo() { const p = this.lettore?.passo ?? 9; return p <= 1.05 ? 0.55 : 0.2; }
@@ -174,15 +178,15 @@ export class Unita extends Sorgente {
     const p = parti.find(Boolean); this.w = p.w; this.h = p.h; this.v = p.v; this.prima = p;
   }
   dove(t) { let i = this.inizi.length - 1; while (i > 0 && t < this.inizi[i]) i--; return { i, t: t - this.inizi[i], parte: this.parti[i] }; }
-  async vai(t, largo = 0) { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (!d.parte) return false; await d.parte.vai(d.t, largo); this.v = d.parte.v; return true; }
+  async vai(t, largo = 0) { this.fermo(); const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (!d.parte) return false; await d.parte.vai(d.t, largo); this.v = d.parte.v; return true; }
   get largo() { return Math.min(...this.parti.filter(Boolean).map((p) => p.largo)); }
   async scorri(tempi, fai, largo = 0) {
     const g = new Map(); tempi.forEach((t, k) => { const d = this.dove(Math.max(0, Math.min(this.durata - 0.05, t))); if (d.parte) (g.get(d.parte) || g.set(d.parte, []).get(d.parte)).push([k, d.t]); });
-    for (const [p, l] of g) await p.scorri(l.map((x) => x[1]), (i, v) => fai(l[i][0], v), largo);
+    for (const [p, l] of g) { this.fermo(); await p.scorri(l.map((x) => x[1]), (i, v) => { this.fermo(); fai(l[i][0], v); }, largo); }
   }
   chiudi() { for (const p of this.parti) p?.chiudi(); }
   async areaMossa() {
-    const a = []; for (const p of this.parti) if (p) a.push(await p.areaMossa());
+    const a = []; for (const p of this.parti) if (p) { p.stop = this.stop; try { a.push(await p.areaMossa()); } finally { p.stop = null; } }
     return { su: Math.min(...a.map((x) => x.su)), giu: Math.max(...a.map((x) => x.giu)), sx: Math.min(...a.map((x) => x.sx)), dx: Math.max(...a.map((x) => x.dx)) };
   }
 }
