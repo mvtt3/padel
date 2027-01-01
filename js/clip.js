@@ -6,9 +6,10 @@ import { S, partita, puoToccare, salvaPartita, gio, nomiDi, tab, mappaDi, mieTut
 import { chiedivideo, riapriVideo, apriDaSolo } from "./carica.js";
 import { finta } from "./finta.js";
 import { ripresa } from "./ripresa.js";
-import { stelle } from "./moto.js";
+import { stelle } from "./moto.js"; import { lati } from "./campo.js";
 import { suona } from "./suoni.js";
 import { tocco } from "./telefono.js";
+import { PALLINA } from "./gesti.js"; import { zoomabile } from "./zoom.js";
 import { leggi, scrivi } from "./ricordo.js";
 import { e, bt, icona, avatar, durata, quando, circa } from "./ui.js";
 let app; export const collega = (a) => { app = a; SC.quandoCambia(aggiornaCarta); a.guardaClip = () => !!$(".cl-gioca:not(.vista)"); // si ritaglia anche mentre si guardano, nei momenti in cui la clip si sta gia' ripetendo
@@ -50,11 +51,13 @@ function foglioStima(x) {
 
 // ---------- i pezzi della schermata ----------
 const COPPIA = (c) => (c === "A" ? "a" : "b"), volti = (m, c) => `<span class="volti">${(c === "A" ? [0, 1] : [2, 3]).filter((i) => m.giocatori[i] !== NESSUNO).map((i) => avatar(gio(m.giocatori[i]))).join("")}</span>`;
-const tastoCoppia = (m, c, lontani, vero = true) => `<${vero ? "button" : "span"} class="cl-c ${COPPIA(c)} ${lontani ? "su" : "giu"}" ${vero ? `data-f="clVince:${c}"` : ""}>${volti(m, c)}<span class="f1"><b class="troncata">${nomiDi(m, c).map(e).join(" e ")}</b><small>${lontani ? "Oltre la rete" : "Qui davanti"}</small></span><kbd>${lontani ? "↑" : "↓"}</kbd><i class="cl-mano">${icona("mano")}</i></${vero ? "button" : "span"}>`;
+// Un bottone vero per coppia: le facce, i nomi, da che parte stanno in questa clip, e la scritta che dice cosa succede a toccarlo. La stessa coppia sta sempre dalla stessa parte
+const tastoCoppia = (m, c, lontani, vero = true) => { const n = nomiDi(m, c); return `<${vero ? "button" : "span"} class="cl-c ${COPPIA(c)}" ${vero ? `data-f="clVince:${c}" aria-label="Ha vinto ${e(n.join(" e "))}"` : ""}><em>${icona("su", lontani ? "p" : "p sotto")}${lontani ? "Oltre la rete" : "Davanti"}</em>${volti(m, c)}<span class="cl-nn">${n.map((x) => `<b class="troncata">${e(x)}</b>`).join("")}</span><u aria-hidden="true">${icona("ok")}</u><i class="cl-mano">${icona("mano")}</i></${vero ? "button" : "span"}>`; };
 const dueLati = () => { const vic = Q.ora.g.vicini || "A"; return [vic === "A" ? "B" : "A", vic]; };
 const testa = () => `<header class="cl-h"><button class="tondo" data-f="clFine" aria-label="Chiudi, quello che hai fatto resta">${icona("chiudi")}</button><span class="cl-t"><b>${Q.ora.g.aperto ? "Ultimo game" : `Game ${Q.ora.g.n} di ${Q.G.filter((g) => !g.aperto).length}`}</b><small>${Q.resta === 1 ? "Resta 1 stima" : `Restano ${Q.resta} stime`}</small></span><button class="tondo" data-f="clAnnulla" aria-label="Annulla l'ultima risposta" ${Q.fatte.length ? "" : "disabled"}>${icona("annulla")}</button></header>`;
 const barre = () => `<div class="cl-g" aria-hidden="true">${Q.G.map((g) => { const n = Q.ini.get(g.n) || 0, r = n ? 1 - rimaste([g], salta) / n : 1; return `<i class="${g.n === Q.ora?.g.n ? "qui" : ""}"><s style="width:${Math.round(100 * r)}%"></s></i>`; }).join("")}</div>`;
-const domanda = () => `<div class="cl-d"><h1><span class="pri">Guarda come finisce</span><span class="poi">Chi ha vinto il punto?</span></h1><p>${Q.fatte.length < 2 ? "Tocca la coppia che l'ha vinto" : Q.detto || "Tocca la coppia che l'ha vinto"}</p></div>`;
+const mouse = () => matchMedia("(hover:hover) and (pointer:fine)").matches;
+const domanda = () => `<div class="cl-d"><h1>Chi ha vinto il punto?</h1><p>${Q.fatte.length === 1 ? (mouse() ? "Con la rotella ingrandisci il video" : "Con due dita ingrandisci il video") : Q.detto || "Guarda come finisce, poi tocca"}</p></div>`;
 const attrezzi = () => `<div class="cl-a">${[haVideo(Q.id) ? ["clPrima", "annulla", "Da prima", Q.prima] : ["clPrima", "cambia", "Rivedi", false], ["clLento", "orologio", "Rallenta", lento], ["clBoh", "aiuto", "Non si vede", false], ["clNon", "chiudi", "Non è punto", false]].map(([f, i, t, su]) => `<button data-f="${f}" class="${su ? "on" : ""}">${icona(i)}<span>${t}</span></button>`).join("")}</div>`;
 const salta = (p) => !!Q?.no.has(p.t);
 
@@ -68,13 +71,13 @@ export function precisi(id) {
 }
 function inizio(m) {
   const n = Q ? quanteClip(Q.G, salta) : circaClip(m), serve = !pronto(m.id), tutti = (m.video || []).filter((x) => x.durata), v = V.partita === m.id && V.sorgente ? tutti.filter((_, i) => !V.sorgente.parti[i]) : tutti, uno = v.length === 1;
-  const passi = [["Guarda la clip", "Gli ultimi secondi dello scambio"], ["Tocca chi ha vinto", "Sopra chi è oltre la rete, sotto chi è davanti"], ["Le stime spariscono", "Dai numeri di questa partita"]];
+  const passi = [["Guarda la clip", "Gli ultimi secondi dello scambio"], ["Tocca chi ha vinto", "Il bottone della coppia, sotto il video"], ["Le stime spariscono", "Dai numeri di questa partita"]];
   return `<div class="clpt cl-via"><header class="cl-h"><button class="tondo" data-f="clEsci" aria-label="Chiudi">${icona("chiudi")}</button><span class="cl-t"></span><span class="tondo finto"></span></header>
-  <div class="cl-demo" aria-hidden="true">${tastoCoppia(m, "B", true, false)}<div class="cl-v"><canvas id="cl-finta"></canvas></div>${tastoCoppia(m, "A", false, false)}</div>
+  <div class="cl-demo" aria-hidden="true"><div class="cl-v"><canvas id="cl-finta"></canvas></div><div class="cl-r">${tastoCoppia(m, "A", false, false)}${tastoCoppia(m, "B", true, false)}</div></div>
   <div class="cl-i"><h1>Togli le stime</h1><ol>${passi.map(([a, b], i) => `<li><b>${i + 1}</b><span><strong>${a}</strong><small>${b}</small></span></li>`).join("")}</ol>
   <div class="cl-pie">${serve ? `<div class="cl-file" id="cl-file"><i>${icona("video")}</i><span><strong>${v.length < tutti.length && v.length ? `Manca il video del set ${v.map((x) => tutti.indexOf(x) + 1).join(" e ")}` : "Serve il video della partita"}</strong><small>${v.length ? `${uno ? "Lo stesso" : `Gli stessi ${v.length}`} di ${quando(m.quando)}, ${uno ? durata(v[0].durata) : v.map((x) => durata(x.durata)).join(", ")}` : "Lo stesso che hai caricato"}</small></span></div>${chiedivideo(m.id, uno || !v.length ? "Scegli il video" : "Scegli i video", "clip", "v g")}<p class="cl-n">Se non ce l'hai più, questi numeri restano stime</p>` : `${bt(Q ? "Continua" : "Comincia", "clVia", "v g largo", "play")}<p class="cl-n">Circa ${n} clip, ${tempo(n)}. Puoi fermarti quando vuoi</p>`}</div></div></div>`;
 }
-const gioca = (m) => { const [lon, vic] = dueLati(); return `<div class="clpt cl-gioca ${disegnate() ? "finte" : ""}">${testa()}${barre()}${domanda()}${tastoCoppia(m, lon, true)}<div class="cl-v" data-f="clZoom" aria-label="Tocca per ingrandire">${disegnate() ? `<canvas id="cl-finta"></canvas>` : `<video id="cl-0" muted playsinline></video><video id="cl-1" muted playsinline></video>`}<span class="cl-b"><i id="cl-p"></i></span><span class="cl-z">${icona("cerca")}</span></div>${tastoCoppia(m, vic, false)}${attrezzi()}</div>`; };
+const gioca = (m) => { const [lon] = dueLati(); return `<div class="clpt cl-gioca ${disegnate() ? "finte" : ""}">${testa()}${barre()}<div class="cl-v ${disegnate() ? "" : "carica"}" data-fermo><div class="cl-x">${disegnate() ? `<canvas id="cl-finta"></canvas>` : `<video id="cl-0" muted playsinline></video><video id="cl-1" muted playsinline></video>`}</div><div class="cl-car" role="status" aria-label="Carico la clip">${PALLINA}</div><span class="cl-b"><i id="cl-p"></i></span><button class="cl-uno" data-f="clIntero">${icona("cerca", "p")}Intero</button></div>${domanda()}<div class="cl-r">${tastoCoppia(m, "A", lon === "A")}${tastoCoppia(m, "B", lon === "B")}</div>${attrezzi()}</div>`; };
 const niente = (m) => `<div class="clpt cl-fine"><div class="cl-fi"><i class="cl-ok">${icona("ok")}</i><h1>Nessuna stima</h1><p>I numeri di questa partita sono già tutti sicuri.</p></div>${bt("Guarda i numeri", `clNumeri:${m.id}`, "v g largo")}</div>`;
 // I numeri che erano stime, per far vedere prima e dopo
 const DUE = [["Palle break", (t, i) => t.squadre[i].qAvute / 2], ["Punti di fila", (t, i) => t.squadre[i].qSerie], ["Scambi corti", (t, i) => t.passi.filter((p) => p.fine > p.t && p.fine - p.t <= 6 && p.vince === "AB"[i]).length], ["Scambi lunghi", (t, i) => t.passi.filter((p) => p.fine - p.t > 12 && p.vince === "AB"[i]).length]];
@@ -89,7 +92,7 @@ function fine(m) {
 // ---------- il motore ----------
 function comincia(m) {
   const G = giochi(copia(m), tab(m).passi, true); Q = { id: m.id, G, no: new Set(), via: new Set(), fatte: [], detti: 0, salvati: 0, ora: null, resta: 0, prima: false, detto: "", ini: new Map(), foto: foto(m), finita: false, vero: new Map(m.punti.map((p) => [p.t, p.finto || p.v])) };
-  for (const g of G) Q.ini.set(g.n, rimaste([g])); scegli();
+  for (const g of G) Q.ini.set(g.n, rimaste([g])); scegli(); partenza();
 }
 function scegli() { Q.ora = laProssima(Q.G, salta); Q.resta = rimaste(Q.G, salta); Q.prima = false; }
 // Salva senza chiamare l'arbitro. Un game rimasto a meta' non deve chiudersi da solo: il risultato confermato resta quello
@@ -99,30 +102,36 @@ async function salva() {
   let m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G, no); if (firma(m) !== firma(prima)) { m = copia(prima); m.punti = m.punti.filter((p) => !q.via.has(p.t)); posa(m, q.G.filter((g) => !g.aperto), no); for (const g of q.G) if (g.aperto) for (const p of g.punti) { const x = m.punti.find((y) => y.t === p.t); if (x?.v) { x.certo = x.v; delete x.stima; } } }
   if (!rimaste(q.G, no)) { m.fissata = true; for (const p of m.punti) if (p.v) { p.certo = p.v; delete p.stima; } } if (m.tracce?.length) delete m.mappa; await salvaPartita(m); if (m.fissata) void SC.butta(m.id);
 }
+const lampo = (f) => { const b = $(`.cl-a [data-f="${f}"]`); if (!b) return; b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 320); };
 const ricorda = () => { Q.fatte.push({ G: copia(Q.G), no: new Set(Q.no), via: new Set(Q.via), detto: Q.detto }); if (Q.fatte.length > 60) { Q.fatte.shift(); Q.salvati--; } };
 // Dopo ogni risposta cambia solo quello che cambia: il video resta al suo posto, cosi' la clip dopo parte subito
-async function dopoRisposta(chi) {
+async function dopoRisposta(chi, tasto) {
   const era = Q.resta, g = Q.ora.g.n; scegli(); const tolte = era - Q.resta, chiuso = !rimaste(Q.G.filter((x) => x.n === g), salta); Q.detto = chiuso && Q.ora ? `Game ${g} a posto` : tolte > 1 ? `Via ${tolte} stime` : tolte === 1 ? "Via 1 stima" : "Segnato";
   if (chiuso) suona("success"); if (Q.fatte.length - Q.salvati >= 5) salva().catch((x) => console.warn("clip", x));
   const r = $(".cl-gioca"); if (!Q.ora || !r) { Q.finita = true; await salva().catch((x) => console.warn("clip", x)); return app.disegna(); }
-  if (chi) { r.querySelector(`.cl-c.${COPPIA(chi)}`)?.classList.add("presa"); await new Promise((ok) => setTimeout(ok, 170)); if (!Q?.ora || !$(".cl-gioca")) return; } aggiorna();
+  const q = Q; q.aspetta = true; (chi ? r.querySelector(`.cl-c.${COPPIA(chi)}`) : r.querySelector(`.cl-a [data-f="${tasto}"]`))?.classList.add(chi ? "presa" : "on"); await new Promise((ok) => setTimeout(ok, chi ? 420 : 320)); q.aspetta = false; if (Q !== q || !Q?.ora || !$(".cl-gioca")) return; aggiorna();
 }
 function aggiorna() {
   const r = $(".cl-gioca"), m = partita(Q.id), t = document.createElement("template"); if (!r || !m) return app.disegna(); t.innerHTML = gioca(m); const n = t.content.firstElementChild; r.classList.remove("vista");
-  for (const s of [".cl-h", ".cl-g", ".cl-d", ".cl-c.su", ".cl-c.giu", ".cl-a"]) r.querySelector(s).replaceWith(n.querySelector(s)); r.querySelector(".cl-v").classList.remove("zoom"); app.stringi?.(r); parti(); prepara();
+  for (const s of [".cl-h", ".cl-g", ".cl-d", ".cl-r", ".cl-a"]) r.querySelector(s).replaceWith(n.querySelector(s)); app.stringi?.(r); parti(); prepara();
 }
 
 // ---------- la clip: due video che si danno il cambio, cosi' la prossima e' gia' pronta ----------
-let vivo = 0, lento = false, film = null;
+let vivo = 0, lento = false, film = null, lente = null; const zoom = { z: 1, x: 0, y: 0 };
+// Se il telefono era lontano si parte gia' stretti sul campo, come nelle clip salvate
+function partenza() { Object.assign(zoom, { z: 1, x: 0, y: 0 }); if (disegnate() || !haVideo(Q.id) || !V.sorgente.inizi) return; const m = partita(Q.id), l = lati(V.sorgente.inizi.map((_, i) => m.camere?.[i])); if (!l) return; const w = innerWidth, q = SC.quadro(16, 9, { su: 0, giu: 100, ...m.config?.area, sx: l[0], dx: l[1] }), b = () => $(".cl-v"); requestAnimationFrame(() => { if (!b() || q.w > 14.5) return; const z = 16 / q.w, W = b().clientWidth || w, H = b().clientHeight; Object.assign(zoom, { z, x: (-q.x / 16) * W * z, y: (-q.y / 9) * H * z }); lente?.metti(); }); }
 const tratto = (p, prima) => [Math.max(p.t - 0.5, p.fine - 4.5 - (prima ? 6 : 0), 0), p.fine + 2.4], vista = () => $(".cl-gioca")?.classList.add("vista");
 function metti(v, p, prima = false) { const s = !haVideo(Q.id) && SC.pronte(Q.id)?.get(p.t); if (s) { const k = `s${p.t}`; if (v.dataset.k !== k) { v.dataset.k = k; v.src = s.url; } v.dataset.da = 0; v.dataset.a = s.dura - 0.06; return true; } if (!haVideo(Q.id)) return false; const u = V.sorgente, [da, a] = tratto(p, prima), d = u.dove(da), z = u.inizi[d.i], k = `${p.t}/${+prima}`; if (!d.parte) return false; if (v.dataset.k !== k) { v.dataset.k = k; if (v.src !== d.parte.url) v.src = d.parte.url; v.currentTime = d.t; } v.dataset.da = d.t; v.dataset.a = Math.min(a - z, d.parte.durata - 0.05); return true; }
 function parti() {
   if (!Q?.ora) return; const p = Q.ora.p, b = () => $("#cl-p");
   if (disegnate()) { film?.ferma(); const c = $("#cl-finta"); if (!c) return; film = finta(c, { seme: p.t, vicina: dueLati()[1], vince: Q.vero.get(p.t) || "A", avanza: (k) => { const x = b(); if (x) x.style.width = `${100 * k}%`; }, finita: vista }); film.lento(lento); return; }
-  const v = [$("#cl-0"), $("#cl-1")]; if (!v[0]) return; const k = haVideo(Q.id) ? `${p.t}/${+Q.prima}` : `s${p.t}`, qui = v.find((x) => x.dataset.k === k) || v.find((x) => !x.classList.contains("su")) || v[0], altro = v.find((x) => x !== qui), giro = ++vivo;
-  metti(qui, p, Q.prima); qui.classList.add("su"); altro.classList.remove("su"); altro.pause(); qui.playbackRate = lento ? 0.5 : 1; if (qui.dataset.da && Math.abs(qui.currentTime - qui.dataset.da) > 0.3) qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {});
+  const v = [$("#cl-0"), $("#cl-1")]; if (!v[0]) return; const box = $(".cl-v"), k = haVideo(Q.id) ? `${p.t}/${+Q.prima}` : `s${p.t}`, qui = v.find((x) => x.dataset.k === k) || v.find((x) => !x.classList.contains("su")) || v[0], altro = v.find((x) => x !== qui), giro = ++vivo;
+  metti(qui, p, Q.prima); const subito = qui.readyState >= 2 && !qui.seeking && Math.abs(qui.currentTime - Number(qui.dataset.da)) < 0.35; box.classList.toggle("carica", !subito);
+  // il video si fa vedere quando c'e' la prima immagine vera, prima gira la pallina: mai un riquadro grigio
+  const ecco = () => { if (giro === vivo) box.classList.remove("carica"); }; if (!subito) { qui.requestVideoFrameCallback ? qui.requestVideoFrameCallback(() => (qui.seeking ? qui.requestVideoFrameCallback(ecco) : ecco())) : qui.addEventListener("playing", ecco, { once: true }); setTimeout(ecco, 7000); }
+  qui.classList.add("su"); altro.classList.remove("su"); altro.pause(); qui.playbackRate = lento ? 0.5 : 1; if (qui.dataset.da && Math.abs(qui.currentTime - qui.dataset.da) > 0.3) qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {});
   // la domanda si accende quando lo scambio e' finito, non prima: chi guarda ha visto tutto
-  qui.ontimeupdate = () => { if (giro !== vivo) return; const da = Number(qui.dataset.da), a = Number(qui.dataset.a); if (qui.currentTime >= a - 1.7) vista(); if (qui.currentTime >= a) { qui.currentTime = da; qui.play().catch(() => {}); } const x = b(); if (x) x.style.width = `${Math.max(0, Math.min(100, (100 * (qui.currentTime - da)) / (a - da)))}%`; }; qui.onended = () => { vista(); qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {}); };
+  qui.ontimeupdate = () => { if (giro !== vivo) return; const da = Number(qui.dataset.da), a = Number(qui.dataset.a); if (qui.currentTime > da + 0.12 && !qui.seeking) ecco(); if (qui.currentTime >= a - 1.7) vista(); if (qui.currentTime >= a) { qui.currentTime = da; qui.play().catch(() => {}); } const x = b(); if (x) x.style.width = `${Math.max(0, Math.min(100, (100 * (qui.currentTime - da)) / (a - da)))}%`; }; qui.onended = () => { vista(); qui.currentTime = Number(qui.dataset.da); qui.play().catch(() => {}); };
 }
 function prepara() { if (!Q?.ora || disegnate()) return; const fuori = [$("#cl-0"), $("#cl-1")].find((x) => x && !x.classList.contains("su")), x = fuori && laProssima(Q.G, (y) => salta(y) || y === Q.ora.p); if (x) metti(fuori, x.p); }
 // La prova disegnata nella pagina iniziale: la mano tocca chi ha vinto, una volta una coppia e una volta l'altra
@@ -134,7 +143,7 @@ export function dopo() {
   const qui = app.dove(); if (qui.startsWith("precisi-") && !disegnate() && !SC.pronte(qui.slice(8)) && !haVideo(qui.slice(8))) SC.prendi(qui.slice(8)).then((c) => { if (c.size && app.dove() === qui) app.disegna(); }); // pagina riaperta qui
   if (!$(".cl-via")) { demo?.ferma(); demo = null; } if (!$(".cl-gioca")) { film?.ferma(); film = null; }
   if ($(".cl-via")) { mostra(); const f = $("#cl-file"); if (f) { const r = $(".cl-via"); r.ondragover = (ev) => { ev.preventDefault(); f.classList.add("sopra"); }; r.ondragleave = () => f.classList.remove("sopra"); r.ondrop = (ev) => { ev.preventDefault(); f.classList.remove("sopra"); if (ev.dataTransfer.files.length) riapriVideo(`${app.dove().slice(8)}:clip`, ev.dataTransfer.files); }; } }
-  else if ($(".cl-gioca")) { parti(); prepara(); }
+  else if ($(".cl-gioca")) { lente = zoomabile($(".cl-v"), $(".cl-x"), zoom); parti(); prepara(); }
   const ok = $("#cl-ok"); if (ok && !ok.dataset.f) { ok.dataset.f = "x"; delete ok.dataset.f; const r = ok.getBoundingClientRect(); if (Q?.finita && !Q.festa) { Q.festa = true; suona("success"); tocco("HEAVY"); setTimeout(() => stelle({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, 130, 18, ["#d7ee3a", "#5f8dff", "#ff8b3d"]), 250); } }
 }
 
@@ -142,13 +151,12 @@ export const azioni = {
   stima(x) { foglioStima(x); },
   async clApri(id) { Q = null; if (!haVideo(id) && !disegnate()) { await SC.prendi(id); if (!pronto(id)) await apriDaSolo(id); } app.chiudi(); app.vai(`precisi-${id}`); }, clVai(x) { app.vai(x); },
   clVia() { scrivi(VISTO, "si"); const m = partita(app.dove().slice(8)); if (!Q) comincia(m); app.disegna(); },
-  clVince(v) { if (!Q?.ora || $(".cl-c.presa")) return; tocco("MEDIUM"); ricorda(); rispondi(Q.G, Q.ora.p, v); Q.detti++; return dopoRisposta(v); },
-  clBoh() { if (!Q?.ora) return; tocco(); ricorda(); Q.detti++; Q.no.add(Q.ora.p.t); return dopoRisposta(); },
+  clVince(v) { if (!Q?.ora || Q.aspetta) return; tocco("MEDIUM"); ricorda(); rispondi(Q.G, Q.ora.p, v); Q.detti++; return dopoRisposta(v); },
+  clBoh() { if (!Q?.ora || Q.aspetta) return; tocco(); ricorda(); Q.detti++; Q.no.add(Q.ora.p.t); return dopoRisposta(null, "clBoh"); },
   // prima palla, riscaldamento, palla passata: si toglie se il game torna lo stesso. Se no quello scambio ci vuole per forza, e si salta
-  clNon() { if (!Q?.ora) return; tocco(); ricorda(); Q.detti++; const { g, p } = Q.ora, x = senza(g, p); if (x) { Q.via.add(p.t); Q.G = Q.G.map((y) => (y === g ? x : y)); } else { Q.no.add(p.t); app.nota("In questo game serve, lo lascio"); } return dopoRisposta(); },
-  clAnnulla() { const x = Q?.fatte.pop(); if (!x) return; tocco(); Q.G = x.G; Q.no = x.no; Q.via = x.via; Q.detto = ""; Q.detti = Math.max(0, Q.detti - 1); Q.salvati = -1; scegli(); aggiorna(); },
-  clPrima() { if (!Q) return; if (disegnate()) return film?.daCapo(); if (!haVideo(Q.id)) { const v = $(".cl-v video.su"); if (v) { v.currentTime = 0; v.play().catch(() => {}); } return; } Q.prima = !Q.prima; aggiorna(); }, clLento() { lento = !lento; aggiorna(); },
-  clZoom(_, el, ev) { const r = el.getBoundingClientRect(), su = el.classList.toggle("zoom"); if (su) { el.style.setProperty("--x", `${(100 * (ev.clientX - r.left)) / r.width}%`); el.style.setProperty("--y", `${(100 * (ev.clientY - r.top)) / r.height}%`); } },
+  clNon() { if (!Q?.ora || Q.aspetta) return; tocco(); ricorda(); Q.detti++; const { g, p } = Q.ora, x = senza(g, p); if (x) { Q.via.add(p.t); Q.G = Q.G.map((y) => (y === g ? x : y)); } else Q.no.add(p.t); const f = dopoRisposta(null, "clNon"); if (!x) Q.detto = "Nel conto serve, lo lascio"; return f; },
+  clAnnulla() { if (Q?.aspetta) return; const x = Q?.fatte.pop(); if (!x) return; tocco(); Q.G = x.G; Q.no = x.no; Q.via = x.via; Q.detto = ""; Q.detti = Math.max(0, Q.detti - 1); Q.salvati = -1; scegli(); aggiorna(); },
+  clPrima() { if (!Q || Q.aspetta) return; if (!haVideo(Q.id) || disegnate()) lampo("clPrima"); if (disegnate()) return film?.daCapo(); if (!haVideo(Q.id)) { const v = $(".cl-v video.su"); if (v) { v.currentTime = 0; v.play().catch(() => {}); } return; } Q.prima = !Q.prima; aggiorna(); }, clLento() { if (Q?.aspetta) return; lento = !lento; aggiorna(); }, clIntero() { lente?.intero(); },
   async clFine() { if (!Q) return azioni.clEsci(); await salva(); if (!Q.fatte.length) return azioni.clEsci(); Q.finita = true; app.disegna(); },
   clRiprendi() { Q.finita = false; scegli(); app.disegna(); },
   async clEsci() { const id = Q?.id || app.dove().slice(8); await salva(); Q = null; const m = partita(id); app.vai(m?.stato === "domande" ? `domande-${id}` : `partita-${id}`); },
@@ -157,5 +165,5 @@ export const azioni = {
 export const viaClip = () => { if (Q) { salva().catch(() => {}); Q = null; } };
 // Col computer si risponde anche dalla tastiera
 globalThis.document?.addEventListener?.("keydown", (ev) => {
-  if (!Q?.ora || !$(".cl-gioca") || ev.ctrlKey || ev.metaKey || $("#sopra")?.firstChild) return; const [lon, vic] = dueLati(), f = { ArrowUp: () => azioni.clVince(lon), ArrowDown: () => azioni.clVince(vic), ArrowLeft: () => azioni.clPrima(), ArrowRight: () => azioni.clBoh(), Backspace: () => azioni.clAnnulla() }[ev.key]; if (!f) return; ev.preventDefault(); f();
+  if (!Q?.ora || !$(".cl-gioca") || ev.ctrlKey || ev.metaKey || $("#sopra")?.firstChild) return; const [lon, vic] = dueLati(), f = { ArrowLeft: () => azioni.clVince("A"), ArrowRight: () => azioni.clVince("B"), ArrowUp: () => azioni.clVince(lon), ArrowDown: () => azioni.clVince(vic), " ": () => azioni.clPrima(), Backspace: () => azioni.clAnnulla() }[ev.key]; if (!f) return; ev.preventDefault(); f();
 });

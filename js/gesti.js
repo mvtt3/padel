@@ -11,7 +11,7 @@ function occupato(el) { for (let p = el; p && p !== document.body; p = p.parentE
 // Tirare giu' e' uguale a PitchEye: la pagina scende con il dito, la pallina spunta dall'alto e gira, si ferma a 60 mentre carica e torna su. Niente scritte
 const TIRA = { max: 128, basta: 74, fermo: 60, molla: "cubic-bezier(.2,.9,.3,1.12)" };
 export const quantoGiu = (dy) => TIRA.max * (1 - Math.exp(-Math.max(0, dy) / 210));
-const PALLINA = '<span><i><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21.5" fill="#d8ef2c" stroke="#1d1a16" stroke-width="3"/><path d="M8.600 9.500Q21 24 8.600 38.500M39.400 9.500Q27 24 39.400 38.500" fill="none" stroke="#fff" stroke-width="3.600"/></svg></i></span>';
+export const PALLINA = '<span><i><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21.5" fill="#d8ef2c" stroke="#1d1a16" stroke-width="3"/><path d="M8.600 9.500Q21 24 8.600 38.500M39.400 9.500Q27 24 39.400 38.500" fill="none" stroke="#fff" stroke-width="3.600"/></svg></i></span>';
 
 // vicina(verso) = cosa fare andando a quella scheda, o null. tira() = si puo' aggiornare qui. aggiorna() = la promessa. chiudi() = via il foglio
 export function gesti({ vicina, tira, aggiorna, chiudi }) {
