@@ -94,7 +94,8 @@ export class Sorgente {
       g.fillStyle = "#000"; g.fillRect(cx, cy, m + 8, fs + 5);
       g.fillStyle = "#ff0"; g.fillText(s, cx + 4, cy + 3);
     }, interi ? this.largo : 0);
-    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
+    // un video sgranato o con la rete in primo piano pesa di piu': oltre un megabyte e mezzo il server lo rifiuterebbe, quindi si comprime un po'
+    let blob = null; for (const q of [0.86, 0.72, 0.58, 0.45]) { blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", q)); if (!blob || blob.size <= 1.5e6) break; }
     c.width = c.height = 0;
     return { blob, w: larg * colonne, h: alt * righe };
   }
@@ -102,15 +103,21 @@ export class Sorgente {
   // Col telefono basso il campo e' una striscia: sotto i 75 pixel d'altezza i giocatori diventano puntini e si perde un punto su cinque
   passoPanoramica(area) {
     const [, , w, h] = this.ritaglio(area), lontano = w / this.w < 0.85; // un campo piccolo nel quadro si manda grande come gli altri, o i giocatori diventano puntini
-    const giusta = Math.max(140, Math.round(Math.min(lontano ? 322 : Math.max(290, 336 * (w / this.w)), w, Math.sqrt((42000 * w) / h)))), larg = Math.max(giusta, Math.round(Math.min(w, (75 * w) / h)));
+    const giusta = Math.max(140, Math.round(Math.min(lontano ? 322 : Math.max(290, 336 * (w / this.w)), w, Math.sqrt((42000 * w) / h)))), pieno = Math.max(giusta, Math.round(Math.min(w, (75 * w) / h)));
+    // dove le figure sono alte si puo' mandare un po' piu' piccolo e si trova lo stesso, sotto gli 82 pixel di altezza no: li' i lontani sono gia' puntini
+    const larg = Math.round(pieno * Math.max(0.84, Math.min(1, (82 * w) / (pieno * h))));
     const colonne = Math.max(2, Math.min(8, Math.floor(LATO / larg))), alt = Math.round((larg * h) / w);
     const righe = Math.max(2, Math.min(Math.floor(LATO / alt), Math.floor((Math.floor(TESSERE / Math.ceil((colonne * larg) / 28)) * 28) / alt), Math.floor(210 / colonne)));
-    return { larg, alt, colonne, righe, secondi: righe * colonne };
+    // dove le figure sono alte bastano due fotogrammi ogni tre secondi: stessi scambi su 370 (1 gennaio 2027), un terzo di immagini in meno. quanto = i secondi che riempiono righe intere
+    const rado = (pieno * h) / w >= 90; if (!rado) return { larg, alt, colonne, righe, secondi: righe * colonne };
+    let quanto = 3; while ((quanto * 2) % (3 * colonne)) quanto += 3;
+    return { larg, alt, colonne, righe, rado, quanto, secondi: Math.floor((righe * colonne * 1.5) / quanto) * quanto };
   }
-  // un fotogramma al secondo, piccolo: serve a trovare i punti. quanti = meno secondi di un foglio pieno
-  async panoramica(da, area, quanti) {
-    const p = this.passoPanoramica(area), righe = Math.min(p.righe, Math.ceil((quanti || p.secondi) / p.colonne)); this.guardo = true;
-    try { return await this.foglio(Array.from({ length: righe * p.colonne }, (_, i) => da + i), area, p.colonne, p.larg, righe); } finally { this.guardo = false; }
+  // i fotogrammi piccoli che servono a trovare i punti. quanti = meno secondi di un foglio pieno, rado = due ogni tre secondi invece di uno al secondo
+  async panoramica(da, area, quanti, rado = false) {
+    const p = this.passoPanoramica(area), tempi = Array.from({ length: quanti || p.secondi }, (_, i) => i).filter((i) => !rado || i % 3 !== 2), righe = rado ? Math.ceil(tempi.length / p.colonne) : Math.min(p.righe, Math.ceil(tempi.length / p.colonne)); this.guardo = true;
+    if (!rado) for (let i = tempi.length; i < righe * p.colonne; i++) tempi.push(i);
+    try { return await this.foglio(tempi.slice(0, righe * p.colonne).map((i) => da + i), area, p.colonne, p.larg, righe); } finally { this.guardo = false; }
   }
   // nove istanti sparsi, fotogramma intero: solo per capire se il video si vede
   sguardo(da, a) { return this.foglio(Array.from({ length: 9 }, (_, i) => da + ((i + 0.5) * (a - da)) / 9), { su: 0, giu: 100, sx: 0, dx: 100 }, 3, Math.min(640, this.w), 3); }

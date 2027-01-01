@@ -15,7 +15,7 @@ export const MODELLI = [
 ];
 export const modello = (id) => MODELLI.find((m) => m.id === id);
 export const SFORZI = [{ id: "low", nome: "Veloce" }, { id: "medium", nome: "Normale" }, { id: "high", nome: "Attento" }];
-const PENSA = { low: 500, medium: 2100, high: 5500 }; // token di ragionamento per chiamata, stima
+const PENSA = { low: 500, medium: 2100, high: 5500 }, PENSA_OPUS = { low: 1300, medium: 2600, high: 5500 }; // token di ragionamento per chiamata, stima. Opus misurato il 1 gennaio 2027 sui pezzi da nove minuti
 
 const tokImg = (i) => Math.ceil(i.w / 28) * Math.ceil(i.h / 28);
 
@@ -63,12 +63,14 @@ export function pulisceScheda(r) {
   return { ...(buono ? { riquadro: { su: Math.max(0, q[0] - 8), giu: Math.min(100, q[1] + 6), sx: Math.max(0, q[2] - 5), dx: Math.min(100, q[3] + 5) } } : {}), esito: esito === "difetti" && (!difetti.length || !grave) ? "bene" : esito, difetti, consiglio: String(x.consiglio || "").trim().slice(0, 140) };
 }
 
-export const domandaPunti = (m, da, a) => `${BASE(m)}
-Le immagini sono fogli di fotogrammi in ordine di lettura (da sinistra a destra, poi la riga sotto), uno al secondo, dal minuto ${mmss(da)} al ${mmss(a)}. L'orario giallo in alto a sinistra di ogni fotogramma è il tempo del video.
+// corta = la risposta a righe, senza ripetere i nomi dei campi: stesse letture, un sesto di spesa in meno (1 gennaio 2027, 542 scambi)
+export const domandaPunti = (m, da, a, corta = false, rado = false) => `${BASE(m)}
+Le immagini sono fogli di fotogrammi in ordine di lettura (da sinistra a destra, poi la riga sotto), ${rado ? "due ogni tre secondi (guarda l'orario)" : "uno al secondo"}, dal minuto ${mmss(da)} al ${mmss(a)}. L'orario giallo in alto a sinistra di ogni fotogramma è il tempo del video.
 Trova tutti gli scambi giocati. Uno scambio comincia quando qualcuno batte: chi batte sta dietro, vicino al fondo del suo campo, fa rimbalzare la palla e la colpisce sotto la vita, mentre ${m.singolo ? "l'altro è fermo in attesa dall'altra parte" : "gli altri tre sono fermi in attesa, uno di loro a rete"}. Finisce quando la palla muore e tutti smettono di correre, camminano, raccolgono la palla o tornano al posto. Un giocatore può uscire dalla porta e rigiocarla da fuori: lo scambio continua.
 La palla è piccola e spesso non si vede: non ti serve, guarda come si muovono i giocatori. Tra uno scambio e l'altro di solito passano da 8 a 40 secondi. In un game batte sempre la stessa persona, un punto da destra e uno da sinistra. Due battute di fila dallo stesso lato, a pochi secondi, sono prima e seconda palla: segna solo la seconda.
-Questo è un primo passaggio: i tempi vanno bene anche con 2 secondi di errore e un controllo dopo toglie gli sbagli, quindi segna anche gli scambi di cui sei solo abbastanza sicuro. Non segnare il riscaldamento, i palleggi, i momenti in cui camminano, parlano, si passano o raccolgono le palle, il cambio campo. Se il primo scambio è già in corso lascialo fuori. Se le immagini finiscono mentre si gioca ancora, segna lo stesso l'ultimo scambio con la fine uguale all'ultimo orario e aggiungi "aperto":true.
-Rispondi solo con un array JSON, un oggetto per scambio: {"inizio":"m:ss","fine":"m:ss","serve":"vicini"|"lontani"|null,"lato":"destra"|"sinistra"|null,"coppia_vicina":"A"|"B"|null,"sicurezza":0-100,"vince":"vicini"|"lontani","certo":0-100}
+Questo è un primo passaggio: i tempi vanno bene anche con 2 secondi di errore e un controllo dopo toglie gli sbagli, quindi segna anche gli scambi di cui sei solo abbastanza sicuro. Non segnare il riscaldamento, i palleggi, i momenti in cui camminano, parlano, si passano o raccolgono le palle, il cambio campo. ${corta && da > 1 ? "Se il primo scambio è già in corso segnalo lo stesso, con l'inizio uguale al primo orario." : "Se il primo scambio è già in corso lascialo fuori."} Se le immagini finiscono mentre si gioca ancora, segna lo stesso l'ultimo scambio con la fine uguale all'ultimo orario${corta ? "" : ' e aggiungi "aperto":true'}.
+${corta ? `Rispondi solo con un array JSON di array, uno per scambio, nell'ordine e senza i nomi dei campi: ["inizio","fine",serve,lato,coppia,sicurezza,vince,certo]. Esempio: [["0:12","0:25","v","d","A",90,"l",60],["0:41","0:47","v","s","A",80,"v",75]]
+serve e vince: "v" = vicini, "l" = lontani. lato: "d" = destra, "s" = sinistra. coppia = la coppia vicina, "A" o "B". null se non si sa. ${da > 1 ? `Un nono valore c'è solo in due casi: "prima" se lo scambio era già in corso nel primo fotogramma, "aperto" se nell'ultimo non è ancora finito.` : `Solo se nell'ultimo fotogramma lo scambio non è ancora finito aggiungi un nono valore, "aperto".`}` : `Rispondi solo con un array JSON, un oggetto per scambio: {"inizio":"m:ss","fine":"m:ss","serve":"vicini"|"lontani"|null,"lato":"destra"|"sinistra"|null,"coppia_vicina":"A"|"B"|null,"sicurezza":0-100,"vince":"vicini"|"lontani","certo":0-100}`}
 serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi batte. vince = chi ha vinto lo scambio, certo = quanto ne sei sicuro, 50 se tiri a indovinare: guarda gli ultimi secondi e quelli subito dopo. Chi perde si ferma a guardare la palla che gli passa o gli muore dietro, allarga le braccia, abbassa la testa, va a raccoglierla sotto la rete dopo averla messa lì. Chi vince si gira subito, si dà il cinque, torna al posto. Se non c'è nessuno scambio rispondi [].`;
 
 // Due pezzi vicini dallo stesso lato sono lo stesso punto, o una prima palla sbagliata e la seconda. Se si batte da due lati diversi sono due punti, anche a pochi secondi:
@@ -90,11 +92,15 @@ Rispondi solo con un array JSON, un oggetto per punto e nello stesso ordine: {"n
 come = "vincente" se gli avversari non riescono a rimandarla, "errore" se l'ultimo colpo finisce in rete o fuori. giocatore = chi ha fatto il vincente o l'errore, null se non lo distingui con certezza dal compagno. sicurezza = quanto sei sicuro di chi vince, sotto 70 se tiri a indovinare.`;
 
 const uno = (v, lista) => (lista.includes(v) ? v : null);
-// ultima = l'ultimo pezzo del video: li' lo scambio ancora aperto conta, perche' spesso si smette di registrare proprio sull'ultimo punto. Negli altri pezzi lo legge intero quello dopo
+// Una riga della risposta corta torna un oggetto come gli altri
+const SIGLE = { v: "vicini", l: "lontani", d: "destra", s: "sinistra" };
+export const allarga = (p) => (Array.isArray(p) ? { inizio: p[0], fine: p[1], serve: SIGLE[p[2]] ?? p[2], lato: SIGLE[p[3]] ?? p[3], coppia_vicina: p[4], sicurezza: p[5], vince: SIGLE[p[6]] ?? p[6], certo: p[7], ...(p[8] === true || p[8] === "aperto" ? { aperto: true } : p[8] === "prima" ? { iniziato: true } : {}) } : p);
+// ultima = l'ultimo pezzo del video: li' lo scambio ancora aperto conta, perche' spesso si smette di registrare proprio sull'ultimo punto. Negli altri pezzi
+// resta segnato "aperto", e quello gia' in corso all'inizio "iniziato": li mette insieme unisci
 export function puliscePunti(r, da, a, ultima = true) {
   if (!Array.isArray(r)) throw { code: "invalid_json" };
-  return r.filter((p) => ultima || p?.aperto !== true).map((p) => ({ t: secondi(p?.inizio), fine: secondi(p?.fine), serve: uno(p?.serve, ["vicini", "lontani"]), lato: uno(p?.lato, ["destra", "sinistra"]), nuovo: p?.nuovo_game === true, chiVicino: uno(p?.coppia_vicina, ["A", "B"]), ...(p?.sicurezza != null && Number(p.sicurezza) < 45 ? { forse: true } : {}), ...(uno(p?.vince, ["vicini", "lontani"]) ? { w: p.vince, wc: Math.max(0, Math.min(100, Math.round(Number(p.certo)) || 50)) } : {}) }))
-    .filter((p) => p.t >= da - 2 && p.fine > p.t && p.fine <= a + 3 && p.fine - p.t < 180);
+  return r.map(allarga).filter((p) => p?.iniziato !== true || da > 1).map((p) => ({ t: secondi(p?.inizio), fine: secondi(p?.fine), serve: uno(p?.serve, ["vicini", "lontani"]), lato: uno(p?.lato, ["destra", "sinistra"]), nuovo: p?.nuovo_game === true, chiVicino: uno(p?.coppia_vicina, ["A", "B"]), ...(p?.sicurezza != null && Number(p.sicurezza) < 45 ? { forse: true } : {}), ...(uno(p?.vince, ["vicini", "lontani"]) ? { w: p.vince, wc: Math.max(0, Math.min(100, Math.round(Number(p.certo)) || 50)) } : {}), ...(p?.aperto === true && !ultima ? { aperto: true } : {}), ...(p?.iniziato === true ? { iniziato: true } : {}) }))
+    .filter((p) => p.t >= da - 2 && p.fine > p.t && p.fine <= a + (ultima ? 3 : 30) && p.fine - p.t < 180);
 }
 export function pulisceFinali(r, quanti) {
   if (!Array.isArray(r)) throw { code: "invalid_json" };
@@ -108,7 +114,18 @@ export function pulisceFinali(r, quanti) {
 }
 // I pezzi di video si sovrappongono. Vicino al bordo una lettura e' meno buona (uno scambio e' tagliato, o quattro diventano uno): di ogni sovrapposizione
 // si tiene la prima meta' dal pezzo prima e la seconda da quello dopo, tagliando dove nessuno dei due vede uno scambio in corso
+// Uno scambio piu' lungo della sovrapposizione resta a cavallo: il pezzo prima ne vede l'inizio, quello dopo la fine. Si rimette intero, prima si perdeva
+export function ricongiungi(gruppi, pezzi = null) {
+  const G = gruppi.map((g) => g.map((p) => ({ ...p })).sort((a, b) => a.t - b.t));
+  G.forEach((g, i) => {
+    const poi = G[i + 1], o = g.findLast((p) => p.aperto), s = poi?.find((p) => p.iniziato); if (!poi) return;
+    const da = pezzi ? pezzi[i + 1][0] : s?.t ?? poi[0]?.t ?? 1e9;
+    if (o && (o.t < da - 1 || (s && s.fine > o.t))) { const intero = poi.find((p) => !p.iniziato && Math.abs(p.t - o.t) < 4); if (!intero) { if (s && s.fine > o.t) { o.fine = Math.max(o.fine, s.fine); if (s.w) { o.w = s.w; o.wc = s.wc; } else { delete o.w; delete o.wc; } } else { delete o.w; delete o.wc; } delete o.aperto; } }
+  });
+  return G.map((g) => g.filter((p) => !p.aperto && !p.iniziato));
+}
 export function unisci(gruppi, pezzi = null) {
+  gruppi = ricongiungi(gruppi, pezzi);
   const tagli = [-1e9]; if (pezzi) for (let i = 1; i < pezzi.length; i++) {
     const da = pezzi[i][0], a = Math.min(pezzi[i - 1][1], pezzi[i][1]), m = (da + a) / 2, inCorso = (t) => [...gruppi[i - 1], ...gruppi[i]].filter((p) => t > p.t - 1.5 && t < p.fine + 1).length;
     let meglio = m, w = 1e9; for (let t = da + 1; t < a; t += 1) { const c = inCorso(t) * 40 + Math.abs(t - m); if (c < w) { w = c; meglio = t; } } tagli.push(Math.max(meglio, tagli.at(-1)));
@@ -249,7 +266,7 @@ export const messaggio = (e) => FERMA[e?.reason] || FERMA[e?.code] || (e instanc
 export function leggiLista(x) {
   x = String(x || "");
   for (let j = x.lastIndexOf("]"); j >= 0; j = x.lastIndexOf("]", j - 1)) {
-    for (let i = x.lastIndexOf("[", j); i >= 0; i = i ? x.lastIndexOf("[", i - 1) : -1) { if (!/^\[\s*[\]{]/.test(x.slice(i, i + 40))) continue; try { const l = JSON.parse(x.slice(i, j + 1)); if (Array.isArray(l)) return l; } catch {} }
+    for (let i = x.lastIndexOf("[", j); i >= 0; i = i ? x.lastIndexOf("[", i - 1) : -1) { if (!/^\[\s*[\]{[]/.test(x.slice(i, i + 40))) continue; try { const l = JSON.parse(x.slice(i, j + 1)); if (Array.isArray(l)) return l; } catch {} }
     if (j === 0) break;
   }
   return null;
@@ -307,9 +324,9 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
   m = { ...m, figure: !!figure };
   if (lavoro.fase === "cerca") {
     // pezzi tutti lunghi uguali: in un avanzo corto alla fine il modello non capisce dove si trova
-    if (!lavoro.giro) { if (!sorgente) throw { code: "senza_video" }; const p = sorgente.passoPanoramica(vista); lavoro.passo = p.secondi; lavoro.largo = p.colonne; lavoro.giro = giri(da, a, p, maxImg); }
-    const finestre = lavoro.giro, passo = lavoro.passo, compito = (t, fin) => ({ passo: "trova", tipo: "punti", da: t, a: fin });
-    const guarda1 = async (t, fin) => { const img = [], n = Math.max(1, Math.ceil((fin - t - 0.5) / passo)), q = lavoro.largo ? Math.ceil((fin - t) / n / lavoro.largo) * lavoro.largo : passo; for (let k = 0; k < n; k++) img.push(await dalVideo(() => sorgente.panoramica(t + k * q, vista, q))); return img; };
+    if (!lavoro.giro) { if (!sorgente) throw { code: "senza_video" }; const p = sorgente.passoPanoramica(vista); lavoro.passo = p.secondi; lavoro.largo = p.quanto ?? p.colonne; lavoro.rado = !!p.rado; lavoro.giro = giri(da, a, p, maxImg); }
+    const finestre = lavoro.giro, passo = lavoro.passo, compito = (t, fin) => ({ passo: "trova", tipo: "punti", da: t, a: fin, corta: true, ...(lavoro.rado ? { rado: true } : {}) });
+    const guarda1 = async (t, fin) => { const img = [], n = Math.max(1, Math.ceil((fin - t - 0.5) / passo)), q = lavoro.largo ? Math.ceil((fin - t) / n / lavoro.largo) * lavoro.largo : passo; for (let k = 0; k < n; k++) img.push(await dalVideo(() => sorgente.panoramica(t + k * q, vista, q, !!lavoro.rado))); return img; };
     const fatte = () => finestre.filter(([t]) => lavoro.finestre[t]).length;
     // A meta' prezzo: i pezzi si lasciano in fila e le risposte si ritirano dopo, anche se nel frattempo l'app si chiude
     if (s.fila && sample.ritira) {
@@ -319,7 +336,7 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
         avanza({ fase: "invia", n: mandati(), di: finestre.length });
         await inFila(mancano().filter(([t]) => !lavoro.fila[t]), async ([t, fin]) => {
           let img = await guarda1(t, fin), c = compito(t, fin); if (figure) { img = [figure, ...img]; c = { ...c, figure: true }; }
-          fermo(); lavoro.fila[t] = await sample.lascia(domandaPunti(m, t, fin), { images: img.map((i) => i.blob), model: s.trova, effort: s.sforzo, signal: segnale, compito: c });
+          fermo(); lavoro.fila[t] = await sample.lascia(domandaPunti(m, t, fin, true, !!lavoro.rado), { images: img.map((i) => i.blob), model: s.trova, effort: s.sforzo, signal: segnale, compito: c });
           avanza({ fase: "invia", n: mandati(), di: finestre.length });
         });
         await salva();
@@ -334,7 +351,7 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
     }
     avanza({ fase: "cerca", n: fatte(), di: finestre.length });
     await inFila(finestre.filter(([t]) => !lavoro.finestre[t]), async ([t, fin]) => {
-      lavoro.finestre[t] = puliscePunti(await chiedi(domandaPunti(m, t, fin), await guarda1(t, fin), s.trova, s.sforzo, compito(t, fin)), t, fin, fin === finestre.at(-1)[1]);
+      lavoro.finestre[t] = puliscePunti(await chiedi(domandaPunti(m, t, fin, true, !!lavoro.rado), await guarda1(t, fin), s.trova, s.sforzo, compito(t, fin)), t, fin, fin === finestre.at(-1)[1]);
       avanza({ fase: "cerca", n: fatte(), di: finestre.length });
     });
     lavoro.punti = unisci(finestre.map(([t]) => lavoro.finestre[t]), finestre);
@@ -389,17 +406,19 @@ export const maglieUguali = (l) => l.map((x, i) => !!x && l.some((y, k) => k !==
 // Le tre fasi in una percentuale sola
 export const percento = (x) => { if (!x) return 0; const [da, a] = { guarda: [0, 1], invia: [1, 40], attesa: [40, 65], cerca: [1, 70], finali: [70, 92], dubbi: [92, 99] }[x.fase]; return Math.round(da + ((a - da) * x.n) / Math.max(1, x.di)); };
 
-// Il video diviso in pezzi che si sovrappongono di 25 secondi, tre fogli per pezzo e mai piu' lunghi del necessario: i secondi guardati due volte si pagano due volte
-export function giri(da, a, p, maxImg = 3) {
-  const T = a - da, O = 25, pieno = p.secondi * Math.min(maxImg, 3), n = Math.max(1, Math.ceil((T - O) / (pieno - O)));
-  let lungo = Math.ceil((T + O * (n - 1)) / n / p.colonne) * p.colonne; if (lungo > pieno) lungo = pieno;
+// Il video diviso in pezzi che si sovrappongono di 20 secondi, fino a quattro fogli e nove minuti per pezzo: i secondi guardati due volte si pagano due volte,
+// e ogni pezzo in piu' ripaga la domanda e il ragionamento. Con pezzi cosi' si trovano gli stessi scambi di prima (1 gennaio 2027)
+export function giri(da, a, p, maxImg = 4) {
+  const T = a - da, O = 20, c = p.quanto ?? p.colonne, fogli = (l) => Math.max(1, Math.ceil((l - 0.5) / p.secondi)), max = Math.min(540, p.secondi * Math.min(maxImg, 4)), pieno = Math.max(c, Math.floor(max / fogli(max) / c) * c * fogli(max)), n = Math.max(1, Math.ceil((T - O) / (pieno - O)));
+  // un pezzo finisce dove finiscono le sue immagini: se ne avanzava qualche riga, uno scambio visto li' finiva "fuori" e si perdeva
+  let lungo = (T + O * (n - 1)) / n; lungo = Math.min(pieno, Math.ceil(lungo / fogli(lungo) / c) * c * fogli(lungo));
   const salto = n > 1 ? (T - lungo) / (n - 1) : 0; return Array.from({ length: n }, (_, i) => { const t = Math.round(da + i * salto); return [t, Math.min(a, t + lungo)]; });
 }
 // Quanto lavoro sara', prima di partire
 export function preventivo({ sorgente, m, scelta }) {
   const sec = m.pezzo.a - m.pezzo.da, area = m.area, pp = sorgente.passoPanoramica(vistaCampo(m)), h = (l) => { const [, , w, y] = sorgente.ritaglio(area); return (l * y) / w; };
-  const tk = (w, y) => Math.ceil(w / 28) * Math.ceil(y / 28), fogli = Math.ceil((sec / pp.secondi) * 1.1), punti = Math.max(1, Math.round(sec / 26)), l = sorgente.misuraFinale(area), tf = 2 * tk(l * 2, h(l) * 4);
-  const c = (id, a, b) => { const k = modello(id).costo; return (a * k[0] + b * k[1]) / 1e6; }, e = PENSA[scelta.sforzo] * (scelta.trova.includes("opus") ? 0.4 : 1);
-  const sconto = scelta.fila && modello(scelta.trova).via.includes("anthropic") ? 0.5 : 1, nc = Math.ceil(fogli / 2), nf = scelta.legge ? Math.ceil(punti / 3) : 0, nd = scelta.dubbi ? Math.ceil(punti * 0.15) : 0;
-  return { punti, chiamate: nc + nf + nd, costo: sconto * c(scelta.trova, fogli * tk(pp.larg * pp.colonne, pp.alt * pp.righe) + nc * 900, nc * (e + 500)) + (!nf ? 0 : c(scelta.legge, punti * tf + nf * 700, nf * (e + 250))) + (nd ? c(scelta.dubbi, nd * 2 * (2 * tf + 700), nd * (e + 200)) : 0), secondi: Math.round(sec * 0.35 + (nc * 40 + nf * 25 + nd * 25) / 2) };
+  const tk = (w, y) => Math.ceil(w / 28) * Math.ceil(y / 28), fogli = Math.ceil((sec / pp.secondi) * 1.05), punti = Math.max(1, Math.round(sec / 26)), l = sorgente.misuraFinale(area), tf = 2 * tk(l * 2, h(l) * 4);
+  const c = (id, a, b) => { const k = modello(id).costo; return (a * k[0] + b * k[1]) / 1e6; }, e = (scelta.trova.includes("opus") ? PENSA_OPUS : PENSA)[scelta.sforzo];
+  const sconto = scelta.fila && modello(scelta.trova).via.includes("anthropic") ? 0.5 : 1, nc = Math.ceil(sec / 500), nf = scelta.legge ? Math.ceil(punti / 3) : 0, nd = scelta.dubbi ? Math.ceil(punti * 0.15) : 0;
+  return { punti, chiamate: nc + nf + nd, costo: sconto * c(scelta.trova, fogli * tk(pp.larg * pp.colonne, pp.alt * pp.righe) + nc * 900, nc * e + punti * 35) + (!nf ? 0 : c(scelta.legge, punti * tf + nf * 700, nf * (e + 250))) + (nd ? c(scelta.dubbi, nd * 2 * (2 * tf + 700), nd * (e + 200)) : 0), secondi: Math.round(sec * 0.35 + (nc * 40 + nf * 25 + nd * 25) / 2) };
 }
