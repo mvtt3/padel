@@ -48,6 +48,13 @@ export const buona = (c) => c.voci.servizio > 0.6 && c.voci.centro > 0.6 && c.vo
 // Una posizione gia' trovata va bene anche per quest'altra immagine? Se il telefono si e' spostato durante la partita le righe non cadono piu' li'
 export const regge = (c, rgb, W, H) => { const { o, v } = mappe(rgb, W, H), x = punteggio(c, o, v, rgb, W, H, true); return x.servizio > 0.6 && x.centro > 0.6 && x.nastro > 0.45 && x.tot > (c.voto ?? 3) * 0.78; };
 // La posizione del telefono in quel momento: di solito una sola, se si e' spostato ce n'e' una per ogni pezzo di video
+// Fin dove puo' stare un giocatore, in percentuale della larghezza: fuori di li' ci sono solo il pubblico e i campi accanto, che confondono chi legge e costano.
+// Col telefono vicino al vetro il campo riempie tutto e non si taglia niente. Serve il campo di ogni video e di ogni posizione del telefono, se no null
+export function lati(camere) {
+  const l = camere.flatMap((c) => (c?.parti ? c.parti.map((p) => p[2]) : [c])); if (!l.length || l.some((c) => !c?.W)) return null; let sx = 100, dx = 0;
+  for (const c of l) for (const [x, y] of [[0.8, 1.5], [0.4, SERV], [0, RETE], [0, LUNGO]]) for (const X of [x, LARGO - x]) { const q = proietta(c, X, y, 0, c.W, c.H); if (!q || !Number.isFinite(q[0])) return null; const p = (100 * q[0]) / c.W; sx = Math.min(sx, p); dx = Math.max(dx, p); }
+  sx = Math.max(0, Math.floor(sx) - 1); dx = Math.min(100, Math.ceil(dx) + 1); return dx - sx >= 40 && dx - sx <= 94 ? [sx, dx] : null;
+}
 export const camAl = (c, t) => c?.parti?.find(([a, b]) => t >= a && t < b)?.[2] || c;
 function cercaCampo(rgb, W, H, { o, v }, fitto, storto = false) {
   // il nastro della rete e' sottile: da vicino si vede, ma basta mancarlo di poco e sembra che non ci sia. Al secondo giro prima lo si cerca ingrossato, poi si lima su quello vero

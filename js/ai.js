@@ -76,7 +76,7 @@ serve = chi batte, lato = lato del campo da cui parte la battuta, visto da chi b
 // Due pezzi vicini dallo stesso lato sono lo stesso punto, o una prima palla sbagliata e la seconda. Se si batte da due lati diversi sono due punti, anche a pochi secondi:
 // chi gioca svelto riparte subito. Se invece e' uno scambio solo letto in due pezzi, se ne accorge l'arbitro dal conto del game
 // Un video gia' montato non ha le pause tra un punto e l'altro: li' uno scambio subito dopo l'altro e' un punto nuovo, non lo stesso
-export const serrato = (punti) => { const g = punti.slice(1).map((p, i) => p.t - punti[i].fine).sort((a, b) => a - b); return g.length >= 5 && g[g.length >> 1] < 3.5; };
+export const serrato = (punti) => { const g = punti.slice(1).map((p, i) => p.t - punti[i].fine).sort((a, b) => a - b); return g.length >= 5 && g[g.length >> 1] < 6; }; // nelle partite intere la pausa di mezzo va da 7 secondi in su, nei montaggi sta sotto 5
 export function ricuci(punti) {
   const r = [], montato = serrato(punti);
   for (const p of punti) { const u = r.at(-1), g = u ? p.t - u.fine : 99, altro = p.lato && u?.lato && p.lato !== u.lato; if (u && (montato ? g <= 1 && !altro && p.serve === u.serve : g <= 1 || (!altro && g <= (p.lato ? 5.5 : 6.5)))) { u.fine = Math.max(u.fine, p.fine); u.serve ||= p.serve; u.lato ||= p.lato; if (p.w) { u.w = p.w; u.wc = p.wc; } } else r.push({ ...p }); }
@@ -400,7 +400,10 @@ export async function analizza({ sorgente, m, lavoro, sample, avanza = () => {},
 }
 
 // Per trovare gli scambi il soffitto non serve: col telefono per terra il campo sta tutto in una fascia bassa
-export const vistaCampo = (m) => (m.ripresa === "terra" && m.area.giu <= 75 ? { ...m.area, su: Math.max(m.area.su, m.area.giu - 43) } : m.area);
+export const vistaCampo = (m) => {
+  const a = m.ripresa === "terra" && m.area.giu <= 75 ? { ...m.area, su: Math.max(m.area.su, m.area.giu - 43) } : m.area, [sx, dx] = m.lati || [0, 100];
+  return sx > a.sx || dx < a.dx ? { ...a, sx: Math.max(a.sx, sx), dx: Math.min(a.dx, dx) } : a;
+};
 // Chi ha la maglia dello stesso colore di un altro
 export const maglieUguali = (l) => l.map((x, i) => !!x && l.some((y, k) => k !== i && y === x));
 // Le tre fasi in una percentuale sola
