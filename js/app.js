@@ -8,7 +8,7 @@ import { buio, applica as applicaTema } from "./tema.js";
 import { aggiorna, conferma as tieniVersione, NUOVA, daRaccontare, raccontate } from "./aggiorna.js";
 import { NOVITA } from "./novita.js";
 import { gesti } from "./gesti.js";
-import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, togli, avvisa, TIPI, mieiAvvisi, avvisiInsieme, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi, domandeDi } from "./dati.js";
+import { S, COLL, arriva, lega, gio, io, partita, scalda, scrive, admin, puoToccare, puoCaricare, capo, car, cambiato, tab, salvaPartita, salvaGiocatore, salvaMio, togli, avvisa, TIPI, mieiAvvisi, avvisiInsieme, daLeggere, passDi, premi, chiavePremio, preso, riscatta, daRiscattare, legaDaCodice, cercaLega, videoDi, nomiDi, NESSUNO, daSolo, spazi, mieTutte, caricaAltrove, mappaDi, decisi, domandeDi, quota } from "./dati.js";
 import { V, J, SVEGLIA, rigiudica, ritira, inFila } from "./motore.js";
 import * as U from "./carica.js";
 import * as L from "./lega.js";
@@ -81,7 +81,7 @@ function cartaNuova() {
 function home() {
   const g = io(), c = car()[g.id], pub = St.pubblicate(S.partite), aperte = mieAperte(), p = passDi(g), r = daRiscattare(g), rec = [...pub].reverse().slice(0, 8);
   const us = Or.prossime()[0], sf = St.sfide(c);
-  const carica = biglietto({ tono: "lime", ic: "film", sopra: pub.length ? "Avete giocato?" : "Si comincia da qui", titolo: "Carica una partita", testo: "I numeri arrivano da soli", va: "carica", tasto: "Scegli i video", tastoIc: "carica", derive: ["palla", "video", "rete", "stella"] });
+  const carica = biglietto({ tono: "lime", ic: "film", sopra: pub.length ? "Avete giocato?" : quota().inizio ? `Hai ${quota().resta} minuti gratis` : "Si comincia da qui", titolo: "Carica una partita", testo: "I numeri arrivano da soli", va: "carica", tasto: "Scegli i video", tastoIc: "carica", derive: ["palla", "video", "rete", "stella"] });
   const amici = biglietto({ tono: "acqua", ic: "gente", sopra: S.giocatori.length === 1 ? "Sei da solo nella lega" : `Siete in ${S.giocatori.length}`, titolo: "Porta gli amici", testo: "Manda il codice nel gruppo", va: "lega", tasto: "Apri la lega", derive: ["gente", "palla", "stella"] });
   const prossima = us ? sezione("Prossima partita", Or.cartaUscita(us, true), "organizza", "Organizza") : scrive() ? `<button class="carta riga" data-f="proponi" style="width:100%"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("calendario")}</i><span class="f1"><b style="font-size:17px">Quando si gioca?</b><br><span class="m">Proponi un giorno, gli altri rispondono qui</span></span>${icona("avanti")}</button>` : "";
   return `<header class="testa"><button class="lega-p" data-f="spazi" aria-label="${e(lega().nome)}, cambia lega">${marchio}<span class="troncata ${lega().nome.length > 11 ? "lungo" : ""}">${e(lega().nome)}</span>${icona("giu", "p")}</button><a class="shop-b" data-gettoni href="#negozio" aria-label="Shop, hai ${g.gettoni || 0} gettoni">${N.moneta(38, "salta-m")}</a>${campana()}<a href="#profilo" aria-label="Il tuo profilo" style="border-radius:50%">${avatar(g)}</a></header><main>
