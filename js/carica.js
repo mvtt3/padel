@@ -12,6 +12,7 @@ import { Unita, mmss, secondi } from "./video.js";
 import { V, J, SVEGLIA, apriFile, tieni, riapri, lavora, riprendi, rigiudica, manca, haVideo, mancano, inFila, tieniClip } from "./motore.js";
 import { S, gio, io, partita, scrive, puoToccare, puoCaricare, admin, lega, quota, conf, salvaPartita, togli, salvaGiocatore, nuovoGiocatore, nuovoOspite, nuovoId, nomiDi, NESSUNO, daSolo, pubblica, tab, videoDi, domandeDi } from "./dati.js";
 import { quotaRiga, foglioPieno, cambiaRegola, nonAdmin } from "./lega.js";
+import { foglioPro } from "./piano.js";
 import { REGOLE } from "./regolamento.js";
 import { Occhio } from "./occhio.js";
 import { impronta, stessoVideo } from "./impronta.js";
@@ -246,7 +247,7 @@ export const cambi = {
   async video(_, el) {
     const f = [...el.files].sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name)); if (!f.length) return;
     const q = quota(), n = C.parti.length + f.length;
-    if (!C.mano && accesa() && q.resta === 0) return app.foglio(foglioPieno());
+    if (!C.mano && accesa() && q.resta === 0) return lega().piano === "gratis" ? app.foglio(foglioPro(true), "notte-f") : app.foglio(foglioPieno());
     if (n + (C.a ? videoDi(partita(C.a)).length : 0) > 3) return app.nota("Al massimo 3 set");
     segnaVideo("apro", { mb: Math.round(f.reduce((n, x) => n + x.size, 0) / 1e6) }); acceso(true); const spengo = () => { if (!J.attivo) acceso(false); };
     C.errore = ""; C.apre = f.length === 1 ? "Apro il video" : `Apro ${f.length} video`; app.disegna();

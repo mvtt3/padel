@@ -1,2 +1,2 @@
 // Cosa c'e' di nuovo: si cambia a ogni aggiornamento importante. id = la data, i punti si leggono in un colpo d'occhio. Deve restare un oggetto JSON
-export const NOVITA = {"id":"2027-01-01-9","titolo":"Clip nuove e il tuo piano","punti":["Clip: tocchi la coppia, con due dita ingrandisci","Il mio piano, nelle impostazioni","Invita un amico col suo nome"]};
+export const NOVITA = {"id":"2027-01-01-10","titolo":"Più veloce","punti":["Le schede cambiano subito, senza freccia","Il mio piano, con tutto in una tabella","Nuova schermata per passare a Pro"]};

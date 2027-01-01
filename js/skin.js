@@ -214,13 +214,27 @@ const dietro = (p, k, id) => (!p?.[k] ? "" : SPECCHIO.has(id) ? `<g transform="t
 export function personaggio(skin, { vista = "intero", classe = "", titolo = "", fermo = false, centro = false, volto = null } = {}) {
   const v = vestito({ skin }), u = "s" + ++conta, d = (k) => v[k] && colora(PER_ID[v[k]], v.tinte[v[k]]);
   // cappelli alti, orecchie e mantelli chiedono un po' di spazio in piu'
-  const alto = [d("capo"), d("testa")].some((x) => x?.alto), largo = !!d("schiena");
+  const alto = [d("capo"), d("testa")].some((x) => x?.alto || x?.f === "corona"), largo = !!d("schiena");
   let box = { intero: d("pala") ? (alto || largo ? "0 28 918 1306" : "46 146 846 1158") : alto || largo ? "0 28 798 1306" : "46 146 722 1158", busto: alto || largo ? "49 40 700 793" : "100 146 600 680", testa: alto ? "119 50 560 560" : v.capo ? "158 156 482 482" : "184 198 430 430" }[vista];
   if (centro && vista === "intero") { box = alto || largo ? "0 28 798 1306" : "38 146 722 1158"; classe += " centro"; }
   const polso = d("polso") ? polsino(d("polso")) : "";
   const corpo = `${dietro(d("schiena"), "die", v.schiena)}<use href="#fg-corpo"/>${d("sotto").sopra ? coppia(scarpa(d("scarpe"))) + sotto(d("sotto")) : sotto(d("sotto")) + coppia(scarpa(d("scarpe")))}${maglia(d("maglia"))}${dietro(d("schiena"), "dav", v.schiena)}${coppia(polso)}${mano}${d("pala") ? impugna(d("pala")) : `<g transform="translate(798 0) scale(-1 1)">${mano}</g>`}`;
   return `<svg class="pg ${classe}" viewBox="${fermo ? "50 28 850 1306" : box}" ${fermo ? 'preserveAspectRatio="xMidYMax meet" ' : ""}style="--p:${d("pelle").c}" ${titolo ? `role="img" aria-label="${titolo}"` : 'aria-hidden="true"'}>${vista === "testa" ? "" : corpo}<g class="testa">${palla(d("testa"), u)}${volto ? volto(d("testa").c, u) : ""}${d("viso") ? capo(d("viso")) : ""}${d("capo") ? capo(d("capo")) : ""}</g></svg>`;
 }
+// La faccia nei tondini: lo stesso disegno fatto una volta sola e tenuto come immagine. In una lista ce ne sono decine, e rifarle ogni volta rallentava il cambio di scheda
+const facce = new Map(); let pezziF = null;
+const conPezzi = (svg) => { // ci mette dentro i pezzi che richiama dalla pagina: un'immagine da sola non li vede
+  pezziF ??= new Map(); const presi = new Set(), cerca = (t) => { for (const [, id] of t.matchAll(/#(fg-[\w-]+)/g)) if (!presi.has(id)) { if (!pezziF.has(id)) { const n = document.getElementById(id); pezziF.set(id, n ? new XMLSerializer().serializeToString(n) : ""); } presi.add(id); cerca(pezziF.get(id)); } }; cerca(svg);
+  return svg.replace(/^<svg [^>]*?viewBox="([^"]+)"[^>]*?style="([^"]*)"[^>]*>/, (_, v, s) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="176" height="176" viewBox="${v}" style="${s}"><defs>${[...presi].map((id) => pezziF.get(id)).join("")}</defs>`);
+};
+export function faccia(skin) {
+  const intera = () => personaggio(skin, { vista: "testa" }); if (typeof document === "undefined" || !document.getElementById?.("figura") || !globalThis.Blob || faccia.no) return intera();
+  const k = JSON.stringify(vestito({ skin })); let x = facce.get(k);
+  if (!x) { if (facce.size > 300) facce.clear(); const im = new Image(); im.src = URL.createObjectURL(new Blob([conPezzi(intera())], { type: "image/svg+xml" })); facce.set(k, x = { im, intera }); }
+  return `<img class="pg" alt="" aria-hidden="true" decoding="sync" src="${x.im.src}">`;
+}
+// Se da qualche parte le immagini cosi' non si possono aprire, si torna al disegno intero
+if (typeof document !== "undefined") document.addEventListener?.("error", (ev) => { const t = ev.target; if (t?.tagName !== "IMG" || !t.src.startsWith("blob:")) return; for (const x of facce.values()) if (x.im.src === t.src) { faccia.no = true; t.outerHTML = x.intera(); return; } }, true);
 export function anteprima(p, tinta) {
   const u = "a" + ++conta, d = colora(p, tinta);
   const c = { testa: ["166 180 466 466", () => palla(d, u)], maglia: ["166 470 466 430", () => maglia(d)], sotto: ["229 730 340 320", () => sotto(d)], scarpe: ["226 1046 220 246", () => scarpa(d)], pala: ["-92 -196 184 262", () => pala(d)], capo: [{ fascia: "150 170 540 200", cappello: "150 150 520 280", visiera: "150 220 500 180", corona: "250 160 300 190" }[d.f], () => capo(d)], viso: [d.f ? "160 370 480 180" : { "v-cerotto": "430 460 150 150", "v-baffi": "240 440 318 174" }[p.id] || "160 340 478 190", () => capo(d)], pelle: ["70 556 658 512", () => `<g style="--p:${d.c}"><use href="#fg-corpo"/>${coppia(mano)}</g>`], polso: ["130 838 92 82", () => polsino(d)], schiena: ["60 520 678 700", () => dietro(d, "die", p.id) + dietro(d, "dav", p.id)] }[p.parte];

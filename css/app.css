@@ -524,9 +524,6 @@ h1,h2,h3{text-wrap:nowrap}.stretto{overflow:hidden;text-overflow:ellipsis;max-wi
 .im-v{justify-self:center;display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muto);font-size:13.5px}
 .ferme *,.ferme *::before,.ferme *::after{animation:none!important;transition:none!important}.ferme .rimb::before,.ferme .girino,.ferme #tira.gira svg{animation:gira .9s linear infinite!important}
 
-/* ---------- la freccia che spunta di lato quando si scorre */
-#lato{position:fixed;z-index:54;top:50%;left:0;opacity:0;pointer-events:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--carta);color:var(--muto);box-shadow:var(--sopra);transition:transform .18s ease-out,opacity .18s ease-out;transform:translate3d(-48px,-50%,0)}#lato .ic{width:22px;height:22px;stroke-width:2.4}#lato.dx .ic{rotate:180deg}#lato.si{background:var(--campo);color:var(--pi)}
-
 /* ---------- l'armadietto di PitchEye (web/src/features/characters/locker.tsx) */
 .arm{--palco:clamp(276px,42dvh,384px);--q:#c9b896;padding-bottom:calc(24px + var(--giu));display:grid;gap:12px;align-content:start}#app:has(>.arm){padding-bottom:0}
 .arm-su{position:sticky;top:0;z-index:10;padding:calc(12px + var(--alto)) 20px 4px;display:grid;gap:12px;background:linear-gradient(var(--bg) 94%,transparent)}.arm-su header{display:flex;align-items:center;gap:8px;min-height:44px}

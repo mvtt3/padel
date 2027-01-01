@@ -1,6 +1,6 @@
 // Mattoni delle schermate: solo testo HTML, sempre con i dati passati da e().
 import { icona } from "./icone.js";
-import { personaggio, pezzo, vestito } from "./skin.js";
+import { personaggio, faccia, pezzo, vestito } from "./skin.js";
 export { icona };
 export const e = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const num = (v, d = 0) => (v == null ? "-" : Number(v).toFixed(d).replace(".", ","));
@@ -9,7 +9,7 @@ export const quandoOra = (ms) => `${quando(ms)}, ${new Intl.DateTimeFormat("it-I
 export const durata = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} secondi` : `${Math.round(s / 60)} minuti`);
 export const dollari = (x) => (x < 0.01 ? "meno di 1 centesimo" : `${x.toFixed(2).replace(".", ",")} $`);
 
-export const avatar = (g, c = "", mvp = false) => g?.nessuno ? "" : `<span class="av ${c} ${mvp ? "mvp" : ""}" style="background:${pezzo(vestito(g).maglia).d.c}">${personaggio(g?.skin, { vista: "testa" })}</span>`;
+export const avatar = (g, c = "", mvp = false) => g?.nessuno ? "" : `<span class="av ${c} ${mvp ? "mvp" : ""}" style="background:${pezzo(vestito(g).maglia).d.c}">${faccia(g?.skin)}</span>`;
 export const bt = (testo, f, c = "", ic = "", extra = "") => `<button class="bt ${c}" data-f="${e(f)}" ${extra}>${ic ? icona(ic) : ""}${testo}</button>`;
 export const barra = (v, m, et = "") => `<div class="barra" role="progressbar" aria-valuenow="${Math.round(v)}" aria-valuemin="0" aria-valuemax="${Math.round(m)}" aria-label="${e(et)}"><i style="width:${m ? Math.min(100, (100 * v) / m) : 0}%"></i></div>`;
 export const scelte = (nome, lista, attuale, c = "") => `<div class="scelte ${c}" role="radiogroup">${lista.map((o) => `<button class="sc ${String(o.id) === String(attuale) ? "on" : ""}" role="radio" aria-checked="${String(o.id) === String(attuale)}" data-f="${nome}:${e(o.id)}">${e(o.nome)}${o.testo ? `<small>${e(o.testo)}</small>` : ""}</button>`).join("")}</div>`;
