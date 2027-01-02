@@ -6,7 +6,9 @@ import { suona } from "./suoni.js";
 const due = (n) => String(n).padStart(2, "0"), iso = (d) => `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`, F = (o) => new Intl.DateTimeFormat("it-IT", o), maiu = (s) => s[0].toUpperCase() + s.slice(1), data = (g) => { const [a, m, d] = g.split("-").map(Number); return new Date(a, m - 1, d); };
 const MESE = F({ month: "long", year: "numeric" }), LUNGO = F({ weekday: "long", day: "numeric", month: "long" });
 let P = null; // il pannello aperto: { campo, tipo, titolo, giorno, h, m, mese }
-const box = () => document.getElementById("ruote") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "ruote" }));
+// Anche qui, come con ogni finestra, la pagina sotto sta ferma
+const crea = () => { const b = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ruote" })); new MutationObserver(() => document.documentElement.classList.toggle("ruote-su", !!b.firstElementChild)).observe(b, { childList: true }); return b; };
+const box = () => document.getElementById("ruote") || crea();
 export const chiudi = () => { if (!P) return false; const c = P.campo; P = null; box().innerHTML = ""; suona("close"); c?.focus?.({ preventScroll: true }); c?.blur?.(); return true; };
 const nomeDi = (c) => c.dataset.titolo || c.getAttribute("aria-label") || c.closest("label")?.querySelector(".lab,span")?.textContent || c.previousElementSibling?.textContent || "";
 

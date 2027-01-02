@@ -19,7 +19,7 @@ export const lega = () => S.tutti.leghe.find((l) => l.id === S.mio.lega) || null
 // Nell'uno contro uno il posto del compagno resta vuoto. Un ospite gioca una partita e non entra in classifica
 export const NESSUNO = St.NESSUNO;
 export const daSolo = () => lega()?.tipo === "solo";
-export const spazi = () => (S.store?.spazi || []).map((x) => (x.tipo === "solo" ? { ...x, nome: "Solo" } : x));
+export const spazi = () => (S.store?.spazi || []).map((x) => (x.tipo === "solo" ? { ...x, nome: "Single player" } : x));
 const altroNome = (id) => { const a = S.altrove?.find((x) => x.nomi[id]); return a && { id, nome: a.nomi[id], altrove: true }; };
 export const gio = (id) => (id === NESSUNO ? { id, nome: "", nessuno: true } : S.tutti.giocatori.find((g) => g.id === id) || altroNome(id) || { id, nome: "Giocatore rimosso" });
 // I nomi di una coppia. Uno contro uno: uno solo
@@ -70,7 +70,7 @@ export const nuovoOspite = (nome) => ({ ...nuovoGiocatore(nome, S.mio.lega), osp
 export const nuovoGiocatore = (nome, l) => ({ id: nuovoId(), nome: nome.trim(), lega: l, creato: Date.now(), gettoni: 0, pezzi: [], skin: {} });
 async function inUnColpo(passi, d) { const m = { ...S.mio, ...d }; await S.store.insieme([...passi, { op: "mio", dati: m }], m); S.mio = m; cambiato(); }
 // Lo spazio di uno solo: stessa app, senza codice da dare in giro e senza classifica
-export async function creaSolo(mioNome) { const c = spazi().find((x) => x.tipo === "solo"); return c ? cambiaSpazio(c) : creaLega("Solo", mioNome, "solo"); }
+export async function creaSolo(mioNome) { const c = spazi().find((x) => x.tipo === "solo"); return c ? cambiaSpazio(c) : creaLega("Single player", mioNome, "solo"); }
 export async function cambiaSpazio(x) { S.altrove = null; await salvaMio({ lega: x.lega, io: x.io }); }
 // Le partite pubblicate negli altri posti, solo per sommare i miei numeri
 export async function caricaAltrove() { if (S.altrove || !S.store.mie || spazi().length < 2) return false; S.altrove = await S.store.mie().catch(() => null); return !!S.altrove?.some((a) => a.partite.length); }

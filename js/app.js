@@ -264,6 +264,7 @@ function foglio(h, c = "") {
   else { if (!v) { ritorno = document.activeElement; suona("open"); } $("sopra").innerHTML = `<div class="velo ${c}" data-f="velo0"><div class="foglio" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`; }
   $("sopra").querySelector(".foglio").focus({ preventScroll: true }); U.attaccaClip(); attaccaMonete(); K.disegnaPigri($("sopra")); stringi($("sopra"));
 }
+new MutationObserver(() => document.documentElement.classList.toggle("sotto-fermo", !!$("sopra").firstElementChild)).observe($("sopra"), { childList: true });
 function chiudi() { if ($("sopra").firstChild) suona("close"); U.chiusoFoglio(); const vola = Ps.chiudendo(); $("sopra").innerHTML = ""; vola?.(); ritorno?.focus?.({ preventScroll: true }); }
 let tn; function nota(t) { $("nota").innerHTML = `<div>${e(t)}</div>`; clearTimeout(tn); tn = setTimeout(() => ($("nota").innerHTML = ""), 3200); }
 // mentre un'analisi va avanti si aggiorna solo quello che cambia, senza ridisegnare sotto le dita
@@ -356,7 +357,7 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
     setTimeout(ok, 10500);
     for (const c of COLL) s.ascolta(c, (d) => {
       if (c === "partite" && J.attivo && !J.prova) d = d.map((m) => (m.id === J.id ? partita(m.id) || m : m));
-      if (c === "leghe") d = d.map((l) => (l.tipo === "solo" && l.nome !== "Solo" ? { ...l, nome: "Solo" } : l)); // i primi si chiamavano "Da solo"
+      if (c === "leghe") d = d.map((l) => (l.tipo === "solo" && l.nome !== "Single player" ? { ...l, nome: "Single player" } : l)); // i primi si chiamavano "Da solo"
       arriva(c, d); S.lento = false;
       if (c === "avvisi" && S.arrivati.avvisi) { const n = mieiAvvisi()[0]; if (n && n.quando > vistiAl) { vistiAl = n.quando; if (n.da !== S.mio.io) nota(n.testi?.[S.mio.io] || n.titolo); } }
       if (!S.arrivati[c]) { S.arrivati[c] = true; if (++pronte === COLL.length) ok(); } else if (!fermo()) disegna();

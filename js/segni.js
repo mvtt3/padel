@@ -1,4 +1,4 @@
-// I due simboli che dicono di cosa si parla: Solo e' una figurina verde acqua, Lega sono due figurine viola, uguali e affiancate. Mai una sopra l'altra.
+// I due simboli che dicono di cosa si parla: Single player e' una figurina verde acqua, Lega sono due figurine viola, uguali e affiancate. Mai una sopra l'altra.
 // Sempre gli stessi, ovunque: chi li ha visti una volta capisce senza leggere.
 const figura = (x, r, l, su, giu) => `<circle cx="${x}" cy="${su}" r="${r}"/><path d="M${x - l} ${giu - 1.6}V${giu - l * 0.35}A${l} ${l} 0 0 1 ${x + l} ${giu - l * 0.35}V${giu - 1.6}A1.600 1.600 0 0 1 ${x + l - 1.6} ${giu}H${x - l + 1.6}A1.600 1.600 0 0 1 ${x - l} ${giu - 1.6}Z"/>`;
 const FIGURE = { solo: figura(16, 5.4, 7.6, 9.6, 26.5), lega: figura(9.3, 4.2, 5.8, 11.2, 24.6) + figura(22.7, 4.2, 5.8, 11.2, 24.6) };

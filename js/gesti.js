@@ -8,6 +8,8 @@ const FERMI = "input,textarea,select,video,canvas,[role=slider],[data-fermo],.ca
 export const LATO = { lungo: (w) => Math.max(52, Math.min(84, w * 0.16)), dritto: 2, colpo: 30, svelto: 0.28, tempo: 900 };
 export const deciso = ({ dx, dy, ms, via = false }, w) => { const a = Math.abs(dx); return a >= Math.abs(dy) * LATO.dritto && ms <= LATO.tempo && (a >= LATO.lungo(w) || (via && a >= LATO.colpo && a / Math.max(1, ms) >= LATO.svelto)); };
 function occupato(el) { for (let p = el; p && p !== document.body; p = p.parentElement) { if (p.matches?.(FERMI) || (p.scrollWidth > p.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(p).overflowX))) return true; } return false; }
+// Con una finestra aperta il dito muove solo quello che sta dentro la finestra, mai la pagina sotto
+const scorre = (el, giu) => { for (let p = el; p && p !== document.body; p = p.parentElement) { if (p.matches?.("input,textarea,select")) return true; const s = getComputedStyle(p); if (giu ? p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(s.overflowY) : p.scrollWidth > p.clientWidth + 1 && /auto|scroll/.test(s.overflowX)) return true; if (p.classList?.contains("velo")) break; } return false; };
 // Tirare giu' e' uguale a PitchEye: la pagina scende con il dito, la pallina spunta dall'alto e gira, si ferma a 60 mentre carica e torna su. Niente scritte
 const TIRA = { max: 128, basta: 74, fermo: 60, molla: "cubic-bezier(.2,.9,.3,1.12)" };
 export const quantoGiu = (dy) => TIRA.max * (1 - Math.exp(-Math.max(0, dy) / 210));
@@ -32,6 +34,7 @@ export function gesti({ vicina, tira, aggiorna, chiudi }) {
   document.addEventListener("touchmove", (e) => {
     if (!g || e.touches.length !== 1) return;
     const t = e.touches[0]; g.dx = t.clientX - g.x; g.dy = t.clientY - g.y;
+    if (e.cancelable && document.querySelector(".velo") && !scorre(g.el, Math.abs(g.dy) >= Math.abs(g.dx))) e.preventDefault();
     if (g.modo === null) {
       const ax = Math.abs(g.dx), ay = Math.abs(g.dy); if (ax < 12 && ay < 12) return;
       if (g.foglio) g.modo = g.dy > ay * 0.9 && ay > ax * 1.5 && g.foglio.scrollTop <= 0 && !g.el.closest(FERMI) ? "foglio" : "no";
