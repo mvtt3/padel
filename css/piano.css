@@ -36,3 +36,5 @@
 @media(max-height:660px){.pro-e{min-height:166px;padding-block:14px}.pro-x b{font-size:76px;margin-top:6px}.pro-p{width:150px}.pro-c{padding:8px 14px 12px;gap:6px}.pro-c .pn-t>div>*{min-height:38px}.pro-c .pn-t .ts>b{min-height:42px}}
 /* invito con il nome, e il bottone accanto a chi non e' ancora entrato */
 .chi-lui{text-align:center;justify-items:center}.chi-lui>svg,.chi-lui>.pg{width:170px;margin:0 auto}#app .chi-lui h2{font-size:30px}.invita{display:inline-flex;align-items:center;gap:5px}
+/* la partita da solo che arriva con la Lega Pro: un regalo, si tocca e porta nello spazio da solo */
+button.pn-r{font:inherit;border:0;cursor:pointer}.pn-dono{min-height:64px}#app .pn-t+.im-r{padding-inline:6px;margin-top:6px}

@@ -27,8 +27,9 @@ function chi(m) {
 // Un set amatoriale con le pause sta in 45 minuti: un video piu' lungo costa di piu' e vale per due o per tre
 // I piani si contano in minuti di video al mese, cosi' un video intero e un set alla volta valgono uguale.
 // La prima partita la offriamo noi, poi un set al mese. prima = minuti gia' caricati nei mesi passati. Una partita sono 90 minuti
-export const PIANO = { inizio: 135, gratis: 45, pro: 720, proSolo: 360 }, PARTITA = 90;
-export const limite = (piano, tipo, conf, prima) => { const c = { ...PIANO, ...conf }; return piano === "prova" ? Infinity : piano === "pro" ? (tipo === "solo" ? c.proSolo : c.pro) : prima < c.inizio ? Math.max(c.inizio - prima, c.gratis) : c.gratis; };
+export const PIANO = { inizio: 135, gratis: 45, pro: 720, proSolo: 360, omaggio: 90 }, PARTITA = 90;
+// omaggio = chi sta in una Lega Pro, nel suo spazio da solo, ha una partita intera al mese al posto del set. Con Solo Pro si sommano
+export const limite = (piano, tipo, conf, prima, omaggio) => { const c = { ...PIANO, ...conf }, o = omaggio && tipo === "solo" ? c.omaggio : 0; return piano === "prova" ? Infinity : piano === "pro" ? (tipo === "solo" ? c.proSolo + o : c.pro) : Math.max(c.inizio - prima, c.gratis, o); };
 export const minutiDi = (v) => Math.max(1, Math.round((v?.durata || 0) / 60));
 const BASE = (m) => `Partita di padel amatoriale ripresa da un telefono ${m.ripresa === "terra" ? "appoggiato per terra dietro il vetro di fondo" : "fissato sul vetro di fondo"}.
 ${chi(m)}

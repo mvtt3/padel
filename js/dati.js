@@ -103,10 +103,15 @@ export async function eliminaLega(l) { const via = () => (S.mio.lega === l.id ? 
 export const videoDi = (m) => (Array.isArray(m.video) ? m.video : m.video ? [m.video] : []);
 export const PIANI = { gratis: "Gratis", pro: "Lega Pro", prova: "Prova senza limiti" };
 export const inizioMese = (ms = Date.now()) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+// La partita in omaggio: chi sta in una Lega Pro ne ha una al mese anche nel suo spazio da solo. Il piano degli altri posti lo dice il server: finche' non lo dice, l'omaggio non e' ancora acceso
+export const omaggioAcceso = () => spazi().some((x) => x.piano);
+export const legaDelDono = (l = lega()) => (l?.tipo === "solo" && l.piano !== "prova" ? spazi().find((x) => x.tipo !== "solo" && x.piano === "pro") || null : null);
 export function quota(l = lega()) {
   const da = inizioMese(), set = S.tutti.partite.filter((m) => m.lega === l?.id).flatMap(videoDi).filter((v) => v.quando), conta = (q) => set.filter(q).reduce((n, v) => n + minutiDi(v), 0);
-  const usati = conta((v) => v.quando >= da), prima = conta((v) => v.quando < da), lim = limiteDi(l?.piano, l?.tipo, conf(), prima);
-  return { usati, limite: lim, piena: usati >= lim, resta: Math.max(0, lim - usati), inizio: l?.piano === "gratis" && prima < conf().inizio };
+  const usati = conta((v) => v.quando >= da), prima = conta((v) => v.quando < da), dono = legaDelDono(l), lim = limiteDi(l?.piano, l?.tipo, conf(), prima, !!dono);
+  // I minuti di partenza contano finche' sono piu' dell'omaggio
+  const regalo = !!dono && (l.piano === "pro" || conf().inizio - prima < conf().omaggio);
+  return { usati, limite: lim, piena: usati >= lim, resta: Math.max(0, lim - usati), inizio: l?.piano === "gratis" && prima < conf().inizio && !regalo, dono: regalo ? dono : null };
 }
 
 // ---------- avvisi ----------

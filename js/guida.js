@@ -1,12 +1,13 @@
 // Come funzionano i numeri, la privacy e i termini. Scritte in parole semplici, una riga alla volta.
 import * as St from "./stat.js";
-import { car, io, conf } from "./dati.js";
+import { car, io, conf, omaggioAcceso } from "./dati.js";
+import { PARTITA } from "./ai.js";
 import { icona, intesta, barra, bt } from "./ui.js";
 import { minuti } from "./guida-numeri.js";
 let app; export const collega = (a) => { app = a; };
-const POSTA = "pitcheyeinfo@gmail.com", AGG = "30 dicembre 2026", scrivi = `<a href="mailto:${POSTA}" style="color:var(--campo2);font-weight:700">${POSTA}</a>`;
+const POSTA = "pitcheyeinfo@gmail.com", AGG = "30 dicembre 2026", AGG_T = "2 gennaio 2027", scrivi = `<a href="mailto:${POSTA}" style="color:var(--campo2);font-weight:700">${POSTA}</a>`;
 const voce = (t, righe, aperta) => `<details class="regola" ${aperta ? "open" : ""}><summary><span>${t}</span>${icona("giu")}</summary>${righe.map((x) => (Array.isArray(x) ? `<ul>${x.map((y) => `<li>${y}</li>`).join("")}</ul>` : `<p>${x}</p>`)).join("")}</details>`;
-const altre = (qui) => `<div class="pila" style="gap:10px">${[["guida", "grafico", "Come funzionano i numeri"], ["privacy", "scudo", "Privacy"], ["termini", "libro", "Termini"]].filter(([k]) => k !== qui).map(([k, i, t]) => `<a class="carta riga porta" href="#${k}"><i class="bollo">${icona(i)}</i><span class="f1"><b>${t}</b></span>${icona("avanti", "p")}</a>`).join("")}</div>`;
+const altre = (qui) => `<div class="pila" style="gap:10px">${[["guida", "grafico", "Come funzionano i numeri"], ["piani", "corona", "Regole dei piani"], ["privacy", "scudo", "Privacy"], ["termini", "libro", "Termini"]].filter(([k]) => k !== qui).map(([k, i, t]) => `<a class="carta riga porta" href="#${k}"><i class="bollo">${icona(i)}</i><span class="f1"><b>${t}</b></span>${icona("avanti", "p")}</a>`).join("")}</div>`;
 
 export function guida() {
   const c = car()[io()?.id], t = c?.partite.length ? c.tot : null, l = t ? St.voci(t) : St.VOCI.map((x) => ({ ...x, v: null }));
@@ -29,13 +30,25 @@ export function privacy() {
   ${voce("Per quanto tempo", ["Finché non li cancelli.", ["Una partita si elimina dai suoi pulsanti in alto.", "Una lega si elimina da Gestisci la lega: spariscono partite e giocatori, per tutti.", `Per cancellare tutto quello che ti riguarda scrivi a ${scrivi}: lo facciamo entro 30 giorni.`]])}
   ${voce("I tuoi diritti", ["Puoi chiedere di vedere i dati, correggerli, averne una copia, cancellarli, limitarne l'uso o ritirare un consenso. Se pensi che qualcosa non vada puoi rivolgerti al Garante per la protezione dei dati personali."])}</div>${altre("privacy")}</main>`;
 }
+// Le regole dei piani: cosa vale, per chi e quando finisce. I numeri sono quelli del gestionale
+export function piani() {
+  const c = conf(), euro = (n) => `${String(n).replace(".", ",")} €`, n = (x) => Math.round(x / PARTITA), om = n(c.omaggio), una = om === 1 ? "1 partita intera" : `${om} partite intere`;
+  return intesta("Regole dei piani", "piano") + `<main class="guida"><p class="m">Aggiornate il ${AGG_T}</p><p>Cosa vale, per chi, e cosa succede quando finisce.</p><div class="carta" style="padding-block:4px">
+  ${voce("Gratis", [[`All'inizio hai ${c.inizio} minuti di video. Te li diamo una volta sola e li usi quando vuoi.`, `Poi hai ${c.gratis} minuti ogni mese, circa un set.`, "Statistiche, mappe, grafici e consigli sono aperti a tutti."]], true)}
+  ${voce(`Solo Pro, ${euro(c.prezzoSolo ?? 9.99)} al mese`, ["È per te, quando giochi fuori dal gruppo.", [`Hai ${n(c.proSolo)} partite intere al mese nel tuo spazio da solo.`, "Lo prendi tu e vale solo per te.", "Non aggiunge partite alle tue leghe."]])}
+  ${voce(`Lega Pro, ${euro(c.prezzo ?? 19.99)} al mese`, ["È per il gruppo con cui giochi.", [`La lega ha ${n(c.pro)} partite intere al mese.`, "Paga uno solo, l'admin, e vale per tutti.", "Vale per una lega sola. Se sei in due leghe, ognuna ha la sua.", "Le partite che giochi da solo non tolgono niente al gruppo.", "Nella lega i video li carica l'admin."]])}
+  ${voce("La partita in omaggio", [...(omaggioAcceso() ? [] : ["<b>In arrivo.</b> La accendiamo tra poco."]), `Chi gioca in una Lega Pro ha ${una} al mese anche da solo, al posto del set.`, ["Ce l'hanno tutti quelli che sono nella lega con il loro nome, non solo chi paga.", "Si usa nello spazio da solo. Tocca il nome della lega in alto e scegli Gioca da solo.", "È la stessa anche se sei in più leghe Pro.", "Se non la usi non passa al mese dopo.", `Finita quella, con Solo Pro ne hai altre ${n(c.proSolo)}.`, "Se la lega torna gratis, da solo torni al set."]])}
+  ${voce("Quando i minuti finiscono", [["Tornano il primo del mese.", "Intanto puoi segnare tu i punti guardando il video. È sempre gratis.", "Partite e statistiche già fatte restano tutte."]])}
+  ${voce("Come si contano", [[`Una partita intera sono ${PARTITA} minuti di video, un set circa ${PARTITA / 2}.`, "Conta quanto dura il video: se è più corto usi meno minuti.", "Vale il giorno in cui lo carichi."]])}
+  ${voce("Pagare e disdire", ["Per ora nell'app non si paga niente.", ["Quando si pagherà, vedrai il prezzo nello store prima di confermare.", "Solo Pro e Lega Pro si rinnovano ogni mese e si disdicono quando vuoi dallo store.", "Il Pass è un'altra cosa: dà premi al tuo personaggio, non minuti di video."]])}</div>${altre("piani")}</main>`;
+}
 export function termini() {
   const c = conf();
-  return intesta("Termini", "profilo") + `<main class="guida"><p class="m">Aggiornati il ${AGG}</p><p>Usando PitchEye Padel accetti queste regole. Sono poche e scritte semplici.</p><div class="carta" style="padding-block:4px">
+  return intesta("Termini", "profilo") + `<main class="guida"><p class="m">Aggiornati il ${AGG_T}</p><p>Usando PitchEye Padel accetti queste regole. Sono poche e scritte semplici.</p><div class="carta" style="padding-block:4px">
   ${voce("Cos'è", ["Un'app per ricavare punteggio, statistiche e mappe dal video di una partita di padel. La pubblica Matteo Pepe per il Team PitchEye. È in sviluppo: può cambiare e può fermarsi per manutenzione."], true)}
   ${voce("Chi può usarla", [["Serve avere almeno 14 anni.", "Il tuo accesso vive sul telefono: da Impostazioni lo puoi portare su un altro.", "Il codice della tua lega fa entrare chi lo riceve."]])}
   ${voce("L'analisi del video", ["I numeri li calcola un'intelligenza artificiale e possono contenere errori. Per questo prima di pubblicare controlli tu.", ["C'è un limite di minuti al mese.", "Se il video si vede male te lo diciamo prima di iniziare.", "I numeri servono per divertirsi, non come risultato ufficiale."]])}
-  ${voce("Abbonamenti e gettoni", ["Per ora non si paga niente dentro l'app. Quando arriveranno, prezzi e disdetta li vedrai nello store prima di confermare.", ["Gettoni e pezzi sono oggetti del gioco: non sono soldi e non si cambiano in denaro.", "Sotto i 18 anni per comprare serve il permesso di un genitore."]])}
+  ${voce("Abbonamenti e gettoni", ["Per ora non si paga niente dentro l'app. Quando arriveranno, prezzi e disdetta li vedrai nello store prima di confermare.", ["Solo Pro vale per una persona, nel suo spazio da solo. Lega Pro vale per una lega sola, quella scelta quando si attiva, e per tutti i suoi giocatori.", "Con la Lega Pro ogni giocatore ha in omaggio una partita al mese nel suo spazio da solo, finché la lega resta Pro. Quella non usata non passa al mese dopo.", "I dettagli sono in Regole dei piani.", "Gettoni e pezzi sono oggetti del gioco: non sono soldi e non si cambiano in denaro.", "Sotto i 18 anni per comprare serve il permesso di un genitore."]])}
   ${voce("Quello che carichi", [["I tuoi video restano tuoi.", "Carica solo video in cui chi si vede è d'accordo.", "Niente nomi offensivi e niente leghe usate per infastidire qualcuno."]])}
   ${voce("Responsabilità", ["L'app è offerta così com'è. Facciamo del nostro meglio per tenerla attiva e non perdere dati, ma non possiamo prometterlo, nei limiti consentiti dalla legge. Di quello che succede in campo rispondono i giocatori."])}
   ${voce("Modifiche e legge", [`Possiamo aggiornare questi termini: la data in alto dice a quando risalgono. Vale la legge italiana. Per domande scrivi a ${scrivi}.`])}</div>${altre("termini")}</main>`;

@@ -196,11 +196,11 @@ function regole() {
 }
 
 // ---------- cornice ----------
-const VISTE = { mese: () => { setTimeout(() => { history.replaceState(null, "", "#home"); Me.apri(); }, 0); return home(); }, home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, piano: Pi.piano, privacy: Gu.privacy, termini: Gu.termini, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra, precisi: Cl.precisi };
+const VISTE = { mese: () => { setTimeout(() => { history.replaceState(null, "", "#home"); Me.apri(); }, 0); return home(); }, home, partite, progressi: Pr.progressi, numeri: Pr.numeriMiei, grafici: Gr.grafici, grafico: Gr.grafico, consigli: Gr.consigli, guida: Gu.guida, impostazioni: Im.impostazioni, piano: Pi.piano, privacy: Gu.privacy, termini: Gu.termini, piani: Gu.piani, classifica: classificaVista, profilo, armadietto: Ar.armadietto, stagione: Ps.stagione, organizza: Or.organizza, lega: L.legaVista, regole, carica: U.carica, partita: partitaVista, analisi: U.analisi, domande: U.domande, mano: manoVista, registra: Rg.registra, precisi: Cl.precisi };
 function manoVista(id) { const m = partita(id); return m && intesta("Segna i punti", `partita-${id}`, bt("Fatto", `vaiDomande:${id}`, "s v")) + `<main>${M.vista(`partita:${id}`, U.chiedivideo(id, "Apri il video"))}</main>`; }
 const NAVI = [["home", "Home", "casa"], ["partite", "Partite", "lista"], ["carica", "Carica", "piu"], ["classifica", "Classifica", "coppa"], ["profilo", "Profilo", "tu"]], NAV_SOLO = NAVI.map((x) => (x[0] === "classifica" ? ["progressi", "Progressi", "grafico"] : x));
 const nav = () => (daSolo() ? NAV_SOLO : NAVI);
-const SOTTO = { impostazioni: "profilo", piano: "profilo", guida: "profilo", privacy: "profilo", termini: "profilo", partita: "partite", analisi: "partite", domande: "partite", mano: "partite", armadietto: "profilo", stagione: "home", organizza: "home", regole: "home", lega: "home" };
+const SOTTO = { impostazioni: "profilo", piano: "profilo", guida: "profilo", privacy: "profilo", termini: "profilo", piani: "profilo", partita: "partite", analisi: "partite", domande: "partite", mano: "partite", armadietto: "profilo", stagione: "home", organizza: "home", regole: "home", lega: "home" };
 let ultima = "", cercata = "";
 function menu(att) {
   const b = $("menu"); if (att == null) return void (b.innerHTML = "");
@@ -369,7 +369,7 @@ const fermo = () => ["carica", "domande", "mano", "registra", "precisi"].include
       if (gruppo) { const b = [...document.querySelectorAll(`#app [data-f^="${gruppo}"]`)], k = b.findIndex((x) => x.classList.contains("on") || x.getAttribute("aria-pressed") === "true" || x.getAttribute("aria-selected") === "true"), y = b[k + verso]; if (y) return () => y.click(); if (verso < 0) return () => history.back(); return null; }
       const giro = nav().map(([k]) => k).filter((k) => k !== "carica"), k = giro.indexOf(dove());
       if (k >= 0) return giro[k + verso] ? () => vai(giro[k + verso]) : null;
-      return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "numeri", "impostazioni", "piano"].includes(v) ? () => history.back() : null;
+      return verso < 0 && ["profilo", "progressi", "armadietto", "organizza", "lega", "regole", "negozio", "guida", "privacy", "termini", "piani", "numeri", "impostazioni", "piano"].includes(v) ? () => history.back() : null;
     },
     tira: () => !["carica", "mano", "domande", "registra", "precisi"].includes(dove().split("-")[0]) && !dove().startsWith("gestionale-verifica"),
     async aggiorna() { try { await S.store.rinfresca?.(); disegna(); } catch (x) { nota(x?.message || "Non riesco ad aggiornare, riprova"); } await cerca(true); },

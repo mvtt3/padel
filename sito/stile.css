@@ -743,3 +743,4 @@ a.gioca{color:inherit;text-decoration:none}.disco svg{width:34px;height:34px}.bo
 .gioc strong{font-size:22px;letter-spacing:-.04em}@media(min-width:900px){.gioc strong{font-size:24px}}
 .punti i{background:#b9d314}.punti i:last-child{background:#5b8cff}
 .skin{--tinta:#d6ea4e}
+.gettoni a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--inchiostro);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}

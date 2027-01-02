@@ -4,12 +4,12 @@ import { deriva } from "./scena.js";
 import * as St from "./stat.js";
 import { PARTITA } from "./ai.js";
 import { personaggio } from "./skin.js";
-import { S, lega, io, gio, admin, scrive, car, creaLega, creaSolo, cambiaSpazio, spazi, daSolo, cercaLega, liberi, entra, esci, eliminaLega, nuovoGiocatore, codiceNuovo as unCodice, salvaLega, salvaGiocatore, togli, quota, conf, PIANI, avvisa, cambiato, partita, salvaPartita, tab } from "./dati.js";
+import { S, lega, io, gio, admin, scrive, car, creaLega, creaSolo, cambiaSpazio, spazi, daSolo, cercaLega, liberi, entra, esci, eliminaLega, nuovoGiocatore, codiceNuovo as unCodice, salvaLega, salvaGiocatore, togli, quota, conf, PIANI, avvisa, cambiato, partita, salvaPartita, tab, omaggioAcceso } from "./dati.js";
 import { visto } from "./stat.js";
 import { e, bt, scelte, icona, intesta, avatar, barra, marchio, campo } from "./ui.js";
 
 import { conServer, casa } from "./store.js";
-import { regalo } from "./piano.js";
+import { regalo, omaggio } from "./piano.js";
 import { copertina } from "./copertina.js";
 import { attivi, legati, bottoni as bottoniAccesso, NOMI } from "./accesso.js";
 import { condividi, tocco, daSchermata, iphone, android } from "./telefono.js";
@@ -138,6 +138,11 @@ export const azioni = {
   async faiAdmin(id) { const l = lega(), a = l.admin.includes(id) ? l.admin.filter((x) => x !== id) : [...l.admin, id]; await salvaLega({ ...l, admin: a }); if (a.includes(id)) await avvisa({ tipo: "lega", titolo: l.nome, testo: "Ora sei admin della lega", per: [id], va: "lega" }); app.chiudi(); app.disegna(); },
   async scollega(id) { await salvaGiocatore({ ...gio(id), uid: null }); app.chiudi(); app.disegna(); },
   async togliGio(id) { await togli("giocatori", id); app.chiudi(); app.disegna(); },
-  async proSi() { await salvaLega({ ...lega(), piano: "pro" }); app.chiudi(); app.disegna(); app.nota(daSolo() ? "Solo Pro attivo" : "Lega Pro attiva"); },
+  async proSi() {
+    await salvaLega({ ...lega(), piano: "pro" }); app.chiudi(); app.disegna(); app.nota(daSolo() ? "Solo Pro attivo" : "Lega Pro attiva");
+    // La lega lo deve sapere, soprattutto dell'omaggio. Una volta al giorno al massimo, se qualcuno prova e riprova
+    const k = `padel-pro-${lega().id}`; if (daSolo() || S.giocatori.filter((g) => g.uid).length < 2 || Date.now() - Number(ricorda(k) || 0) < 864e5) return; segna(k, String(Date.now()));
+    await avvisa({ tipo: "lega", titolo: `${lega().nome} adesso è Pro`, testo: `${Math.round(conf().pro / PARTITA)} partite al mese per tutti${omaggioAcceso() ? `, più ${omaggio().t} da solo in omaggio per te` : ""}`, tranne: S.mio.io, va: "piano" });
+  },
 };
 export const invio = { codice: "entraCodiceSi", "mio-nome": "seiNuovo", "g-nuovo": "aggiungiGioSi", "s-tu": "creaSoloSi", "l-tu": "creaLegaSi" };
