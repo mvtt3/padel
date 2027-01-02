@@ -10,6 +10,7 @@ import { e, bt, scelte, icona, intesta, avatar, barra, marchio, campo } from "./
 
 import { conServer, casa } from "./store.js";
 import { regalo } from "./piano.js";
+import { copertina } from "./copertina.js";
 import { attivi, legati, bottoni as bottoniAccesso, NOMI } from "./accesso.js";
 import { condividi, tocco, daSchermata, iphone, android } from "./telefono.js";
 const CASA = conServer ? casa : "https://claude.ai/artifact/1ximcnNbLVYtwb53C4TN7P";
@@ -41,7 +42,7 @@ const via = (ic, t, s, f, pri = "") => `<button class="via ${pri}" data-f="${f}"
 let oltre = false; // ha scelto di andare avanti senza account
 export function benvenuto() {
   const conti = scrive() && attivi().length > 0, prima = conti && !legati().length && !oltre;
-  return `<div class="ben"><div class="alto">${campo()}<div class="testo"><span class="marchio">${marchio}PitchEye Padel</span><h1>Tu giochi,<br>i numeri arrivano</h1><p>Registri il set, carichi il video e trovi punteggio, statistiche e mappe del campo.</p></div><div class="duo">${personaggio({ maglia: "m-verde", capo: "k-fascia" })}${personaggio({ testa: "t-arancio", maglia: "m-nera", capo: "k-cappello" })}</div></div>
+  return `<div class="ben"><div class="alto cop-a"><div class="testo"><span class="cop-m">${marchio}</span><h1>PitchEye <em>Padel</em></h1><p>Tu giochi, i numeri arrivano</p></div>${copertina()}</div>
   <div class="basso">${scrive() ? regalo("Una partita e mezza") : ""}${prima ? `${bottoniAccesso()}` : scrive() ? `${legati().length ? `<p class="m centro">Sei dentro. Adesso scegli come giochi</p>` : ""}${via("piu", "Crea la tua lega", "Il gruppo con cui giochi", "creaLega", "pri")}${via("chiave", "Entra con il codice", "Te lo dà chi è già dentro", "entraCodice")}${via("tu", "Gioca da solo", "Solo le tue statistiche", "creaSolo")}` : `<p>Per entrare serve un invito. Chiedilo a chi ti ha mandato il link.</p>`}${sulTelefono() ? `<button class="bt largo" data-f="installa">${icona("telefono")}Metti l'app sul telefono</button>` : ""}${prima ? `<button class="ben-gia" data-f="senzaAccount">Continua senza account</button>` : conServer && scrive() && !legati().length ? `<button class="ben-gia" data-f="${conti ? "conAccount" : "giaDentro"}">${conti ? "Hai già un account?" : "Eri già dentro?"}</button>` : ""}</div></div>`;
 }
 // Le partite che trova chi prende questo nome
