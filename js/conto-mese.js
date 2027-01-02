@@ -46,10 +46,10 @@ export function riepilogo(c, { anno, mese: m }, mappaDi = null) {
 }
 // Perche' una voce dell'overall e' cambiata
 export function perche(id, w) {
-  const nel = mese(w.mese), n = w.n, p = w.nPrima, dice = (nome, a, b) => (b == null ? "Nessun dato questo mese" : a == null ? `${nome} ${b}% a ${nel}` : a === b ? `${nome} ${b}%, come il mese prima` : `${nome} dal ${a}% al ${b}%`);
+  const nel = mese(w.mese), n = w.n, p = w.nPrima, dice = (nome, a, b) => (b == null ? "Nessun dato questo mese" : a == null ? `${nome} ${b}% a ${nel}` : a === b ? `${nome} ${b}%, come il mese precedente` : `${nome} dal ${a}% al ${b}%`);
   if (id === "vincere") return dice("Vittorie", perc(w.scorseVinte, w.scorse), perc(w.vinte, w.partite.length));
   if (id === "punti") return dice("Punti vinti", p?.punti, n?.punti);
-  if (id === "servizio") return dice("Quando batti tu", p && perc(...p.miei), n && perc(...n.miei));
+  if (id === "servizio") return dice("Punti al servizio", p && perc(...p.miei), n && perc(...n.miei));
   if (id === "risposta") return dice("Punti in risposta", p?.risposta, n?.risposta);
   return n && n.chiusi[0] + n.chiusi[1] ? `${n.chiusi[0]} vincenti e ${n.chiusi[1]} errori a ${nel}` : "Nessun dato questo mese";
 }

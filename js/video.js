@@ -3,6 +3,8 @@ import { Lettore } from "./lettore.js";
 const MAX_PIXEL = 1.15e6; // per i finali
 const LATO = 2576, TESSERE = 4784; // l'immagine piu' grande che Claude guarda senza rimpicciolirla: lato in pixel e quadratini da 28
 export const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+// Per chi legge: oltre l'ora si scrivono le ore
+export const orario = (s) => (s < 3600 ? mmss(s) : `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 export const secondi = (t) => String(t).trim().split(":").reduce((n, x) => n * 60 + Number(x), 0);
 
 const aspetta = (el, ev, ms, msg) => new Promise((ok, no) => {
@@ -23,7 +25,7 @@ async function stesse(s, l) {
   }
   return true;
 }
-const GUASTO = "Il browser non riesce ad aprire questo video. Se viene da un iPhone, in Impostazioni, Fotocamera, Formati scegli Più compatibile, oppure prova da un altro browser.";
+const GUASTO = "Formato del video non supportato da questo browser. Su iPhone attiva Impostazioni, Fotocamera, Formati, Più compatibile, oppure usa un altro browser.";
 export class Sorgente {
   // gemello = lo stesso video gia' aperto da un'altra parte: il lettore c'e' gia' e si sa se va bene. Il video del browser allora si accende solo se serve: sul telefono pesa
   static async apri(file, gemello) {
@@ -64,7 +66,7 @@ export class Sorgente {
   // Fino a che punto ci si accontenta del fotogramma intero piu' vicino: i telefoni ne mettono uno al secondo
   get largo() { const p = this.lettore?.passo ?? 9; return p <= 1.05 ? 0.55 : 0.2; }
   async vaiVideo(t) {
-    const x = Math.max(0, Math.min(this.durata - 0.05, t)), msg = `Il video si è bloccato al minuto ${mmss(x)}`; if (this.solo) throw new Error(msg); if (!this.el) await this.accendi(); const v = this.el; if (!v) throw new Error(msg);
+    const x = Math.max(0, Math.min(this.durata - 0.05, t)), msg = `Lettura del video interrotta al minuto ${mmss(x)}`; if (this.solo) throw new Error(msg); if (!this.el) await this.accendi(); const v = this.el; if (!v) throw new Error(msg);
     if (Math.abs(v.currentTime - x) < 0.004 && v.readyState >= 2) return;
     // certi iPhone non preparano le immagini finche' il video non parte: se tarda gli si da' una spinta
     const p = aspetta(v, "seeked", 20000, msg), spinta = setTimeout(() => v.play().then(() => v.pause(), () => {}), 2500);

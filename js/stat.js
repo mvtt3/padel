@@ -115,9 +115,9 @@ const SCALA = {
 const inScala = (v, s) => { if (v <= s[0][0]) return s[0][1]; for (let i = 1; i < s.length; i++) if (v <= s[i][0]) { const [x0, y0] = s[i - 1], [x1, y1] = s[i]; return Math.round(y0 + ((v - x0) / (x1 - x0)) * (y1 - y0)); } return 99; };
 const prudente = (a, b, base, peso) => (100 * (a + base * peso)) / (b + peso);
 export const VOCI = [
-  { id: "vincere", nome: "Vittorie", dice: "Quante partite vinci" }, { id: "punti", nome: "Punti", dice: "Quanti punti vince la tua coppia" },
-  { id: "servizio", nome: "Servizio", dice: "I punti vinti quando batti tu" }, { id: "risposta", nome: "Risposta", dice: "I punti vinti quando battono gli altri" },
-  { id: "chiusura", nome: "Chiusura", dice: "Più vincenti che errori" },
+  { id: "vincere", nome: "Vittorie", dice: "Partite vinte sul totale" }, { id: "punti", nome: "Punti", dice: "Punti vinti dalla coppia" },
+  { id: "servizio", nome: "Servizio", dice: "Punti vinti al proprio servizio" }, { id: "risposta", nome: "Risposta", dice: "Punti vinti sul servizio avversario" },
+  { id: "chiusura", nome: "Chiusura", dice: "Rapporto tra vincenti ed errori" },
 ];
 export function voci(t) {
   const v = { vincere: inScala(prudente(t.vinte, t.partite, 0.5, 6), SCALA.vincere), punti: inScala(prudente(t.puntiVinti, t.punti, 0.5, 60), SCALA.punti), servizio: t.serviti >= 4 ? inScala(prudente(t.servitiVinti, t.serviti, 0.55, 40), SCALA.servizio) : null, risposta: t.risposti >= 8 ? inScala(prudente(t.rispostiVinti, t.risposti, 0.45, 60), SCALA.risposta) : null, chiusura: t.vincenti + t.errori >= 5 ? inScala(prudente(t.vincenti, t.vincenti + t.errori, 0.4, 20), SCALA.chiusura) : null };
@@ -171,14 +171,14 @@ export function carriera(partite, giocatori) {
 }
 
 export const CLASSIFICHE = [
-  { id: "overall", nome: "Overall", vale: (c) => c.ovr, testo: (v) => String(v), spiega: "Quanto sei forte, da 60 a 99" },
+  { id: "overall", nome: "Overall", vale: (c) => c.ovr, testo: (v) => String(v), spiega: "Livello complessivo, da 60 a 99" },
   { id: "vittorie", nome: "Vittorie", vale: (c) => c.tot.vinte || null, testo: (v) => String(v), spiega: "Partite vinte" },
-  { id: "voto", nome: "Voto", vale: (c) => (c.partite.length ? c.tot.voto / c.partite.length : null), testo: (v) => v.toFixed(1).replace(".", ","), spiega: "Media dei voti partita" },
-  { id: "vincenti", nome: "Vincenti", vale: (c) => c.tot.vincenti || null, testo: (v) => String(v), spiega: "Colpi che gli avversari non hanno rimandato" },
+  { id: "voto", nome: "Voto", vale: (c) => (c.partite.length ? c.tot.voto / c.partite.length : null), testo: (v) => v.toFixed(1).replace(".", ","), spiega: "Media dei voti delle partite" },
+  { id: "vincenti", nome: "Vincenti", vale: (c) => c.tot.vincenti || null, testo: (v) => String(v), spiega: "Punti chiusi con un colpo vincente" },
   { id: "saldo", nome: "Saldo", vale: (c) => (c.tot.vincenti + c.tot.errori ? c.tot.vincenti - c.tot.errori : null), testo: (v) => (v > 0 ? "+" + v : String(v)), spiega: "Vincenti meno errori" },
-  { id: "servizio", nome: "Servizio", vale: (c) => (c.tot.serviti >= 4 ? perc(c.tot.servitiVinti, c.tot.serviti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando serve, da 4 servizi in su" },
-  { id: "risposta", nome: "Risposta", vale: (c) => (c.tot.risposti >= 4 ? perc(c.tot.rispostiVinti, c.tot.risposti) : null), testo: (v) => v + "%", spiega: "Punti vinti quando servono gli altri" },
-  { id: "decisivi", nome: "Punti pesanti", stima: true, vale: (c) => { const n = c.tot.decisivi + c.tot.qAvute + c.tot.qContro; return n >= 3 ? perc(c.tot.decisiviVinti + c.tot.qFatte + c.tot.qSalvate, n) : null; }, testo: (v) => v + "%", spiega: "Punti secchi, palle break giocate e salvate" },
+  { id: "servizio", nome: "Servizio", vale: (c) => (c.tot.serviti >= 4 ? perc(c.tot.servitiVinti, c.tot.serviti) : null), testo: (v) => v + "%", spiega: "Punti vinti al servizio, da almeno 4 servizi" },
+  { id: "risposta", nome: "Risposta", vale: (c) => (c.tot.risposti >= 4 ? perc(c.tot.rispostiVinti, c.tot.risposti) : null), testo: (v) => v + "%", spiega: "Punti vinti sul servizio avversario" },
+  { id: "decisivi", nome: "Punti decisivi", stima: true, vale: (c) => { const n = c.tot.decisivi + c.tot.qAvute + c.tot.qContro; return n >= 3 ? perc(c.tot.decisiviVinti + c.tot.qFatte + c.tot.qSalvate, n) : null; }, testo: (v) => v + "%", spiega: "Punti sul 40 pari e palle break" },
   { id: "smash", nome: "Smash", vale: (c) => c.tot.colpi.smash || null, testo: (v) => String(v), spiega: "Vincenti di smash" },
 ];
 export function classifica(car, voce) {
@@ -215,7 +215,7 @@ export const MEDAGLIE = [
   M("carriera", "servizio", "Turno blindato", "Game di servizio tenuti", [3, 15, 50, 150, 400], (c) => c.tot.gameTenuti),
   M("carriera", "break", "Rompi servizio", "Game vinti in risposta", [2, 10, 30, 80, 200], (c) => c.tot.break),
   M("carriera", "muro", "Muro", "Palle break salvate", [2, 10, 30, 80, 200], (c) => c.tot.breakSalvate),
-  M("carriera", "oro", "Sangue freddo", "Punti secchi vinti", [2, 8, 25, 70, 180], (c) => c.tot.decisiviVinti),
+  M("carriera", "oro", "Sangue freddo", "Punti decisivi vinti", [2, 8, 25, 70, 180], (c) => c.tot.decisiviVinti),
   M("carriera", "vincenti", "Chiudi tu", "Vincenti in carriera", [10, 50, 150, 400, 1000], (c) => c.tot.vincenti),
   M("carriera", "smash", "Por tres", "Smash vincenti", [3, 15, 50, 150, 400], (c) => c.tot.colpi.smash || 0),
   M("carriera", "rete", "Padrone della rete", "Volée, bandeja e víbora vincenti", [5, 25, 80, 200, 500], (c) => ["volee", "bandeja", "vibora"].reduce((n, k) => n + (c.tot.colpi[k] || 0), 0)),
@@ -223,24 +223,24 @@ export const MEDAGLIE = [
   M("carriera", "coppia", "Anima gemella", "Vittorie con lo stesso compagno", [2, 5, 12, 30, 60], (c) => Math.max(0, ...Object.values(c.coppie).map((x) => x.v))),
   M("carriera", "tutti", "Con tutti", "Compagni diversi", [2, 4, 8, 15, 30], (c) => Object.keys(c.coppie).length),
   M("carriera", "circoli", "Giramondo", "Circoli diversi", [2, 4, 7, 12, 20], (c) => new Set(c.partite.map((x) => String(x.m.circolo || "").trim().toLowerCase()).filter(Boolean)).size),
-  M("partita", "mvp", "MVP della partita", "Partite da migliore in campo", FATTA, (c) => c.tot.mvp),
+  M("partita", "mvp", "MVP della partita", "Partite chiuse da MVP", FATTA, (c) => c.tot.mvp),
   M("partita", "voto8", "Serata perfetta", "Partite con voto 8 o più", FATTA, (c) => quante(c, (x) => x.r.voto >= 8)),
   M("partita", "cappotto", "Cappotto", "Set vinti 6-0", FATTA, (c) => setVinti(c, (q) => !q.loro && q.io >= 4)),
-  M("partita", "rimonta", "Rimonta", "Set vinti da almeno 3 game sotto", FATTA, (c) => setVinti(c, (q) => q.giu >= 3)),
+  M("partita", "rimonta", "Rimonta", "Set vinti dopo 3 game di svantaggio", FATTA, (c) => setVinti(c, (q) => q.giu >= 3)),
   M("partita", "tiebreak", "Nervi saldi", "Tie-break vinti", FATTA, (c) => setVinti(c, (q) => q.tb)),
   M("partita", "terzo", "Al fotofinish", "Partite vinte al terzo set", FATTA, (c) => quante(c, (x) => x.vinta && fatti(x).set.length === 3)),
   M("partita", "chiusa", "Porta chiusa", "Partite senza perdere il servizio", FATTA, (c) => quante(c, (x) => x.r.gameServizio >= 2 && x.r.gameTenuti === x.r.gameServizio)),
   M("partita", "serie", "Filotto", "Punti di fila in una partita", [5, 7, 9, 12, 16], (c) => c.tot.serie),
-  M("partita", "lungo", "Maratona", "Lo scambio più lungo, in secondi", [20, 30, 45, 60, 90], (c) => Math.round(c.tot.lungo)),
+  M("partita", "lungo", "Maratona", "Secondi dello scambio più lungo", [20, 30, 45, 60, 90], (c) => Math.round(c.tot.lungo)),
   M("partita", "polmoni", "Fiato d'acciaio", "Scambi oltre i 20 secondi", [5, 25, 80, 200, 500], (c) => somme(c, (x) => fatti(x).lunghi)),
   M("partita", "pulito", "Mano pulita", "Vincenti in più degli errori in una partita", [2, 5, 9, 14, 20], (c) => inPartita(c, (r) => r.vincenti - r.errori)),
-  M("speciali", "benvenuto", "Benvenuto", "Sei entrato in PitchEye Padel", [1], () => 1),
-  M("speciali", "mese", "MVP del mese", "Mesi chiusi da migliore della lega", [1, 3, 6, 12, 24], (c) => c.mesi || 0),
-  M("speciali", "campione", "Campione di stagione", "Stagioni chiuse da primo", [1, 2, 4, 8, 12], (c) => c.stagioni || 0),
-  M("speciali", "costanza", "Ogni settimana", "Settimane di fila in campo", [2, 4, 8, 16, 30], filaSettimane),
-  M("speciali", "guasta", "Guastafeste", "Vittorie contro chi ne aveva vinte 3 di fila", [1, 3, 6, 12, 25], (c) => c.guasta || 0),
-  M("speciali", "rivincita", "Rivincita", "Vittorie contro chi ti aveva battuto", FATTA, (c) => c.rivincite || 0),
-  M("speciali", "apri", "Apripista", "Stagioni in cui c'eri alla prima partita", [1, 3, 6, 10, 16], (c) => c.apri || 0),
+  M("speciali", "benvenuto", "Benvenuto", "Ingresso in PitchEye Padel", [1], () => 1),
+  M("speciali", "mese", "MVP del mese", "Mesi chiusi da MVP della lega", [1, 3, 6, 12, 24], (c) => c.mesi || 0),
+  M("speciali", "campione", "Campione di stagione", "Stagioni chiuse al primo posto", [1, 2, 4, 8, 12], (c) => c.stagioni || 0),
+  M("speciali", "costanza", "Ogni settimana", "Settimane di gioco consecutive", [2, 4, 8, 16, 30], filaSettimane),
+  M("speciali", "guasta", "Guastafeste", "Vittorie contro avversari con 3 vittorie di fila", [1, 3, 6, 12, 25], (c) => c.guasta || 0),
+  M("speciali", "rivincita", "Rivincita", "Vittorie contro avversari che ti avevano battuto", FATTA, (c) => c.rivincite || 0),
+  M("speciali", "apri", "Apripista", "Stagioni iniziate con la prima partita della lega", [1, 3, 6, 10, 16], (c) => c.apri || 0),
   M("speciali", "notte", "Luci accese", "Partite dopo le 21", [1, 5, 15, 40, 100], (c) => quante(c, (x) => ora(x) >= 21 || ora(x) < 4)),
   M("speciali", "alba", "Prima del caffè", "Partite prima delle 10", [1, 3, 8, 20, 50], (c) => quante(c, (x) => ora(x) >= 4 && ora(x) < 10)),
 ];
@@ -289,17 +289,17 @@ const tot = (k) => (xs) => xs.reduce((n, x) => n + x.r[k], 0);
 const CATALOGO = [
   S("due", "Gioca 2 partite", 2, (xs) => xs.length, 5, "comune"),
   S("vinci", "Vinci una partita", 1, (xs) => xs.filter((x) => x.vinta).length, 5, "comune"),
-  S("vinc8", "Fai 8 vincenti in settimana", 8, tot("vincenti"), 5, "comune"),
-  S("tieni3", "Tieni 3 turni di servizio", 3, tot("gameTenuti"), 5, "comune"),
+  S("vinc8", "Segna 8 vincenti", 8, tot("vincenti"), 5, "comune"),
+  S("tieni3", "Vinci 3 game al servizio", 3, tot("gameTenuti"), 5, "comune"),
   S("smash3", "Chiudi 3 punti di smash", 3, (xs) => xs.reduce((n, x) => n + (x.r.colpi.smash || 0), 0), 10, "raro"),
   S("break3", "Vinci 3 game in risposta", 3, tot("break"), 10, "raro"),
-  S("rete6", "Fai 6 vincenti a rete", 6, (xs) => xs.reduce((n, x) => n + ["volee", "bandeja", "vibora"].reduce((a, k) => a + (x.r.colpi[k] || 0), 0), 0), 10, "raro"),
+  S("rete6", "Segna 6 vincenti a rete", 6, (xs) => xs.reduce((n, x) => n + ["volee", "bandeja", "vibora"].reduce((a, k) => a + (x.r.colpi[k] || 0), 0), 0), 10, "raro"),
   S("salva3", "Salva 3 palle break", 3, tot("breakSalvate"), 10, "raro"),
-  S("saldo4", "Chiudi una partita con saldo +4", 4, (xs) => Math.max(0, ...xs.map((x) => x.r.vincenti - x.r.errori)), 20, "epico"),
-  S("mvp1", "Diventa MVP di una partita", 1, tot("mvp"), 20, "epico"),
+  S("saldo4", "Saldo +4 in una partita", 4, (xs) => Math.max(0, ...xs.map((x) => x.r.vincenti - x.r.errori)), 20, "epico"),
+  S("mvp1", "MVP di una partita", 1, tot("mvp"), 20, "epico"),
   S("fila7", "Vinci 7 punti di fila", 7, (xs) => Math.max(0, ...xs.map((x) => x.r.serie)), 20, "epico"),
-  S("voto8", "Prendi un voto da 8 in su", 8, (xs) => Math.max(0, ...xs.map((x) => x.r.voto)), 30, "leggendario"),
-  S("vetro2", "Fai 2 vincenti di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 30, "leggendario"),
+  S("voto8", "Voto 8 o più in partita", 8, (xs) => Math.max(0, ...xs.map((x) => x.r.voto)), 30, "leggendario"),
+  S("vetro2", "Vinci 2 punti di parete", 2, (xs) => xs.reduce((n, x) => n + (x.r.colpi["uscita parete"] || 0), 0), 30, "leggendario"),
   S("tre", "Vinci 3 partite di fila", 3, (xs) => { let a = 0, b = 0; for (const x of xs) { a = x.vinta ? a + 1 : 0; b = Math.max(a, b); } return b; }, 30, "leggendario"),
 ];
 export function sfide(c, ora = Date.now()) {

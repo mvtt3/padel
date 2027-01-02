@@ -38,3 +38,33 @@
 .chi-lui{text-align:center;justify-items:center}.chi-lui>svg,.chi-lui>.pg{width:170px;margin:0 auto}#app .chi-lui h2{font-size:30px}.invita{display:inline-flex;align-items:center;gap:5px}
 /* la partita da solo che arriva con la Lega Pro: un regalo, si tocca e porta nello spazio da solo */
 button.pn-r{font:inherit;border:0;cursor:pointer}.pn-dono{min-height:64px}#app .pn-t+.im-r{padding-inline:6px;margin-top:6px}
+/* le partite senza abbonamento */
+.pac.solo{background:linear-gradient(140deg,#1fc3ae,#0a6a72)}.pac.lega{background:linear-gradient(140deg,#7468ff,#3427c4)}.pac.pro.solo{background:#0c948c}.pac.pro.lega{background:#4f46ff}.pac.sg-tre.solo{background:linear-gradient(140deg,#1596a6,#0a4260)}.pac.larga{width:100%;gap:14px;text-align:left;padding-left:14px}.pac.larga .f1{gap:7px}.pac.sg-una .dis>svg,.pac.sg-tre .dis>svg{filter:drop-shadow(0 4px 0 #0000002e)}
+.im-g .pac,.pro-c .pac,.shop-q .pac{width:100%;font:inherit;border:0}.pro-c .coppia{margin-top:0}.pro-o{font-size:13.5px;color:#fff8eead;display:flex;align-items:center;gap:10px;margin:4px 0 2px}.pro-o::before,.pro-o::after{content:"";flex:1;height:1px;background:#ffffff24}
+.pro-io .coppia,.pro-io .pac.larga,.shop-q{width:100%}.pro-io .coppia,.shop-q{margin:8px 0 2px}
+.pn-c{display:flex;align-items:center;justify-content:center;gap:11px;width:100%;margin-top:10px;padding:11px 14px;border-radius:18px;text-align:left;background:linear-gradient(140deg,#22b8a4,#0a5c62);color:#fff}.pn-c .ic{width:28px;height:28px;flex:none}.pn-c b{display:block;font-size:17px}#app .pn-c small{display:block;font-size:13px;color:#ffffffd1}
+@media(max-height:660px){.pro-c .pac.picc{padding:8px 10px 10px}.pro-c .pac.picc .dis{zoom:.72}.pro-c .pac.picc .gro{font-size:22px}.pro-c .pac.picc>span:not(.dis):not(.compra){margin-bottom:6px}}
+/* Solo e Lega: un colore e un simbolo per uno, sempre gli stessi */
+.sg{--sg:#0e968b;flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:32%;background:linear-gradient(150deg,#1fc3ae,#0a7f79);box-shadow:inset 0 1px 0 #ffffff47,inset 0 -2px 0 #0000001f;vertical-align:middle}.sg.lega{--sg:#4f3ff0;background:linear-gradient(150deg,#7468ff,#3d2fd6)}.sg svg{display:block;width:88%;height:88%}
+.sg.pic{width:22px;height:22px}.sg.mez{width:36px;height:36px}.sg.gra{width:42px;height:42px}.sg.mag{width:80px;height:80px;border-radius:24px}
+.sg.inv{--sf0:#0c948c;--sg:#fff;background:#fff;box-shadow:0 6px 0 #00000038}.sg.inv.lega{--sf0:#4f46ff;--sg:#fff}
+#app .sg-t,#sopra .sg-t{display:flex;align-items:center;gap:9px}
+.sg.top{width:32px;height:32px}#app .lega-p .sg svg{width:88%;height:88%}.lega-p .ac{display:none}#app .lega-p .due-r{white-space:nowrap;font-size:13px;line-height:1.12;text-align:left}.lega-p .due-r.pi .ac{display:inline}@media(max-width:379px){.lega-p .due-r .ac{display:inline}}
+@media(max-width:345px){.sg.mag{width:60px;height:60px;border-radius:19px}}
+.pn-dove .sg{margin-left:-7px}.shop .pn-dove{width:auto;color:#fff8ee;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1a;margin-bottom:-12px}.pn-dove .m{font-size:13.5px}
+.pn-t .ts .sg{margin:3px 0 4px}.pn-t .ts>b{align-content:end;padding-bottom:7px}#app .pn-t .ts>b,#sopra .pn-t .ts>b{min-height:78px}.pn-t>div>span:has(.sg){display:flex;align-items:center;justify-content:start;gap:6px}
+.pn-riga .f1 b:has(.sg){display:flex;align-items:center;gap:7px}.lab:has(.sg){display:flex;align-items:center;gap:7px}.pn-r>.sg{margin-left:auto}.pn-r:has(>.sg){justify-content:flex-start}
+.pro-e.solo{background:#0c948c}.pro-x small .sg{margin:-2px 0 -2px -3px}.pro-e.solo+.pro-c .pn-t .mio{background:linear-gradient(#12a79c,#0c948c)}
+.guida .regola summary span:has(.sg){display:flex;align-items:center;gap:9px}.via i:has(.sg){background:none;box-shadow:none;padding:0}.via i .sg{width:100%;height:100%}
+#app .ps-c,#sopra .ps-c{display:flex;align-items:center;gap:6px}#sopra .ps-c{justify-content:flex-start}
+.pac.solo .spira,.pro-e.solo .spira{background:conic-gradient(#0c948c,#0fa596,#17b7a4,#22c4ae,#17b7a4,#0fa596,#0c948c)}.pro-c .pn-t .mio .sg{--sf0:#4f46ff;--sg:#fff;background:#fff;box-shadow:none}.pro-e.solo+.pro-c .pn-t .mio .sg{--sf0:#0c948c}
+@media(max-height:660px){#sopra .pro-c .pn-t .ts>b{min-height:58px;padding-bottom:5px}.pro-c .pn-t .ts .sg{width:20px;height:20px;margin-bottom:2px}.pro-c .pn-t>div>*{min-height:35px}.pro-e{min-height:150px}.pro-n{padding:8px 12px}.pro-n .sg{width:34px;height:34px}}
+.pac.pro .f1>small{display:flex;align-items:center;gap:5px}.pac.pro .f1>small .ic{width:15px;height:15px;color:#ffc531;stroke-width:2.6}
+.arte-pro:has(>.sg){animation:none}
+/* quanto si risparmia: in un angolo libero, mai sopra il disegno */
+.sc-p{position:absolute;right:10px;top:10px;z-index:1;font-style:normal;font-size:12.5px;font-weight:800;line-height:1;padding:5px 8px;border-radius:11px;background:#ff4d5a;color:#fff;box-shadow:0 2px 0 #00000038}.pac.picc.sg-una .dis,.pac.picc.sg-tre .dis{margin-top:14px}
+/* la conferma prima di ogni acquisto */
+.cf-a{gap:8px!important}.cf-d{display:grid;place-items:center;min-height:96px}.cf-d>svg,.cf-d>.pz{width:112px;height:112px}.cf-d>.pg{width:auto;height:150px}.cf-d>.dis{zoom:1.15;margin:0}.cf-c{font-size:14px;font-weight:700;color:#1c1917;background:#ffc531;border-radius:13px;padding:4px 12px;margin-top:4px}#sopra .cf-a h2{margin-top:2px;max-width:100%;font-size:min(27px,calc(168vw/var(--n)))}.cf-p{font-size:34px;letter-spacing:-.035em;line-height:1.1;color:var(--palla)}.cf-g{display:inline-flex;align-items:center;gap:9px}.cf-l{display:inline-flex;align-items:center;gap:8px;max-width:100%;font-size:15.5px;font-weight:600;color:#fff8ee;background:#ffffff14;border-radius:16px;padding:6px 13px 6px 7px;margin:3px 0}.cf-a .bt.v{margin-top:12px}
+@media(max-height:660px){.pac.picc.sg-una .dis,.pac.picc.sg-tre .dis{margin-top:18px}}
+@media(max-width:340px){.pn-riga .f1 b>.sg{display:none}}
+@media(max-width:340px){.pezzo-s .anc{font-size:12px;gap:4px;letter-spacing:-.02em}}

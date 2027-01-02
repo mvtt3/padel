@@ -2,9 +2,9 @@
 import { proietta, buona, SERV, RETE, LUNGO, LARGO } from "./campo.js";
 import { BASSO } from "./ripresa.js";
 const FRASI = {
-  cerco: "Inquadra il campo più o meno così", buio: "C'è poca luce, accendi i fari del campo",
-  storto: "Raddrizza il telefono", stretto: "Non ci sta tutto: più indietro o 0,5x", sinistra: "Gira un po' a sinistra", destra: "Gira un po' a destra", alza: "Alza un po' l'inquadratura", abbassa: "Abbassa un po' l'inquadratura",
-  basso: "Va bene. Sopra 1,5 metri è meglio", ok: "Perfetto, lascialo così",
+  cerco: "Inquadra il campo come nello schema", buio: "Luce insufficiente. Accendi le luci del campo",
+  storto: "Raddrizza il telefono", stretto: "Campo incompleto. Arretra o usa 0,5x", sinistra: "Sposta l'inquadratura a sinistra", destra: "Sposta l'inquadratura a destra", alza: "Alza l'inquadratura", abbassa: "Abbassa l'inquadratura",
+  basso: "Inquadratura corretta. Meglio oltre 1,5 metri", ok: "Inquadratura corretta",
 };
 // Quanta parte di una riga sul campo cade dentro l'immagine
 function dentro(c, W, H, da, a) { let s = 0; for (let i = 0; i <= 40; i++) { const t = i / 40, p = proietta(c, da[0] + (a[0] - da[0]) * t, da[1] + (a[1] - da[1]) * t, da[2] + (a[2] - da[2]) * t, W, H); if (p && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H) s++; } return s / 41; }

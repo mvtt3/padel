@@ -1,5 +1,5 @@
 // Chiaro di suo. Chi vuole sceglie scuro, o come il telefono
-export const TEMI = [{ id: "chiaro", nome: "Chiaro" }, { id: "scuro", nome: "Scuro" }, { id: "auto", nome: "Come il telefono" }];
+export const TEMI = [{ id: "chiaro", nome: "Chiaro" }, { id: "scuro", nome: "Scuro" }, { id: "auto", nome: "Automatico" }];
 const notte = matchMedia("(prefers-color-scheme:dark)");
 import { leggi, scrivi } from "./ricordo.js";
 export const tema = () => leggi("padel-tema") || "chiaro";

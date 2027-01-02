@@ -4,18 +4,18 @@ export const BASSO = 1.2, BENE = 1.5;
 export const altezza = (m) => { const z = Object.values(m?.camere || {}).map((c) => c?.z).filter((x) => x > 0); return z.length ? Math.min(...z) : null; };
 export const bassa = (m) => { const z = altezza(m); return z != null && z < BASSO; };
 const FRASI = {
-  buio: ["C'era poca luce", "Con più luce vedo meglio"], sfocato: ["L'immagine era sfocata", "Pulisci l'obiettivo prima di girare"], mosso: ["Il telefono si muoveva", "Con un cavalletto vedo meglio"],
-  storto: ["Il telefono era storto", "Mettilo dritto, su un cavalletto"], coperto: ["Qualcosa copriva il campo", "Lascia libera la vista"], tagliato: ["Il campo non ci stava tutto", "Più indietro, oppure 0,5x"],
-  campo: ["Il campo si vedeva male", "Dritto e fermo, dietro il vetro"], maglie: ["Due compagni vestiti uguali", "Con maglie diverse li conto uno per uno"],
+  buio: ["Luce insufficiente", "Con più luce l'analisi è più precisa"], sfocato: ["Immagine sfocata", "Pulisci l'obiettivo prima di registrare"], mosso: ["Ripresa non stabile", "Usa un cavalletto"],
+  storto: ["Telefono inclinato", "Usa un cavalletto e tienilo dritto"], coperto: ["Campo parzialmente coperto", "Evita ostacoli davanti al telefono"], tagliato: ["Campo non inquadrato per intero", "Arretra o usa lo zoom 0,5x"],
+  campo: ["Campo poco visibile", "Telefono dritto e fermo, dietro il vetro"], maglie: ["Maglie dei compagni uguali", "Con maglie diverse i dati sono separati"],
 };
 // m.ripresa.cosa = i difetti visti all'inizio dell'analisi, inc = le coppie con la maglia uguale. null = partita senza video analizzato
 export function ripresa(m, mp = null) {
   if (!(m?.video || []).some((v) => v?.quando)) return null;
   const z = altezza(m), cosa = m.ripresa?.cosa || [], k = ["buio", "sfocato", "mosso"].find((x) => cosa.includes(x)), dice = (x) => ({ k: x, bene: false, titolo: FRASI[x][0], testo: FRASI[x][1] });
   if (k) return dice(k);
-  if (z != null && z < BASSO) return { k: "basso", bene: false, titolo: `Telefono basso, a ${z.toFixed(1).replace(".", ",")} metri`, testo: "Un cavalletto a 1,5 metri aiuta" };
+  if (z != null && z < BASSO) return { k: "basso", bene: false, titolo: `Telefono basso, a ${z.toFixed(1).replace(".", ",")} metri`, testo: "Consigliati almeno 1,5 metri" };
   const q = ["storto", "coperto", "tagliato"].find((x) => cosa.includes(x)); if (q) return dice(q);
   if (z == null && !m.tracce?.length) return dice("campo");
   if (mp?.inc) return dice("maglie");
-  return { k: "bene", bene: true, titolo: "La ripresa va bene", testo: z != null && z < BENE ? "Un po' più in alto è ancora meglio" : "Per fare meglio servono le clip" };
+  return { k: "bene", bene: true, titolo: "Ripresa corretta", testo: z != null && z < BENE ? "Una posizione più alta migliora i dati" : "Per dati più completi rivedi le clip" };
 }

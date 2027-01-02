@@ -20,7 +20,7 @@ export const ritorno = (() => {
   history.replaceState(null, "", l.pathname + "#home"); return NOMI[x.con] ? x : null;
 })();
 // L'app Android apre Google nel browser vero, perche' dentro le app Google non lo permette: il browser la riapre con questo tasto
-export const perApp = () => (ritorno?.dove === "app" && !guscio ? `<div class="ben ben-ok"><div class="basso"><span class="marchio">${marchio}PitchEye Padel</span><h2>${ritorno.foglio ? "Fatto" : "Accesso annullato"}</h2><p>${ritorno.foglio ? "Torna nell'app per finire." : "Torna nell'app e riprova quando vuoi."}</p><a class="bt v largo" href="intent://${new URL(casa).host}${new URL(casa).pathname}?${ritorno.foglio ? `ga=${encodeURIComponent(ritorno.foglio)}` : "error=no"}&amp;gs=${ritorno.con}#Intent;scheme=https;package=${PACCHETTO};end">Torna nell'app</a></div></div>` : "");
+export const perApp = () => (ritorno?.dove === "app" && !guscio ? `<div class="ben ben-ok"><div class="basso"><span class="marchio">${marchio}PitchEye Padel</span><h2>${ritorno.foglio ? "Accesso riuscito" : "Accesso annullato"}</h2><p>${ritorno.foglio ? "Torna nell'app per completare l'accesso." : "Per accedere, torna nell'app e riprova."}</p><a class="bt v largo" href="intent://${new URL(casa).host}${new URL(casa).pathname}?${ritorno.foglio ? `ga=${encodeURIComponent(ritorno.foglio)}` : "error=no"}&amp;gs=${ritorno.con}#Intent;scheme=https;package=${PACCHETTO};end">Torna nell'app</a></div></div>` : "");
 export const daLink = (u) => { const x = pesca(new URL(u).search); if (!x || !NOMI[x.con]) return false; finisci(x).catch(() => {}); return true; };
 
 // ---------- andare ----------
@@ -33,11 +33,11 @@ export async function indirizzo(con) {
 
 // ---------- tornati ----------
 export async function finisci(x = ritorno, unisci = false) {
-  if (!x?.con) return; if (!x.foglio) return app.nota(x.errore === "access_denied" || x.errore === "user_cancelled_authorize" || x.errore === "no" ? "Accesso annullato" : `${NOMI[x.con]} non ha risposto, riprova`);
-  let r; try { r = await S.store.accedi(x.con, x.foglio, unisci); } catch (y) { return app.nota(y?.message || "Accesso non riuscito, riprova"); }
-  if (r.esito === "scegli") { sospeso = x; return app.foglio(`<h2>Passo a ${e(r.la || "quel giocatore")}?</h2><p>Con questo account ${NOMI[x.con]} sei già <b>${e(r.la || "un altro giocatore")}</b>, qui invece sei <b>${e(r.qui)}</b>.</p><p class="m">Le leghe che hai qui vengono con te.</p><div class="riga">${bt(`Resto ${e(r.qui)}`, "chiudi", "f1")}${bt(`Passo a ${e(r.la || "lui")}`, "accUnisci", "v f1")}</div>`); }
+  if (!x?.con) return; if (!x.foglio) return app.nota(x.errore === "access_denied" || x.errore === "user_cancelled_authorize" || x.errore === "no" ? "Accesso annullato" : `${NOMI[x.con]} non risponde. Riprova tra poco`);
+  let r; try { r = await S.store.accedi(x.con, x.foglio, unisci); } catch (y) { return app.nota(y?.message || "Accesso non riuscito. Riprova tra poco"); }
+  if (r.esito === "scegli") { sospeso = x; return app.foglio(`<h2>Account già collegato</h2><p>Questo account ${NOMI[x.con]} è collegato al giocatore <b>${e(r.la || "di un altro telefono")}</b>. Su questo telefono giochi come <b>${e(r.qui)}</b>.</p><p class="m">Se cambi giocatore, le leghe di questo telefono restano tue.</p><div class="riga">${bt(`Resta ${e(r.qui)}`, "chiudi", "f1")}${bt(`Passa a ${e(r.la || "quello")}`, "accUnisci", "v f1")}</div>`); }
   if (r.mio) S.mio = r.mio; cambiato(); app.chiudi(); app.vai("home"); app.disegna();
-  app.nota(r.esito === "entrato" ? (io() ? `Ciao ${io().nome}` : "Sei dentro") : `Collegato con ${NOMI[x.con]}`);
+  app.nota(r.esito === "entrato" ? (io() ? `Ciao ${io().nome}` : "Accesso riuscito") : `Collegato con ${NOMI[x.con]}`);
 }
 let sospeso = null;
 
@@ -46,10 +46,10 @@ const SEGNI = { google: '<path fill="currentColor" stroke="none" d="M12 2a9.96 9
 export const segno = (con, c = "") => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${SEGNI[con]}</svg>`;
 export const bottoni = () => attivi().map((k) => `<button class="bt largo acc-b" data-f="accEntra:${k}">${segno(k)}Continua con ${NOMI[k]}</button>`).join("");
 // Nelle impostazioni: collegato o da collegare
-export const righe = () => attivi().map((k) => { const si = legati().includes(k); return `<button class="im-r" data-f="${si ? "accStacca" : "accEntra"}:${k}"><i class="q" style="--q:#3a3531">${segno(k)}</i><span class="f1"><b>${si ? NOMI[k] : `Collega ${NOMI[k]}`}</b><small>${si ? "Collegato, ritrovi tutto ovunque" : "Per ritrovare tutto su ogni telefono"}</small></span>${icona(si ? "ok" : "avanti", "p")}</button>`; }).join("");
+export const righe = () => attivi().map((k) => { const si = legati().includes(k); return `<button class="im-r" data-f="${si ? "accStacca" : "accEntra"}:${k}"><i class="q" style="--q:#3a3531">${segno(k)}</i><span class="f1"><b>${si ? NOMI[k] : `Collega ${NOMI[k]}`}</b><small>${si ? "Collegato. I tuoi dati sono su ogni dispositivo" : "Per ritrovare i dati su ogni dispositivo"}</small></span>${icona(si ? "ok" : "avanti", "p")}</button>`; }).join("");
 export const azioni = {
-  async accEntra(con) { try { location.href = await indirizzo(con); } catch { app.nota("Riprova"); } },
+  async accEntra(con) { try { location.href = await indirizzo(con); } catch { app.nota("Accesso non riuscito. Riprova tra poco"); } },
   async accUnisci() { app.chiudi(); const x = sospeso; sospeso = null; await finisci(x, true); },
-  accStacca(con) { app.foglio(`<h2>Scollegare ${NOMI[con]}?</h2><p>Qui resti dentro. Su un telefono nuovo però non potrai più entrare con ${NOMI[con]}.</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt("Scollega", `accStaccaSi:${con}`, "r f1")}</div>`); },
+  accStacca(con) { app.foglio(`<h2>Scollegare ${NOMI[con]}?</h2><p>Su questo dispositivo l'accesso resta attivo. Su un altro dispositivo non potrai più accedere con ${NOMI[con]}.</p><div class="riga">${bt("Annulla", "chiudi", "f1")}${bt("Scollega", `accStaccaSi:${con}`, "r f1")}</div>`); },
   async accStaccaSi(con) { await S.store.scollega(con); app.chiudi(); app.disegna(); app.nota(`${NOMI[con]} scollegato`); },
 };

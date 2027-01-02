@@ -2,7 +2,7 @@
   "id": "./",
   "name": "PitchEye Padel",
   "short_name": "PitchEye Padel",
-  "description": "Registri il set, carichi il video e trovi punteggio, statistiche e mappe.",
+  "description": "Punteggio, statistiche e mappe dal video delle partite di padel.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

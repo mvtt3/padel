@@ -4,7 +4,7 @@
 import { NESSUNO, sviluppa } from "./stat.js";
 import { aTerra, camAl } from "./campo.js";
 
-export const ZONE = [{ id: "rete", nome: "A rete", fino: 50 }, { id: "meta", nome: "A metà", fino: 70 }, { id: "fondo", nome: "In fondo", fino: 101 }];
+export const ZONE = [{ id: "rete", nome: "A rete", fino: 50 }, { id: "meta", nome: "A metà campo", corto: "A metà", fino: 70 }, { id: "fondo", nome: "In fondo", fino: 101 }];
 // A rete = entro 5 metri. Misurato su piu' campi: chi aspetta la palla a rete sta quasi sempre fra 3 e 5 metri, chi difende oltre i 7. Con il taglio a 4 mezza rete finiva a meta' campo
 export const RETE = 5, zona = (d) => (d < RETE * 10 ? 0 : d < 70 ? 1 : 2);
 const RGB = { bianca: [235, 235, 235], nera: [38, 38, 42], grigia: [140, 144, 150], blu: [35, 65, 165], azzurra: [105, 185, 230], verde: [35, 145, 80], lime: [190, 220, 55], gialla: [240, 205, 60], arancione: [235, 125, 45], rossa: [195, 50, 45], bordeaux: [110, 30, 50], rosa: [235, 150, 185], viola: [120, 65, 180], marrone: [115, 80, 55] };
@@ -80,12 +80,12 @@ export function mappa(m0, tab = null, filtro = null) {
   for (const s of T) { const p = passi.find((q) => s[0] >= q.t - 0.5 && s[0] <= q.fine + 0.5); if (!p) continue; const v = [], l = []; for (let i = 1; i + 2 < s.length + 0; i += 3) { const y = s[i + 1]; (y < 100 ? v : l).push(y < 100 ? { x: s[i], d: 100 - y, c: s[i + 2], l: 0 } : { x: 100 - s[i], d: y - 100, c: s[i + 2], l: 1 }); } dentro.push({ t: s[0], p, [p.vicini]: v, [p.vicini === "A" ? "B" : "A"]: l }); }
   if (dentro.length < 12) return null;
   const chi = { A: riconosci(m, "A", dentro.map((s) => s.A).filter((x) => x.length)), B: riconosci(m, "B", dentro.map((s) => s.B).filter((x) => x.length)) };
-  const o = { n: dentro.length, g: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), z: [0, 1, 2, 3].map(() => [0, 0, 0]), ins: { A: [0, 0, 0], B: [0, 0, 0] }, v: [0, 1, 2, 3].map(() => [[0, 0], [0, 0], [0, 0]]), gf: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), v6: [0, 1, 2, 3].map(() => Array.from({ length: 6 }, () => [0, 0])), dr: [0, 1, 2, 3].map(() => [0, 0]), corsa: [0, 1, 2, 3].map(() => [0, 0]), form: { A: [[0, 0], [0, 0], [0, 0]], B: [[0, 0], [0, 0], [0, 0]] }, stac: { A: 0, B: 0 }, largo: { A: [0, 0], B: [0, 0] }, fine: {}, st: 0, inc: [chi.A.sicuro ? "" : "A", chi.B.sicuro ? "" : "B"].join("") };
+  const o = { n: dentro.length, g: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), z: [0, 1, 2, 3].map(() => [0, 0, 0]), ins: { A: [0, 0, 0], B: [0, 0, 0] }, v: [0, 1, 2, 3].map(() => [[0, 0], [0, 0], [0, 0]]), gf: [0, 1, 2, 3].map(() => new Array(L * P).fill(0)), v6: [0, 1, 2, 3].map(() => Array.from({ length: 6 }, () => [0, 0])), dr: [0, 1, 2, 3].map(() => [0, 0]), corsa: [0, 1, 2, 3].map(() => [0, 0]), form: { A: [[0, 0], [0, 0], [0, 0]], B: [[0, 0], [0, 0], [0, 0]] }, stac: { A: 0, B: 0 }, av: { A: 0, B: 0 }, largo: { A: [0, 0], B: [0, 0] }, fine: {}, st: 0, inc: [chi.A.sicuro ? "" : "A", chi.B.sicuro ? "" : "B"].join("") };
   const ultimi = new Map(), prima = [null, null, null, null]; if (filtro) o.n = 0;
   for (const s of dentro) { if (filtro && !filtro(s.p)) continue; if (filtro) o.n++; for (const c of ["A", "B"]) {
     const l = chi[c].scegli(s[c]);
     for (const [g, x] of l) { o.g[g][Math.min(P - 1, Math.floor(x.d / 10)) * L + Math.min(L - 1, Math.max(0, Math.floor(x.x / 10)))]++; o.z[g][zona(x.d)]++; o.dr[g][0] += x.d; o.dr[g][1]++; const q = prima[g]; if (q && q.p === s.p && s.t - q.t <= 1.3) { o.corsa[g][0] += Math.max(0, Math.hypot(x.x - q.x, x.d - q.d) - 3) / 10; o.corsa[g][1] += s.t - q.t; } prima[g] = { t: s.t, p: s.p, x: x.x, d: x.d }; if (s.t >= s.p.fine - 3) { const u = ultimi.get(s.p) || ultimi.set(s.p, []).get(s.p); u[g] = [x.x, x.d]; } }
-    if (l.length === 2) { const r = l.filter(([, x]) => zona(x.d) === 0).length, f = l.filter(([, x]) => x.d >= 60).length; o.ins[c][r === 2 ? 0 : f === 2 ? 2 : 1]++; o.stac[c] += (l[0][1].d < 69.5) !== (l[1][1].d < 69.5); o.largo[c][0] += Math.hypot(l[0][1].x - l[1][1].x, l[0][1].d - l[1][1].d); o.largo[c][1]++; }
+    if (l.length === 2) { const r = l.filter(([, x]) => zona(x.d) === 0).length, f = l.filter(([, x]) => x.d >= 60).length; o.ins[c][r === 2 ? 0 : f === 2 ? 2 : 1]++; o.stac[c] += (l[0][1].d < 69.5) !== (l[1][1].d < 69.5); o.av[c] += l[0][1].d < 69.5 && l[1][1].d < 69.5; o.largo[c][0] += Math.hypot(l[0][1].x - l[1][1].x, l[0][1].d - l[1][1].d); o.largo[c][1]++; }
   } }
   for (const [p, u] of ultimi) {
     for (const g of [0, 1, 2, 3]) if (u[g]) o.gf[g][Math.min(P - 1, Math.floor(u[g][1] / 10)) * L + Math.min(L - 1, Math.max(0, Math.floor(u[g][0] / 10)))]++;

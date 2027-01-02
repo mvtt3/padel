@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
 const SERVER = "https://mhndlcqzxsfecxdducbn.supabase.co/functions/v1/padel";
 self.addEventListener("push", (e) => {
   let m = {}; try { m = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(m.t || "PitchEye Padel", { body: m.b || "", icon: BASE + "icone/icona-192.png", badge: BASE + "icone/badge-96.png", tag: m.k, renotify: !!m.k, data: { u: m.u || "", a: m.a || "" }, actions: m.a ? [{ action: "si", title: "Ci sono" }, { action: "no", title: "No" }] : [] }));
+  e.waitUntil(self.registration.showNotification(m.t || "PitchEye Padel", { body: m.b || "", icon: BASE + "icone/icona-192.png", badge: BASE + "icone/badge-96.png", tag: m.k, renotify: !!m.k, data: { u: m.u || "", a: m.a || "" }, actions: m.a ? [{ action: "si", title: "Partecipo" }, { action: "no", title: "Non partecipo" }] : [] }));
 });
 const chiave = () => new Promise((ok) => { try { const r = indexedDB.open("padel-ricordo", 1); r.onupgradeneeded = () => r.transaction.abort(); r.onerror = () => ok(null); r.onsuccess = () => { try { const g = r.result.transaction("x").objectStore("x").get("padel-chiave"); g.onsuccess = () => { let k = null; try { k = JSON.parse(g.result); } catch {} r.result.close(); ok(k); }; g.onerror = () => ok(null); } catch { ok(null); } }; } catch { ok(null); } });
 async function apri(u) { const l = await self.clients.matchAll({ type: "window", includeUncontrolled: true }), c = l.find((x) => x.url.startsWith(self.registration.scope)); if (c) { await c.focus().catch(() => {}); c.postMessage({ vai: u }); return; } await self.clients.openWindow(self.registration.scope + u); }
@@ -29,6 +29,6 @@ self.addEventListener("notificationclick", (e) => {
     const k = await chiave(); if (!k) return apri(u);
     const r = await fetch(SERVER, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ op: "dico", chiave: k, id: a, risposta: e.action }) }).catch(() => null);
     if (!r?.ok) return apri(u);
-    await self.registration.showNotification(e.action === "si" ? "Fatto, ci sei" : "Fatto, non ci sei", { body: "Se cambi idea aprila e tocca", icon: BASE + "icone/icona-192.png", badge: BASE + "icone/badge-96.png", tag: `u-${a}`, data: { u } });
+    await self.registration.showNotification(e.action === "si" ? "Partecipazione confermata" : "Assenza registrata", { body: "Puoi modificare la risposta dall'app", icon: BASE + "icone/icona-192.png", badge: BASE + "icone/badge-96.png", tag: `u-${a}`, data: { u } });
   })());
 });

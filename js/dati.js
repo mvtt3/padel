@@ -1,5 +1,5 @@
 // Lo stato dell'app: la lega di chi guarda, piu' tutto il resto per il gestionale.
-import { minutiDi, limite as limiteDi, PIANO } from "./ai.js";
+import { minutiDi, limite as limiteDi, conto, PIANO, PARTITA } from "./ai.js";
 import * as St from "./stat.js";
 import { CONFIG } from "./regole.js";
 import { PEZZI, applica } from "./skin.js";
@@ -19,9 +19,9 @@ export const lega = () => S.tutti.leghe.find((l) => l.id === S.mio.lega) || null
 // Nell'uno contro uno il posto del compagno resta vuoto. Un ospite gioca una partita e non entra in classifica
 export const NESSUNO = St.NESSUNO;
 export const daSolo = () => lega()?.tipo === "solo";
-export const spazi = () => S.store?.spazi || [];
+export const spazi = () => (S.store?.spazi || []).map((x) => (x.tipo === "solo" ? { ...x, nome: "Solo" } : x));
 const altroNome = (id) => { const a = S.altrove?.find((x) => x.nomi[id]); return a && { id, nome: a.nomi[id], altrove: true }; };
-export const gio = (id) => (id === NESSUNO ? { id, nome: "", nessuno: true } : S.tutti.giocatori.find((g) => g.id === id) || altroNome(id) || { id, nome: "Giocatore tolto" });
+export const gio = (id) => (id === NESSUNO ? { id, nome: "", nessuno: true } : S.tutti.giocatori.find((g) => g.id === id) || altroNome(id) || { id, nome: "Giocatore rimosso" });
 // I nomi di una coppia. Uno contro uno: uno solo
 export const nomiDi = (m, c) => (c === "A" ? [0, 1] : [2, 3]).filter((i) => m.giocatori[i] !== NESSUNO).map((i) => gio(m.giocatori[i]).nome);
 export const io = () => S.giocatori.find((g) => g.id === S.mio.io) || null;
@@ -55,7 +55,7 @@ export const togli = leva;
 export const salvaMio = (d) => { S.mio = { ...S.mio, ...d }; cambiato(); return S.store.mio(S.mio); };
 
 // ---------- come funziona l'app per tutti, si cambia dal gestionale ----------
-export const BASE_APP = { scelta: { trova: "claude-opus-5-6", legge: "", dubbi: "", sforzo: "medium", fila: true }, ...PIANO, prezzo: 19.99, prezzoSolo: 9.99, staff: [], conto: {} };
+export const BASE_APP = { scelta: { trova: "claude-opus-5-6", legge: "", dubbi: "", sforzo: "medium", fila: true }, ...PIANO, prezzo: 19.99, prezzoSolo: 9.99, pacchetti: true, prezzo1: 2.99, prezzo3: 6.99, staff: [], conto: {} };
 export const conf = () => ({ ...BASE_APP, ...(S.tutti.config.find((x) => x.id === "app") || {}) });
 export const salvaConf = (d) => metti("config", { ...conf(), ...d, id: "app" });
 export const capo = () => !!S.store && (S.store.capo || (S.store.uid && conf().staff.includes(S.store.uid)));
@@ -70,7 +70,7 @@ export const nuovoOspite = (nome) => ({ ...nuovoGiocatore(nome, S.mio.lega), osp
 export const nuovoGiocatore = (nome, l) => ({ id: nuovoId(), nome: nome.trim(), lega: l, creato: Date.now(), gettoni: 0, pezzi: [], skin: {} });
 async function inUnColpo(passi, d) { const m = { ...S.mio, ...d }; await S.store.insieme([...passi, { op: "mio", dati: m }], m); S.mio = m; cambiato(); }
 // Lo spazio di uno solo: stessa app, senza codice da dare in giro e senza classifica
-export async function creaSolo(mioNome) { const c = spazi().find((x) => x.tipo === "solo"); return c ? cambiaSpazio(c) : creaLega("Da solo", mioNome, "solo"); }
+export async function creaSolo(mioNome) { const c = spazi().find((x) => x.tipo === "solo"); return c ? cambiaSpazio(c) : creaLega("Solo", mioNome, "solo"); }
 export async function cambiaSpazio(x) { S.altrove = null; await salvaMio({ lega: x.lega, io: x.io }); }
 // Le partite pubblicate negli altri posti, solo per sommare i miei numeri
 export async function caricaAltrove() { if (S.altrove || !S.store.mie || spazi().length < 2) return false; S.altrove = await S.store.mie().catch(() => null); return !!S.altrove?.some((a) => a.partite.length); }
@@ -103,16 +103,19 @@ export async function eliminaLega(l) { const via = () => (S.mio.lega === l.id ? 
 export const videoDi = (m) => (Array.isArray(m.video) ? m.video : m.video ? [m.video] : []);
 export const PIANI = { gratis: "Gratis", pro: "Lega Pro", prova: "Prova senza limiti" };
 export const inizioMese = (ms = Date.now()) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
-// La partita in omaggio: chi sta in una Lega Pro ne ha una al mese anche nel suo spazio da solo. Il piano degli altri posti lo dice il server: finche' non lo dice, l'omaggio non e' ancora acceso
-export const omaggioAcceso = () => spazi().some((x) => x.piano);
+// La partita inclusa: chi sta in una Lega Pro ne ha una al mese anche nel suo spazio Solo. Il piano degli altri posti lo dice il server
 export const legaDelDono = (l = lega()) => (l?.tipo === "solo" && l.piano !== "prova" ? spazi().find((x) => x.tipo !== "solo" && x.piano === "pro") || null : null);
 export function quota(l = lega()) {
-  const da = inizioMese(), set = S.tutti.partite.filter((m) => m.lega === l?.id).flatMap(videoDi).filter((v) => v.quando), conta = (q) => set.filter(q).reduce((n, v) => n + minutiDi(v), 0);
-  const usati = conta((v) => v.quando >= da), prima = conta((v) => v.quando < da), dono = legaDelDono(l), lim = limiteDi(l?.piano, l?.tipo, conf(), prima, !!dono);
+  const da = inizioMese(), set = S.tutti.partite.filter((m) => m.lega === l?.id).flatMap(videoDi).filter((v) => v.quando), conta = (q) => set.filter(q).reduce((n, v) => n + minutiDi(v) - (v.extra || 0), 0);
+  const prima = conta((v) => v.quando < da), dono = legaDelDono(l), lim = limiteDi(l?.piano, l?.tipo, conf(), prima, !!dono);
   // I minuti di partenza contano finche' sono piu' dell'omaggio
   const regalo = !!dono && (l.piano === "pro" || conf().inizio - prima < conf().omaggio);
-  return { usati, limite: lim, piena: usati >= lim, resta: Math.max(0, lim - usati), inizio: l?.piano === "gratis" && prima < conf().inizio && !regalo, dono: regalo ? dono : null };
+  const q = conto(set, lim, l?.extra, da);
+  return { ...q, limite: lim, piena: !q.resta, inizio: l?.piano === "gratis" && prima < conf().inizio && !regalo, dono: regalo ? dono : null };
 }
+
+// Le partite che si comprano una alla volta. Si accendono e si spengono dal gestionale. In una lega solo quella da una: con quella da tre costerebbe meno della Lega Pro
+export const partiteSingole = () => { const c = conf(); return !c.pacchetti ? [] : [{ id: "una", n: 1, prezzo: c.prezzo1 }, { id: "tre", n: 3, prezzo: c.prezzo3 }].slice(0, daSolo() ? 2 : 1).map((p) => ({ ...p, min: p.n * PARTITA, sconto: Math.round(100 - (100 * p.prezzo) / (p.n * c.prezzo1)) })); };
 
 // ---------- avvisi ----------
 // La lista si pulisce da sola: un mese al massimo, e di una partita proposta non serve piu' niente quando e' passata o non c'e' piu'
@@ -122,7 +125,7 @@ export async function avvisa(a) {
   await metti("avvisi", { id: nuovoId(), quando: Date.now(), lega: S.mio.lega, da: S.mio.io, ...a });
   for (const v of [...S.avvisi].sort((p, q) => q.quando - p.quando).filter((v, i) => i >= 60 || v.quando < Date.now() - MESE)) leva("avvisi", v.id).catch(() => {});
 }
-export const TIPI = [["partita", "Statistiche pronte"], ["analisi", "Analisi dei tuoi video"], ["medaglia", "Badge e livelli"], ["uscita", "Chi vuole giocare"], ["lega", "Chi entra nella lega"]];
+export const TIPI = [["partita", "Partite pubblicate"], ["analisi", "Analisi dei tuoi video"], ["medaglia", "Badge e livelli del pass"], ["uscita", "Proposte di partita"], ["lega", "Nuovi giocatori in lega"]];
 export const mieiAvvisi = () => S.avvisi.filter((a) => (!a.per || a.per.includes(S.mio.io)) && a.tranne !== S.mio.io && S.mio.spenti?.[a.tipo] !== true && !scaduto(a)).sort((a, b) => b.quando - a.quando);
 // Della stessa partita proposta vale l'ultima notizia, e i badge della stessa settimana stanno in una riga
 export function avvisiInsieme(letti) {
@@ -146,11 +149,11 @@ export async function pubblica(m) {
     const pm = Object.fromEntries(St.medaglie(prima[id]).map((x) => [x.id, x.livello]));
     const nuove = St.medaglie(dopo[id]).filter((x) => x.livello > pm[x.id]).map((x) => `${x.nome} ${St.LIVELLI[x.livello]}`);
     const l0 = St.livelloPass(St.puntiPass(prima[id], st, gio(id)?.x2)).livello, l1 = St.livelloPass(St.puntiPass(dopo[id], st, gio(id)?.x2)).livello;
-    const r = [...(l1 > l0 ? [`Pass al livello ${l1}`] : []), ...nuove.slice(0, 3), ...(nuove.length > 3 ? [`altre ${nuove.length - 3} badge`] : [])];
+    const r = [...(l1 > l0 ? [`Pass, livello ${l1}`] : []), ...nuove.slice(0, 3), ...(nuove.length > 3 ? [nuove.length === 4 ? "1 altro badge" : `altri ${nuove.length - 3} badge`] : [])];
     if (r.length) novita[id] = r.join(", ");
   });
-  await avvisa({ tipo: "partita", titolo: "Statistiche pronte", testo: `${m.giocatori.filter((id) => id !== NESSUNO).map((id) => gio(id).nome).join(", ")}. ${t.risultato}`, testi, va: `partita-${m.id}` });
-  if (Object.keys(novita).length) await avvisa({ tipo: "medaglia", titolo: "Novità per te", testi: novita, per: Object.keys(novita), va: "stagione" });
+  await avvisa({ tipo: "partita", titolo: "Partita pubblicata", testo: `${m.giocatori.filter((id) => id !== NESSUNO).map((id) => gio(id).nome).join(", ")}. ${t.risultato}`, testi, va: `partita-${m.id}` });
+  if (Object.keys(novita).length) await avvisa({ tipo: "medaglia", titolo: "Pass e badge", testi: novita, per: Object.keys(novita), va: "stagione" });
 }
 
 // ---------- pass, sfide, negozio ----------
@@ -195,5 +198,14 @@ export const daRiscattare = (g) => passPronti(g).length + sfidePronte(g).length;
 // ---------- lo shop ----------
 export const vendita = (ora = Date.now()) => Ve.vendita(decisi(), ora);
 
+// Di solito un video e' un set. Non quando e' lungo, perche' ne contiene piu' d'uno, e non quando un set e' diviso tra due video (certi telefoni spezzano la registrazione da soli).
+// Allora si guardano tutti i video come uno solo e si chiede quanti set sono: senza saperlo il punteggio verrebbe di fantasia. divisa = quanti video sono gia' stati sistemati cosi'
+export function daDividere(m) {
+  if (m.stato !== "domande" || m.fissata || !m.punti?.some((p) => p.serve)) return null; const v = videoDi(m), nv = m.divisa || 0; if (nv >= v.length) return null;
+  let t = v.slice(0, nv).reduce((n, x) => n + x.durata, 0); const da = t, parti = v.slice(nv).map((x) => { const q = { n: m.punti.filter((p) => p.t >= t - 0.5 && p.t < t + x.durata - 0.5).length, durata: x.durata }; t += x.durata; return q; });
+  const uno = parti.length === 1, lungo = parti.some((x) => x.n >= (uno ? 80 : 95) || (x.n >= (uno ? 60 : 75) && x.durata >= (uno ? 3000 : 4200))), corto = parti.slice(0, -1).some((x) => x.n && x.n < 34);
+  if (!m.spezzata && ((!lungo && !corto) || m.punti.some((p) => p.t >= da - 0.5 && (p.certo || p.finitoSet || p.setNo)))) return null;
+  return { da, a: t, video: parti.length, durata: t - da };
+}
 // Quante domande vede davvero chi ha caricato: i game di un set si segnano tutti insieme e contano come una sola
-export const domandeDi = (m, quali = null) => new Set((quali || (m.punti || []).map((_, i) => i).filter((i) => m.punti[i].dubbio)).map((k) => { const p = m.punti[k]; return p.set ? `s${k}` : p.sospetto || !p.ultimo ? `p${k}` : `g${m.punti.slice(0, k).filter((x) => x.set || x.finitoSet).length}`; })).size;
+export const domandeDi = (m, quali = null) => (!quali && daDividere(m) ? 1 : 0) + new Set((quali || (m.punti || []).map((_, i) => i).filter((i) => m.punti[i].dubbio)).map((k) => { const p = m.punti[k]; return p.set ? `s${k}` : p.sospetto || !p.ultimo ? `p${k}` : `g${m.punti.slice(0, k).filter((x) => x.set || x.finitoSet).length}`; })).size;

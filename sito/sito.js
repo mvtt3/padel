@@ -156,7 +156,7 @@
     metti(trep, 'transform', `translate3d(${cx.toFixed(1)}px,${(cy + M.alto * s / 2 - 3 * s).toFixed(1)}px,0) scale(${s.toFixed(4)})`);
     metti(pinza, 'transform', `translate3d(${cx.toFixed(1)}px,${(cy - M.alto * s / 2).toFixed(1)}px,0) scale(${s.toFixed(4)})`);
     metti(velo, 'opacity', (1 - tra(t, .05, .6)).toFixed(3));
-    scena.classList.toggle('scoperto', t > .5);
+    scena.classList.toggle('ametaz', t > .5); scena.classList.toggle('scoperto', t > (M.largo ? .5 : .8)); // sul telefono il secondo titolo aspetta che il disegno gli lasci posto
     // battito di ciglia a ogni cambio di ripresa
     let chiuse = 0; if (tutto > .3) partito = true;
     if (partito && !calmo.matches && partita.readyState > 2 && (!partita.paused || tv > .3)) chiuse = Math.max(morbido(tra(tv, dura - .17, dura - .05)), 1 - morbido(tra(tv, .03, .24)));

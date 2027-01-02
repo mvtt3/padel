@@ -94,7 +94,8 @@ export function chiamata(s) {
   return a > b ? "Vantaggio A" : "Vantaggio B";
 }
 
-export function gioca(s, vince, cambia = null) {
+// salto = nel set nuovo comincia a battere l'altra coppia, non quella a cui toccherebbe: tra amici succede. cfg.salti dice in quali set e' successo
+export function gioca(s, vince, cambia = null, salto = null) {
   if (s.vinta) return s;
   const i = vince === "A" ? 0 : 1;
   const n = { ...s, set: s.set, game: [...s.game], punti: [...s.punti], evento: {} };
@@ -121,6 +122,7 @@ export function gioca(s, vince, cambia = null) {
       if (soloTb) fine[i]++;
       n.set = [...s.set, s.tb && !soloTb ? [...fine, persi] : soloTb ? [...fine, "tb"] : fine];
       n.game = [0, 0];
+      if (salto ?? s.cfg.salti?.includes(n.set.length)) { n.giro = (n.giro + 1) % 4; n.salti = [...(s.salti || []), n.set.length]; }
       if (setVinti(n, i) >= s.cfg.setVinti) {
         n.vinta = vince;
         n.evento.partita = vince;
@@ -180,7 +182,7 @@ export function arbitra(oss, cfg, partenze, { fascio = 240 } = {}) {
       const visto = (ok, p) => (base += L(ok ? p : 1 - p));
       if (o.serve) visto((o.serve === "vicini") === (q.serve === q.vicini), PESI.serve);
       if (o.lato && q.lato) visto(o.lato === q.lato, PESI.lato);
-      if (o.nuovo != null) visto(o.nuovo === (q.game[0] === h.s.game[0] && h.s.punti[0] + h.s.punti[1] === 0), o.deciso ? 0.995 : PESI.nuovo);
+      if (o.nuovo != null) visto(o.nuovo === (q.game[0] === h.s.game[0] && h.s.punti[0] + h.s.punti[1] === 0), o.fisso ? 0.99999 : o.deciso ? 0.995 : PESI.nuovo);
       if (o.chiVicino) visto(o.chiVicino === q.vicini, PESI.chiVicino);
       if (o.battitore != null) visto(o.battitore === q.battitore, PESI.battitore);
       for (const v of ["A", "B"]) {
@@ -190,12 +192,13 @@ export function arbitra(oss, cfg, partenze, { fascio = 240 } = {}) {
         const primo = gioca(h.s, v);
         const auto = h.s.cfg.cambio === "auto" && primo.evento.game, strade = auto && primo.evento.cambio ? [[true, 0.6], [false, 0.4]] : auto ? [[null, 0.92], [true, 0.08]] : [[null, 1]]; // un video puo' cominciare a set iniziato: il cambio campo capita anche dopo un game "pari"
         for (const [c, pc] of strade) {
-          const n = c === null ? primo : gioca(h.s, v, c);
+          for (const [salto, ps] of primo.evento.set && !primo.vinta && !h.s.cfg.salti ? [[false, 0.93], [true, 0.07]] : [[null, 1]]) {
+          const n = c === null && salto === null ? primo : gioca(h.s, v, c, salto);
           const k = chiave(n);
-          const lt = l + L(pc) + (o.finito == null ? 0 : L(o.finito === !!n.evento.game ? 0.9999 : 0.0001)) + (o.set == null ? 0 : L(o.set === !!n.evento.set ? 0.9999 : 0.0001)); // chi carica ha detto se con questo punto finisce il game, o il set
+          const lt = l + L(pc) + L(ps) + (o.finito == null ? 0 : L(o.finito === !!n.evento.game ? 0.9999 : 0.0001)) + (o.set == null ? 0 : L(o.set === !!n.evento.set ? 0.9999 : 0.0001)); // chi carica ha detto se con questo punto finisce il game, o il set
           const c0 = prossimi.get(k);
           if (!c0 || c0.l < lt) prossimi.set(k, { s: n, l: lt, via: { prima: h.via, v, q } });
-        }
+          } }
       }
     }
     if (!prossimi.size) return null;
@@ -238,7 +241,13 @@ export function solidita(oss, cfg, part, esito, quali) {
 // quanti = quanti game ha avuto il set, quando chi carica ha detto il risultato: allora devono tornare quelli, e il tredicesimo e' il tie-break
 const VALIDI = { oro: (n) => n >= 4 && n <= 7, vantaggi: (n) => n >= 4 && (n < 7 || n % 2 === 0), star: (n) => [4, 5, 6, 8, 10, 11].includes(n) };
 const LUNGO = 24, opposta = (x) => (x === "A" ? "B" : "A"), chiBatte = (s, v) => (s === "vicini" ? v : opposta(v));
-export function segmenta(p, parita = "oro", quanti = null) {
+// Al posto del terzo set si puo' giocare un tie-break solo, a 7 o a 10: un video intero con un game unico, chi batte cambia come nel tie-break
+// quanti = i punti giocati in tutto, quando chi carica ha detto il risultato
+export function soloTieBreak(p, meta = 10, quanti = null) { return segmenta(p, "oro", quanti, meta); }
+// Piu' set nello stesso video: si sa il risultato di ognuno, quindi quanti game ha e dove c'e' il tie-break. Resta da trovare dove finisce un set e comincia l'altro.
+// piano = [{ n: 10 }, { n: 13 }, { solo: 10 }], e l'ultimo puo' essere { n: null } se non e' finito. Torna l'indice del primo punto di ogni set
+export function tagliaSet(p, parita, piano) { const x = segmenta(p, parita, null, 0, piano); if (!x) return null; const r = [0]; let g = 0, k = 0; for (const s of piano.slice(0, -1)) { g += s.solo ? 1 : s.n; for (; k < g; k++); r.push(Math.min(...x.game[k].punti.map((y) => y.i))); } return { tagli: r, costo: x.costo }; }
+export function segmenta(p, parita = "oro", quanti = null, meta = 0, piano = null) {
   const n = p.length, pausa = p.map((x, i) => (i ? x.t - p[i - 1].fine : 0)), dura = (x) => x.fine - x.t;
   const ritmo = [...pausa.slice(1)].sort((a, b) => a - b)[n >> 1] ?? 15, montato = n > 5 && ritmo < 3.5; // senza pause: i tempi stretti non dicono piu' niente
   const diTroppo = p.map((x, i) => {
@@ -271,11 +280,13 @@ export function segmenta(p, parita = "oro", quanti = null) {
   const S = ["vicini", "lontani"], V = ["A", "B"], costi = {}, GIRA = { vicini: 1.2, lontani: 0.6 };
   for (let i = 0; i < n; i++) for (const s of S) for (const v of V) { costi[`${i}${s}${v}`] = allinea(i, s, v).righe; costi[`${i}${s}${v}g`] = allinea(i, s, v, null, false, true).righe; }
   // Il tie-break: batte uno, poi due a testa, si cambia campo ogni sei punti
-  const TB = 40, nelTb = (s, v, fermi) => (k) => { const vicina = !fermi && Math.floor((k - 1) / 6) % 2 ? opposta(v) : v, chi = Math.floor(k / 2) % 2 ? opposta(chiBatte(s, v)) : chiBatte(s, v); return { serve: chi === vicina ? "vicini" : "lontani", lato: k % 2 ? "destra" : "sinistra", vicina }; };
+  const tbFinito = (k, m) => (k >= m && k <= 2 * m - 2) || (k >= 2 * m && k % 2 === 0), TB = 40;
+  const chiudeTb = (A, m, aperto) => { let r = [1e9, 0, 0]; for (let k = 1; k <= TB; k++) for (let z = 0; z < 3 && z < k; z++) { const c = A[k - z] + z * 3 + (meta && quanti ? (k === quanti ? 0 : 1e6) : tbFinito(k, m) ? 0 : aperto ? 0.6 : 1e6); if (c < r[0]) r = [c, k, z]; } return { costo: r[0], k: r[1], z: r[2] }; };
+  const nelTb = (s, v, fermi) => (k) => { const vicina = !fermi && Math.floor((k - 1) / 6) % 2 ? opposta(v) : v, chi = Math.floor(k / 2) % 2 ? opposta(chiBatte(s, v)) : chiBatte(s, v); return { serve: chi === vicina ? "vicini" : "lontani", lato: k % 2 ? "destra" : "sinistra", vicina }; };
   // lo stesso tie-break serve a molte strade: si calcola una volta sola
   const gia = new Map(), tieBreak = (i, s, v, fermi) => { const h = `${i}${s}${v}${+fermi}`; let r = gia.get(h); if (!r) gia.set(h, (r = calcolaTb(i, s, v, fermi))); return r; };
   const calcolaTb = (i, s, v, fermi) => {
-    const di = nelTb(s, v, fermi), E = Array.from({ length: TB + 1 }, (_, k) => (k ? di(k) : null)); let A = new Float64Array(TB + 1).fill(1e9); A[0] = 0; const vie = [];
+    const di = nelTb(s, v, fermi), E = Array.from({ length: TB + 1 }, (_, k) => (k ? di(k) : null)); let A = new Float64Array(TB + 1).fill(1e9); A[0] = 0; const vie = [], file = [];
     for (let q = i; q < n; q++) {
       const x = p[q], B = new Float64Array(TB + 1).fill(1e9), W = new Int8Array(TB + 1), m = manca(q), t = diTroppo[q];
       for (let k = 0; k <= TB; k++) {
@@ -283,11 +294,16 @@ export function segmenta(p, parita = "oro", quanti = null) {
         if (k) { const e = E[k], base = (x.serve && x.serve !== e.serve ? 3.2 : 0) + (x.chiVicino && x.chiVicino !== e.vicina ? 1.6 : 0) + lato(x, k); for (let z = 0; z < 4 && k - 1 - z >= 0; z++) { const y = A[k - 1 - z] + z * m + base; if (y < c) { c = y; w = z; } } }
         B[k] = c; W[k] = w;
       }
-      A = B; vie.push(W);
+      A = B; vie.push(W); if (piano) file.push(A);
     }
-    let r = [1e9, 0, 0]; for (let k = 1; k <= TB; k++) for (let z = 0; z < 3 && z < k; z++) { const c = A[k - z] + z * 3 + ((k >= 7 && k <= 12) || (k >= 14 && k % 2 === 0) ? 0 : p[n - 1].finito ? 1e6 : 0.6); if (c < r[0]) r = [c, k, z]; }
-    return { costo: r[0], k: r[1], z: r[2], vie, di };
+    return { ...chiudeTb(A, meta || 7, !p[n - 1].finito), vie, di, ...(piano ? { file } : {}) };
   };
+  const esce = (s, v, j, k, z, tb, gira, i = 0) => {
+    const { vie } = tb || allinea(i, s, v, j, true, gira), punti = []; let q = k - z;
+    for (let r = j - 1; r >= i; r--) { const w = vie[r - i][q]; if (w < 0) punti.unshift({ i: r, via: true, prezzo: diTroppo[r] }); else { punti.unshift({ i: r, k: q, prima: w }); q -= 1 + w; } }
+    return { serve: s, vicina: v, k, dopo: z, punti, ...(tb ? { tb: true } : {}), di: tb ? tb.di : (x) => ({ serve: s, lato: x % 2 ? "destra" : "sinistra", vicina: v }) };
+  };
+  if (meta) { let m = null; for (const s of S) for (const v of V) for (const fermi of [false, true]) { const t = tieBreak(0, s, v, fermi), c = t.costo + (fermi ? 1.2 : 0); if (!m || c < m.c) m = { c, s, v, t }; } return m && m.c < 1e5 ? { regola: null, costo: m.c, game: [esce(m.s, m.v, n, m.t.k, m.t.z, m.t, false)] } : null; }
   const meno = (a, b, p) => (b && b[0] + p < a[0] ? [b[0] + p, b[1], b[2], true] : a);
   const cerca = (conta) => { let meglio = null;
   for (const [regola, ok] of Object.entries(VALIDI)) for (const fermi of [false, true]) {
@@ -305,6 +321,31 @@ export function segmenta(p, parita = "oro", quanti = null) {
     for (const o of D[n].values()) if ((quanti == null || !conta || o.g === quanti) && (!meglio || o.c < meglio.c - 1e-9)) meglio = { c: o.c, via: o.via, regola };
   }
   return meglio; };
+  if (piano) return segui();
+  // Tutta la partita in una volta. Si tiene il conto dei game: dove il piano dice che finisce un set si ricomincia da zero col cambio campo, e chi batte puo' non essere chi toccherebbe
+  function segui() {
+    const fini = new Map(), tb = new Map(); let g = 0; for (const s of piano) { if (s.solo) { tb.set(g, s.solo); g++; } else if (s.n) { if (s.n === 13) tb.set(g + 12, 7); g += s.n; } else g = Infinity; fini.set(g, s.solo ? 1 : s.n || 0); } const tot = g, attesi = piano.reduce((x, s) => x + (s.solo ? 2.5 : s.n || 8), 0); let meglio = null;
+    for (const [regola, ok] of Object.entries(VALIDI)) for (const fermi of [false, true]) {
+      const D = Array.from({ length: n + 1 }, () => new Map()), fine = {}, K = (s, v, dopo, g) => (((g * 2 + (s === "vicini" ? 1 : 0)) * 2) + (v === "A" ? 1 : 0)) * 2 + (dopo ? 1 : 0);
+      const stato = (j, s, v, dopo, c, via, g) => { if (g > tot || Math.abs(g - (attesi * j) / n) > 6) return; const k = K(s, v, dopo, g), o = D[j].get(k); if (!o || c < o.c) D[j].set(k, { s, v, dopo, c, via, g }); };
+      const avanti = (i, s, v, c, via, g, poi) => {
+        if (tb.has(g)) { const m = tb.get(g), t = tieBreak(i, s, v, fermi); for (let j = i + 5; j <= Math.min(n, i + TB); j++) { const x = chiudeTb(t.file[j - i - 1], m, j === n && !p[n - 1].finito); if (x.costo > 1e5) continue; const fv = t.di(x.k).vicina, fs = chiBatte(s, v) === fv ? "vicini" : "lontani"; stato(j, fs, fv, poi, c + x.costo, { i, j, s, v, k: x.k, z: x.z, tb: t, prima: via }, g + 1); } return; }
+        const h = `${i}${s}${v}`, Q = costi[h], RG = costi[h + "g"], F = (fine[h] ??= []);
+        for (let j = i + 1; j <= Math.min(oltre[i], i + Q.length); j++) { const m = (F[j - i] ??= meno(chiude(Q[j - i - 1], ok, i === 0, j === n), chiude(RG[j - i - 1], ok, i === 0, j === n), GIRA[s])); if (m[0] < 1e5) stato(j, s, v, poi, c + m[0], { i, j, s, v, k: m[1], z: m[2], gira: m[3], prima: via }, g + 1); }
+      };
+      for (const s of S) for (const v of V) avanti(0, s, v, (regola === parita ? 0 : 3) + (fermi ? 1.2 : 0) + (v === "B" ? 0.3 : 0), null, 0, true);
+      for (let i = 1; i < n; i++) for (const o of [...D[i].values()]) {
+        if (o.g >= tot) continue; const nuovo = fini.has(o.g), attesa = nuovo ? fini.get(o.g) % 2 === 1 : o.dopo, w = pausa[i];
+        for (const cambia of fermi ? [false] : [true, false]) for (const salta of nuovo ? [false, true] : [false]) {
+          const v = cambia ? opposta(o.v) : o.v, tocca = salta ? chiBatte(o.s, o.v) : opposta(chiBatte(o.s, o.v)), s = tocca === v ? "vicini" : "lontani";
+          avanti(i, s, v, o.c + (fermi || cambia === attesa ? 0 : 2.4) + (salta ? 2.6 : 0) + (cambia ? (w < 15 ? 0.8 : w >= 45 ? -0.3 : 0) : w >= 75 && !nuovo ? 0.5 : 0) - (nuovo ? Math.min(1, w / 60) + 4 * Math.max(0, Math.min(1, (w - 45) / 60)) : 0), o.via, o.g, nuovo || !cambia);
+        }
+      }
+      for (const o of D[n].values()) if ((tot === Infinity ? o.g > Math.max(...[...fini.keys()].filter((x) => x < Infinity), 0) : o.g === tot) && (!meglio || o.c < meglio.c - 1e-9)) meglio = { c: o.c, via: o.via, regola };
+    }
+    if (!meglio) return null; const G = []; for (let x = meglio.via; x; x = x.prima) G.unshift(x);
+    return { regola: meglio.regola, costo: meglio.c, game: G.map(({ i, j, s, v, k, z, tb, gira }) => esce(s, v, j, k, z, tb, gira, i)) };
+  }
   const lunghi = (x) => { let g = 0; for (let y = x?.via; y; y = y.prima) g++; return g; };
   let meglio = cerca(false); const g = lunghi(meglio);
   // contare anche i game costa tempo: si fa solo se il numero non torna, o se c'e' odore di tie-break
@@ -312,9 +353,5 @@ export function segmenta(p, parita = "oro", quanti = null) {
   if (!meglio) return null;
   const G = []; for (let x = meglio.via; x; x = x.prima) G.unshift(x);
   // si ripercorre ogni game per sapere quali punti sono di troppo e dove ne mancano
-  return { regola: meglio.regola, costo: meglio.c, game: G.map(({ i, j, s, v, k, z, tb, gira }) => {
-    const { vie } = tb || allinea(i, s, v, j, true, gira), punti = []; let q = k - z;
-    for (let r = j - 1; r >= i; r--) { const w = vie[r - i][q]; if (w < 0) punti.unshift({ i: r, via: true, prezzo: diTroppo[r] }); else { punti.unshift({ i: r, k: q, prima: w }); q -= 1 + w; } }
-    return { serve: s, vicina: v, k, dopo: z, punti, ...(tb ? { tb: true } : {}), di: tb ? tb.di : (x) => ({ serve: s, lato: x % 2 ? "destra" : "sinistra", vicina: v }) };
-  }) };
+  return { regola: meglio.regola, costo: meglio.c, game: G.map(({ i, j, s, v, k, z, tb, gira }) => esce(s, v, j, k, z, tb, gira, i)) };
 }

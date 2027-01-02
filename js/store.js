@@ -32,9 +32,9 @@ const CASA = globalThis.document?.querySelector?.('meta[name="padel-casa"]')?.co
 export const casa = SERVER ? (CASA ? new URL(CASA, globalThis.location?.href).href : new URL("/", new URL(SERVER, globalThis.location?.href)).href) : "";
 export async function chiama(op, d = {}, { ms = 25000, segnale } = {}) {
   let r;
-  try { r = await fetch(SERVER, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...d, op, chiave: laChiave() }), signal: scade(ms, segnale) }); } catch (e) { throw segnale?.aborted ? { code: "cancelled" } : { code: "rete", message: "Manca la rete" }; }
+  try { r = await fetch(SERVER, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...d, op, chiave: laChiave() }), signal: scade(ms, segnale) }); } catch (e) { throw segnale?.aborted ? { code: "cancelled" } : { code: "rete", message: "Nessuna connessione. Riprova" }; }
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw { code: j?.code || (r.status >= 500 ? "upstream_error" : "richiesta"), message: j?.message || "Il server non ha risposto", stato: r.status };
+  if (!r.ok) throw { code: j?.code || (r.status >= 500 ? "upstream_error" : "richiesta"), message: j?.message || "Il server non risponde. Riprova tra poco", stato: r.status };
   return j;
 }
 const passa = (e) => e.code === "rete" || e.stato >= 500;
@@ -107,7 +107,7 @@ async function remoto() {
     annuncio: (tipo) => chiama("annuncio", { tipo }, { ms: 60000 }),
     inciampo: (x) => chiama("inciampo", x), async inciampi() { return (await chiama("inciampi")).l; },
   };
-  if (!s.uid) for (;;) { try { await giraOra(); break; } catch (e) { const p = document.querySelector("#app .m"); if (p) p.textContent = e.code === "rete" ? "Manca la rete, riprovo" : "Il server non risponde, riprovo"; await new Promise((ok) => setTimeout(ok, 3000)); } } else giraOra().catch(() => s.linea?.(false));
+  if (!s.uid) for (;;) { try { await giraOra(); break; } catch (e) { const p = document.querySelector("#app .m"); if (p) p.textContent = e.code === "rete" ? "Nessuna connessione. Nuovo tentativo in corso..." : "Il server non risponde. Nuovo tentativo in corso..."; await new Promise((ok) => setTimeout(ok, 3000)); } } else giraOra().catch(() => s.linea?.(false));
   ogni(); return s;
 }
 // Chi legge i fotogrammi: stessa forma di quello delle pagine Claude, ma passa dal nostro server

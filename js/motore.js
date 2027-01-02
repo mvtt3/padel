@@ -10,7 +10,7 @@ import { Sorgente, Unita } from "./video.js";
 import * as SC from "./scorta.js"; import { altroVideo, impronta } from "./impronta.js";
 import { usa } from "./store.js";
 import { acceso, permessoAvvisi, avvisoTelefono, lavoroSfondo, fineSfondo } from "./telefono.js";
-import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf, domandeDi } from "./dati.js";
+import { S, gio, partita, salvaPartita, salvaLettura, nuovoId, avvisa, videoDi, conf, domandeDi, daDividere } from "./dati.js"; import { tagliaSet } from "./regole.js";
 
 export const V = { sorgente: null, partita: null }; // i video aperti adesso
 export const J = { attivo: false, id: null }; // l'analisi in corso
@@ -37,11 +37,15 @@ export const ricettaDi = (s) => TUTTE.find((r) => ["trova", "legge", "dubbi"].ev
 export const nomeRicetta = (s) => ricettaDi(s)?.nome || (s ? `${A.modello(s.legge)?.nome || s.legge}${s.dubbi ? `, dubbi a ${A.modello(s.dubbi)?.nome || s.dubbi}` : ""}` : "A mano");
 
 export const durataTot = (m) => videoDi(m).reduce((n, v) => n + v.durata, 0);
-export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: videoDi(m).reduce((r, v) => [...r, r.at(-1) + v.durata], [0]).slice(0, -1) });
-export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "boh", "set", "setNo", "setBoh", "finitoSet", "quanti", "letto", "parte"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
+// Dove comincia ogni set: ogni video e' un set, tranne i video gia' divisi, dove contano i tagli
+const inizi = (m) => { const v = videoDi(m).reduce((r, x) => [...r, r.at(-1) + x.durata], [0]).slice(0, -1); return m.divisa ? [0, ...(m.tagli || []), ...v.slice(m.divisa)] : v; };
+export const configDi = (m) => ({ ...m.config, area: m.config?.area || { su: 0, giu: 100, sx: 0, dx: 100 }, nomi: m.giocatori.map((g) => gio(g).nome), maglie: m.maglie, singolo: !!m.singolo, regole: m.regole, figure: m.figure, inizi: inizi(m) });
+export const asciutto = (p) => { const x = { t: p.t, fine: p.fine, v: p.v, come: p.come || "non si vede", chi: p.chi ?? null, colpo: p.colpo || "non si vede" }; for (const k of ["serve", "lato", "nuovo", "chiVicino", "w", "wc", "vince", "sic", "nota", "corretto", "dubbio", "certo", "chiCerto", "riletto", "forse", "stima", "finito", "ultimo", "ultimissimo", "visto", "sospetto", "confermato", "aggiunto", "boh", "set", "setNo", "setBoh", "finitoSet", "quanti", "quantiTb", "parz", "letto", "parte", "soloTb"]) if (p[k] != null && p[k] !== false && p[k] !== "") x[k] = p[k]; return x; };
 
 // L'arbitro ripassa tutti i punti ogni volta che qualcosa cambia. Non in una partita fissata: li' chi guardava le clip ha gia' detto tutto, e rifare i conti da capo sposterebbe game gia' confermati
-const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } } m.punti = m.punti.map(asciutto); try { assesta(m, sviluppa(m).passi); } catch (e) { console.warn("precisi", e); } return m; };
+// Un video che non e' l'ultimo e ha troppo pochi game per un set intero: il set continua nel video dopo. Allora si chiede com'e' andata tutta la partita
+function setSpezzato(m) { if (m.stato === "pubblicata" || m.punti.some((p) => p.certo)) return; const v = videoDi(m), g = (m.regole?.gameSet || 6) - 1; let da = 0; for (const x of v.slice(0, -1)) { const a = da + x.durata, qui = m.punti.filter((p) => p.t >= da - 0.5 && p.t < a - 0.5); if (qui.length && !qui.some((p) => p.finitoSet || p.setNo) && qui.filter((p) => p.ultimo).length < g) { m.spezzata = true; return; } da = a; } }
+const segna = (m, g) => { if (g) { m.ordine = conBatte(g.ordine, m.batte); m.vicini = g.vicini; if (g.regola) { m.regole = { ...m.regole, parita: g.regola }; m.regolaVista = true; } if (g.terzo && g.terzo !== m.regole?.terzo) m.regole = { ...m.regole, terzo: g.terzo }; if (g.salti) m.regole = { ...m.regole, salti: g.salti }; else if (m.regole?.salti) { const { salti, ...r } = m.regole; m.regole = r; } } if (g && !m.divisa) setSpezzato(m); m.punti = m.punti.map(asciutto); try { assesta(m, sviluppa(m).passi); } catch (e) { console.warn("precisi", e); } return m; };
 // Chi dei due batte lo si capisce dal video. Quello che non e' chiaro si chiede, facendo vedere la clip
 export function chiBatteDaSe(m, battute = []) {
   if (m.batte !== null || m.singolo) return m; let b = null; try { b = battitori({ ...m, tracce: [...(m.tracce || []), ...battute].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("battuta", e); } if (!b) return m; m.batteVoti = [b.A.voti, b.A.su, b.B.voti, b.B.su];
@@ -51,16 +55,20 @@ export function chiBatteDaSe(m, battute = []) {
 // Quale coppia e' vicina e da che lato si batte: dove il telefono ha visto bene le posizioni, corregge quello che ha letto l'AI
 export function lettiMeglio(m, punti, tracce) { if (m.singolo || !tracce?.length) return punti; try { return correggi({ ...m, punti, tracce: [...tracce].sort((x, y) => x[0] - y[0]) }); } catch (e) { console.warn("letture", e); return punti; } }
 export function sistema(m) {
-  let g = null; if (!m.fissata && m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null); g = A.giudica(m.punti, configDi(m)); }
+  if (daDividere(m)) return segna(m, null);
+  let g = null; if (!m.fissata && m.punti.some((p) => p.serve || p.vince)) { m.punti = A.pareggia(m.punti, m.regole?.parita, configDi(m).inizi, m.config?.foto ?? null, m.regole?.terzo); g = A.giudica(m.punti, configDi(m)); }
   return segna(m, g);
 }
 // Lo stesso conto fuori dalla schermata. Se il telefono non ce la fa si fa qui, come prima
 const conti = { w: null, n: 0, attese: new Map() };
+const lavoraConti = (x) => { if (!conti.w) { conti.w = new Worker(new URL("./conti-lavoro.js", import.meta.url), { type: "module" }); conti.w.onmessage = ({ data }) => { conti.attese.get(data.n)?.(data); conti.attese.delete(data.n); }; conti.w.onerror = () => { for (const f of conti.attese.values()) f({ errore: "spento" }); conti.attese.clear(); conti.w = null; }; }
+  const n = ++conti.n; return new Promise((ok) => { const fine = setTimeout(() => ok({ errore: "lento" }), 25000); conti.attese.set(n, (d) => { clearTimeout(fine); ok(d); }); conti.w.postMessage({ ...x, n }); }); };
+// Dove finisce un set e comincia l'altro, quando sono nello stesso video
+export async function trovaTagli(punti, parita, piano) { try { const r = await lavoraConti({ punti, parita, piano }); if (r.errore) throw new Error(r.errore); return r.taglio; } catch { return tagliaSet(punti, parita, piano); } }
 async function sistemaFuori(m) {
-  if (m.fissata || !m.punti.some((p) => p.serve || p.vince)) return segna(m, null);
+  if (daDividere(m) || m.fissata || !m.punti.some((p) => p.serve || p.vince)) return segna(m, null);
   try {
-    if (!conti.w) { conti.w = new Worker(new URL("./conti-lavoro.js", import.meta.url), { type: "module" }); conti.w.onmessage = ({ data }) => { conti.attese.get(data.n)?.(data); conti.attese.delete(data.n); }; conti.w.onerror = () => { for (const f of conti.attese.values()) f({ errore: "spento" }); conti.attese.clear(); conti.w = null; }; }
-    const n = ++conti.n, { inizi, vicini, primo, regole, singolo } = configDi(m), r = await new Promise((ok) => { const x = setTimeout(() => ok({ errore: "lento" }), 25000); conti.attese.set(n, (d) => { clearTimeout(x); ok(d); }); conti.w.postMessage({ n, punti: m.punti, parita: m.regole?.parita, cfg: { inizi, vicini, primo, regole, singolo }, foto: m.config?.foto ?? null }); });
+    const { inizi, vicini, primo, regole, singolo } = configDi(m), r = await lavoraConti({ punti: m.punti, parita: m.regole?.parita, cfg: { inizi, vicini, primo, regole, singolo }, foto: m.config?.foto ?? null });
     if (r.errore) throw new Error(r.errore); m.punti = r.punti; return segna(m, r.g);
   } catch { return sistema(m); }
 }
@@ -68,7 +76,7 @@ export const rigiudica = async (m) => salvaPartita(await sistemaFuori(m));
 
 // ---------- i file ----------
 // Una foto, un documento: si dice subito cos'e', invece di provare ad aprirlo
-export const nonVideo = (f) => { const t = f.type || "", n = f.name || ""; return t.startsWith("video/") || /\.(mp4|mov|m4v|3gp|3g2|webm|mkv|avi|mts|m2ts|hevc|qt)$/i.test(n) ? "" : t.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(n) ? "Questa è una foto, mi serve il video" : t || /\.[a-z0-9]{2,5}$/i.test(n) ? "Questo file non è un video" : ""; };
+export const nonVideo = (f) => { const t = f.type || "", n = f.name || ""; return t.startsWith("video/") || /\.(mp4|mov|m4v|3gp|3g2|webm|mkv|avi|mts|m2ts|hevc|qt)$/i.test(n) ? "" : t.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(n) ? "Il file è una foto. Scegli un video" : t || /\.[a-z0-9]{2,5}$/i.test(n) ? "Il file non è un video" : ""; };
 export async function apriFile(files) {
   for (const f of files) { const no = nonVideo(f); if (no) throw new Error(no); }
   const parti = [];
@@ -82,7 +90,7 @@ export const tieni = (id, u) => { if (V.sorgente && V.sorgente !== u && !J.attiv
 export async function riapri(m, files) {
   const parti = await apriFile(files), v = videoDi(m), miei = V.partita === m.id && !J.attivo ? V.sorgente?.parti : null, posti = v.map((_, i) => miei?.[i] || null), prima = posti.filter(Boolean).length;
   for (const p of parti) { let i = v.findIndex((x, k) => !posti[k] && Math.abs(x.durata - p.durata) <= 3); if (i >= 0 && v[i].firma) { p.firma = await impronta(p).catch(() => null); if (altroVideo(v[i], p)) i = -1; } if (i < 0) p.chiudi(); else posti[i] = p; }
-  if (posti.filter(Boolean).length === prima) throw new Error("Non è il video di questa partita");
+  if (posti.filter(Boolean).length === prima) throw new Error("Il video non corrisponde a questa partita");
   const u = new Unita(posti, v.map((x) => x.durata)); if (miei) V.sorgente = null; tieni(m.id, u); return u;
 }
 
@@ -111,7 +119,7 @@ export async function lavora(m, lavoro, prova = false) {
   const u = V.sorgente, code = [], stop = new Promise((_, no) => segnale.addEventListener("abort", () => no({ code: "cancelled" }), { once: true })), o = (p) => { code.push(p); return Promise.race([p, stop]); }; stop.catch(() => {});
   SVEGLIA.cambia(true);
   let ultimo = Date.now(), guasto = false;
-  acceso(true); if (!prova) { permessoAvvisi(); lavoroSfondo("Preparo il video", "Puoi usare il telefono", 0); }
+  acceso(true); if (!prova) { permessoAvvisi(); lavoroSfondo("Analisi in corso", "Puoi usare altre app", 0); }
   const conserva = async () => { if (!prova && partita(m.id)) { m = { ...(partita(m.id) || m), lavoro }; await salvaPartita(m).catch(() => {}); } };
   try {
     await o(Promise.race([prima, new Promise((ok) => setTimeout(ok, 25000))])); if (u) u.stop = segnale;
@@ -124,7 +132,7 @@ export async function lavora(m, lavoro, prova = false) {
     // il ritaglio si decide una volta sola: dopo una pausa i fotogrammi nuovi devono essere uguali ai vecchi
     if (!lavoro.giro && !inFila(lavoro) && V.sorgente?.inizi) lavoro.lati = lati(V.sorgente.inizi.map((_, i) => lavoro.camere?.[i]));
     J.occhio = occhio; const raccogli = () => { if (!occhio) return; const visti = new Set((lavoro.tracce || []).map((x) => x[0])); lavoro.tracce = [...(lavoro.tracce || []), ...occhio.tracce.filter((x) => !visti.has(x[0]))].sort((x, y) => x[0] - y[0]); lavoro.camere = { ...lavoro.camere, ...Object.fromEntries(Object.entries(occhio.camere).filter(([, c]) => c)) }; occhio.tracce = []; };
-    const r = await o(A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo, lati: lavoro.lati }, lavoro, sample, guarda: !prova, segnale, avanza: (x) => { if (segnale.aborted) return; if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso && !occhio.ripasso) { V.sorgente && (V.sorgente.spia = null); let u = Date.now(); const metti = () => { raccogli(); return conserva(); }; occhio.ripasso = occhio.finito().then(metti).then(() => occhio.ripassa(V.sorgente, pezzo.da, pezzo.a, (lavoro.tracce || []).map((x) => Math.round(x[0])), () => { if (Date.now() - u > 45000) { u = Date.now(); metti(); } })).catch(() => {}); } } J.stato = x; const p = A.percento(x); if (!prova) lavoroSfondo(x.fase === "attesa" ? "Aspetto il risultato" : "Preparo il video", x.fase === "attesa" ? "Ti avviso appena è pronto" : "Puoi usare il telefono", x.fase === "attesa" ? -1 : p); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } }));
+    const r = await o(A.analizza({ sorgente: V.partita === m.id ? V.sorgente : null, salva: conserva, m: { ...cfg, pezzo, lati: lavoro.lati }, lavoro, sample, guarda: !prova, segnale, avanza: (x) => { if (segnale.aborted) return; if (x.fase === "attesa") { acceso(false); if (occhio && !occhio.chiuso && !occhio.ripasso) { V.sorgente && (V.sorgente.spia = null); let u = Date.now(); const metti = () => { raccogli(); return conserva(); }; occhio.ripasso = occhio.finito().then(metti).then(() => occhio.ripassa(V.sorgente, pezzo.da, pezzo.a, (lavoro.tracce || []).map((x) => Math.round(x[0])), () => { if (Date.now() - u > 45000) { u = Date.now(); metti(); } })).catch(() => {}); } } J.stato = x; const p = A.percento(x); if (!prova) lavoroSfondo(x.fase === "attesa" ? "Video ricevuto" : "Analisi in corso", x.fase === "attesa" ? "Una notifica avvisa al termine" : "Puoi usare altre app", x.fase === "attesa" ? -1 : p); J.viaPerc ??= [Date.now(), p]; SVEGLIA.cambia(); if (Date.now() - ultimo > 20000) { ultimo = Date.now(); conserva(); } } }));
     await salvaLettura({ id: nuovoId(), lega: m.lega ?? S.mio.lega, partita: m.id, quando: Date.now(), scelta: lavoro.scelta, prova: !!prova, pezzo, costo: lavoro.costo, letti: lavoro.letti, scritti: lavoro.scritti, ms: lavoro.ms, vero: !!lavoro.vero, chiamate: lavoro.chiamate, altri: lavoro.altri, punti: r.punti.map((p) => ({ t: p.t, fine: p.fine, v: p.v, come: p.come || null, chi: p.chi ?? null, dubbio: p.dubbio || undefined })) });
     // aperta su due telefoni: se l'altro ha gia' finito, qui non si tocca niente
     if (!prova && partita(m.id) && partita(m.id).stato !== "analisi") { J.attivo = false; J.id = null; acceso(false); fineSfondo(); if (occhio) { occhio.chiuso = true; occhio.spegni("fine"); } return SVEGLIA.cambia(true); }
@@ -141,15 +149,15 @@ export async function lavora(m, lavoro, prova = false) {
       await sistemaFuori(x); chiBatteDaSe(x, battute); x.stato = "domande"; if (lavoro.scheda?.cosa?.length) x.ripresa = { cosa: lavoro.scheda.cosa }; delete x.lavoro;
       await salvaPartita(x);
       const n = domandeDi(x);
-      await avvisa({ tipo: "analisi", titolo: "Analisi finita", testo: n ? `Rispondi a ${n === 1 ? "una domanda" : `${n} domande`} e la partita è pronta` : "La partita è pronta, pubblicala per la lega", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });
+      await avvisa({ tipo: "analisi", titolo: "Analisi completata", testo: n ? `Rispondi a ${n === 1 ? "1 domanda" : `${n} domande`} per confermare il risultato` : "La partita è pronta da pubblicare", per: [x.da ?? S.mio.io], va: `domande-${x.id}` });
     }
     J.attivo = false; J.id = null;
-    avvisoTelefono("Analisi finita", "Rispondi a qualche domanda e la partita è pronta");
+    avvisoTelefono("Analisi completata", "Apri la partita per confermare il risultato");
     SVEGLIA.fatto(m.id, prova); if (!prova) tieniClip(m.id);
   } catch (err) {
-    if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && !["video", "quota"].includes(err?.code)) racconta({ passo: "analisi", err: String(err?.reason || err?.code || err?.message || "").slice(0, 80), min: Math.round(durataTot(m) / 60) }); if (!prova && err?.code !== "video") avvisoTelefono("Analisi ferma", "Apri l'app per farla ripartire"); }
-    if (err?.code === "video") avvisoTelefono("Guarda il video", "Si vede male, scegli se analizzarlo lo stesso");
-    J.pausa = err?.code === "cancelled"; J.errore = J.pausa ? "Riprendi quando vuoi, riparte da qui" : A.messaggio(err); guasto = true;
+    if (err?.code !== "cancelled") { console.warn("analisi", err); if (!prova && !["video", "quota"].includes(err?.code)) racconta({ passo: "analisi", err: String(err?.reason || err?.code || err?.message || "").slice(0, 80), min: Math.round(durataTot(m) / 60) }); if (!prova && err?.code !== "video") avvisoTelefono("Analisi interrotta", "Apri l'app per riprenderla"); }
+    if (err?.code === "video") avvisoTelefono("Qualità del video insufficiente", "Apri l'app per scegliere come procedere");
+    J.pausa = err?.code === "cancelled"; J.errore = J.pausa ? "L'analisi riprende dal punto in cui è in pausa." : A.messaggio(err); guasto = true;
   }
   J.attivo = false; if (u) u.spia = null; J.coda = Promise.allSettled(code).then(() => { if (u?.stop === segnale) u.stop = null; if (guasto && !J.attivo) return conserva(); });
   acceso(false); if (!prova) fineSfondo(); if (J.occhio) { J.occhio.chiuso = true; J.occhio.spegni("fine"); J.occhio = null; }

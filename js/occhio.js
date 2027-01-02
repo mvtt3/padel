@@ -19,10 +19,10 @@ export class Occhio {
   }
   // Un'occhiata appena scelto il video: gratis e in pochi secondi, prima di spendere qualcosa
   static async esamina(p) {
-    const note = []; if (p.h > p.w) note.push(["Il video è in verticale", "Il campo resta piccolo e ai lati si perde. La prossima volta tieni il telefono in orizzontale."]);
-    if (Math.min(p.w, p.h) < 700) note.push(["La qualità è bassa", "Se hai il video originale nella galleria usa quello, su WhatsApp perde dettagli."]);
+    const note = []; if (p.h > p.w) note.push(["Il video è in verticale", "In verticale il campo risulta piccolo e i lati restano fuori. Per il prossimo video tieni il telefono in orizzontale."]);
+    if (Math.min(p.w, p.h) < 700) note.push(["Risoluzione bassa", "Usa il video originale della galleria. I video inviati su WhatsApp perdono qualità."]);
     const o = new Occhio(); let cam = null, s = null; // il video si riapre a parte: quello della schermata resta libero
-    try { s = await Sorgente.apri(p.file, p); o.apriLavoro(); cam = await o.campo(s, 0, s.durata, 0); if (o.luce != null && o.luce < 38) note.push(["È molto buio", "Con più luce i giocatori si distinguono meglio."]); if (!cam && o.luce != null) note.push(["Non vedo bene le linee del campo", "Controlla che si vedano la rete e la linea del servizio, col telefono fermo dietro il vetro di fondo. Così mancano le mappe e qualche punto può sfuggire."]); }
+    try { s = await Sorgente.apri(p.file, p); o.apriLavoro(); cam = await o.campo(s, 0, s.durata, 0); if (o.luce != null && o.luce < 38) note.push(["Luce insufficiente", "Con poca luce i giocatori sono più difficili da riconoscere."]); if (!cam && o.luce != null) note.push(["Linee del campo poco visibili", "Nel video si devono vedere la rete e la linea di servizio, con il telefono fermo dietro il vetro di fondo. Con questo video le mappe non sono disponibili e alcuni punti potrebbero mancare."]); }
     catch (x) { console.warn("esame", x?.message || x); } finally { o.spegni("fine"); s?.chiudi(); }
     return { note, cam };
   }

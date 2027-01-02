@@ -1,5 +1,5 @@
 // L'analisi: trova i punti, legge i finali, sente l'arbitro, rilegge i dubbi. Riprende da dove si era fermata.
-import { arbitra, partenze, solidita, coppiaDi, altra, segmenta } from "./regole.js";
+import { arbitra, partenze, solidita, coppiaDi, altra, segmenta, soloTieBreak } from "./regole.js";
 import { COLPI } from "./stat.js";
 import { mmss, secondi } from "./video.js";
 
@@ -27,7 +27,12 @@ function chi(m) {
 // Un set amatoriale con le pause sta in 45 minuti: un video piu' lungo costa di piu' e vale per due o per tre
 // I piani si contano in minuti di video al mese, cosi' un video intero e un set alla volta valgono uguale.
 // La prima partita la offriamo noi, poi un set al mese. prima = minuti gia' caricati nei mesi passati. Una partita sono 90 minuti
-export const PIANO = { inizio: 135, gratis: 45, pro: 720, proSolo: 360, omaggio: 90 }, PARTITA = 90;
+export const PIANO = { inizio: 135, gratis: 45, pro: 720, proSolo: 450, omaggio: 90 }, PARTITA = 90;
+// Le partite comprate una alla volta: non scadono, si toccano solo finiti i minuti del mese, e se l'ultimo video sfora di poco va bene lo stesso
+export const SFORO = 10;
+export const conto = (video, lim, extra, da) => { const min = (v) => Math.max(0, minutiDi(v) - (v.extra || 0)), usati = video.filter((v) => v.quando >= da).reduce((n, v) => n + min(v), 0), mese = Math.max(0, lim - usati), comprati = Math.max(0, (extra || 0) - video.reduce((n, v) => n + (v.extra || 0), 0)); return { usati, mese, comprati, resta: mese + comprati, sforo: comprati ? SFORO : 0 }; };
+// Di ogni video nuovo, quanti minuti escono dalle partite comprate
+export const assegna = (nuovi, q) => { let m = q.mese, c = q.comprati; return nuovi.map((v) => { const n = minutiDi(v), x = Math.min(c, Math.max(0, n - m)); m = Math.max(0, m - n); c -= x; return x ? { ...v, extra: x } : v; }); };
 // omaggio = chi sta in una Lega Pro, nel suo spazio da solo, ha una partita intera al mese al posto del set. Con Solo Pro si sommano
 export const limite = (piano, tipo, conf, prima, omaggio) => { const c = { ...PIANO, ...conf }, o = omaggio && tipo === "solo" ? c.omaggio : 0; return piano === "prova" ? Infinity : piano === "pro" ? (tipo === "solo" ? c.proSolo + o : c.pro) : Math.max(c.inizio - prima, c.gratis, o); };
 export const minutiDi = (v) => Math.max(1, Math.round((v?.durata || 0) / 60));
@@ -159,7 +164,7 @@ export const fiducia = (sic) => Math.min(0.95, 0.5 + Math.max(0, sic - 40) * 0.0
 // Prima di chiedere si mettono in ordine i game: si uniscono gli scambi divisi in due, si tolgono le prime palle sbagliate, si rimettono i punti che il video non fa vedere.
 // Quello che si toglie senza una prova chiara si chiede, una domanda sola a game. Le letture dell'AI restano da parte in "letto", cosi' dopo ogni risposta si rifa' il conto da capo
 // Uno scambio letto bene che non torna coi conti e' quasi sempre un punto vero (7 volte su 7 nelle partite di prova): si tiene senza chiedere. Si chiede solo se era incerto gia' in lettura
-export function pareggia(tutti, parita, inizi = [0], foto = null) { return daChiSiParte(pareggiaGame(tutti, parita, inizi), inizi, foto); }
+export function pareggia(tutti, parita, inizi = [0], foto = null, terzo = "normale") { return daChiSiParte(pareggiaGame(tutti, parita, inizi, terzo), inizi, foto); }
 // Chi era vicino al telefono all'inizio. La prima coppia e' quella vicina nella foto, ma la foto puo' essere di dopo un cambio campo.
 // Le maglie dicono chi c'era davvero in ogni game: se nel game della foto non tornano, sono state date alla coppia sbagliata e si girano
 function daChiSiParte(r, inizi, foto) {
@@ -171,19 +176,23 @@ function daChiSiParte(r, inizi, foto) {
   if (gira && colori) for (const p of r) if (p.chiVicino) { p.letto ??= { serve: p.serve ?? null, lato: p.lato ?? null, chiVicino: p.chiVicino }; p.chiVicino = opposta(p.chiVicino); }
   punti[0].parte = gira ? opposta(game[0].vicina || "A") : game[0].vicina || "A"; return r;
 }
-function pareggiaGame(tutti, parita, inizi = [0]) {
-  let r = tutti; for (let giro = 0; giro < 8; giro++) { r = metti(r, parita, inizi); const s = r.filter((p) => p.sospetto && !p.forse && p.serve && p.lato && p.fine - p.t >= 3); if (!s.length) break; for (const p of s) { delete p.sospetto; p.confermato = true; } }
+function pareggiaGame(tutti, parita, inizi = [0], terzo = "normale") {
+  let r = tutti; for (let giro = 0; giro < 8; giro++) { r = metti(r, parita, inizi, terzo); const s = r.filter((p) => p.sospetto && !p.forse && p.serve && p.lato && p.fine - p.t >= 3); if (!s.length) break; for (const p of s) { delete p.sospetto; p.confermato = true; } }
   return r;
 }
-function metti(tutti, parita, inizi) {
-  const veri = tutti.filter((p) => !p.aggiunto).map(({ sospetto, letto, ...x }) => ({ ...x, ...letto })), noti = veri.filter((p) => p.serve).length;
+function metti(tutti, parita, inizi, terzo) {
+  const veri = tutti.filter((p) => !p.aggiunto).map(({ sospetto, letto, soloTb, ...x }) => ({ ...x, ...letto })), noti = veri.filter((p) => p.serve).length;
   if (!noti || noti < veri.length / 2) return tutti;
   if (!inizi.length) inizi = [0];
   const pezzi = inizi.map((da, k) => veri.filter((p) => p.t >= (k ? da - 0.5 : -1) && p.t < (inizi[k + 1] ?? 1e9) - 0.5)).filter((x) => x.length);
-  return pezzi.flatMap((punti) => {
-    const quanti = punti.find((p) => p.finitoSet && p.quanti)?.quanti ?? null; let S = segmenta(punti, parita, quanti); if (!S) return punti; const colori = punti.some((p) => p.chiVicino), r = [];
+  return pezzi.flatMap((punti, quale) => {
+    const quanti = punti.find((p) => p.finitoSet && p.quanti)?.quanti ?? null; const nelTb = punti.find((p) => p.finitoSet && p.quantiTb), detto = nelTb && soloTieBreak(punti, terzo === "tb7" ? 7 : 10, nelTb.quantiTb); // set non finito, ma si sa a quanto erano: i game interi devono essere quelli, piu' forse uno lasciato a meta'
+    const parz = punti.find((p) => p.setNo && p.parz)?.parz, interi = parz ? parz.split("-").reduce((n, x) => n + Number(x), 0) : 0, chiudo = (v) => punti.map((p, i) => (i === punti.length - 1 ? { ...p, finito: v } : p)), pari = interi ? segmenta(chiudo(true), parita, interi) : null, mezzo = parz ? segmenta(chiudo(false), parita, interi + 1) : null, tenuto = !pari ? mezzo : !mezzo || pari.costo <= mezzo.costo + 0.5 ? pari : mezzo;
+    let S = detto || tenuto || segmenta(punti, parita, quanti), secco = detto ? (terzo === "tb7" ? 7 : 10) : 0; if (!S) return punti; const colori = punti.some((p) => p.chiVicino), r = [];
     // Tutti vestiti uguali: le coppie lette dalle maglie litigano con chi batte e col cambio campo. Allora valgono solo le regole, e all'inizio vicino al telefono c'e' la prima coppia
-    if (colori && punti.length >= 12 && S.costo > 6) { const Z = segmenta(punti.map((p) => ({ ...p, chiVicino: null })), parita, quanti); if (Z && S.costo - Z.costo > Math.max(6, 0.15 * punti.length)) S = Z; }
+    if (colori && !detto && !tenuto && punti.length >= 12 && S.costo > 6) { const Z = segmenta(punti.map((p) => ({ ...p, chiVicino: null })), parita, quanti); if (Z && S.costo - Z.costo > Math.max(6, 0.15 * punti.length)) S = Z; }
+    // Il terzo video puo' essere un tie-break solo, a 10 o a 7. Le regole scelte dicono cosa aspettarsi, ma se chi batte racconta altro vince il video
+    if (quale === 2 && !detto && !tenuto && quanti == null && punti.length <= 44) { const storto = (meta) => (terzo === "tb7" ? (meta === 10 ? 3 : 0) : meta === 7 ? (terzo === "super10" ? 3 : 0.5) : 0), T = [10, 7].map((meta) => ({ meta, x: soloTieBreak(punti, meta) })).filter((y) => y.x).sort((a, b) => a.x.costo + storto(a.meta) - b.x.costo - storto(b.meta))[0]; if (T && T.x.costo < S.costo + (terzo === "normale" ? -4 : 8)) { S = T.x; secco = T.meta; } }
     S.game.forEach((g, n) => {
       const messo = (t, k) => r.push({ t, fine: t, serve: g.di(k).serve, lato: g.di(k).lato, aggiunto: true, stima: true, ...(k === 1 ? { nuovo: true } : {}) }); let chiesto = g.punti.some((x) => punti[x.i].confermato), k0 = 0;
       for (const x of g.punti) {
@@ -197,6 +206,7 @@ function metti(tutti, parita, inizi) {
       // se manca l'ultimo, si mette prima di quello che si vede: le risposte di chi carica restano attaccate a uno scambio vero
       if (g.dopo && k0) { const u = r.pop(), da = r.at(-1)?.fine ?? Math.max(0, u.t - 30); for (let z = 0; z < g.dopo; z++) messo(da + (u.t - da) * (z + 1) / (g.dopo + 1), k0 + z); const y = g.di(k0 + g.dopo); r.push({ ...u, nuovo: false, serve: y.serve, lato: y.lato, ...(colori ? { chiVicino: y.vicina } : {}) }); }
     });
+    if (secco && r.length) r[0].soloTb = secco; if (tenuto && r.length) r.at(-1).finito = tenuto === pari;
     return r;
   }).sort((a, b) => a.t - b.t);
 }
@@ -209,16 +219,22 @@ export function giudica(quali, m) {
   // quello che forse non e' un punto non si conta finche' chi carica non dice di si'
   for (const p of quali) if (p.sospetto) { p.v = null; p.dubbio = true; delete p.ultimo; delete p.ultimissimo; delete p.set; delete p.stima; }
   const punti = quali.filter((p) => !p.sospetto);
+  // il terzo set puo' essere un tie-break solo, oppure un set intero anche se le regole dicevano altro: conta quello che si e' giocato
+  const secco = quali.find((p) => p.soloTb)?.soloTb, terzo = (m.inizi?.length || 0) < 3 ? m.regole.terzo : secco === 7 ? "tb7" : secco ? "super10" : "normale";
+  if (terzo !== m.regole.terzo) m = { ...m, regole: { ...m.regole, terzo } };
   // un video e' un set: dove finisce il video, se il set e' finito, finisce il set, e prima no
   const inizi = m.inizi?.length ? m.inizi : [0], setDi = (p) => { let k = 0; while (k + 1 < inizi.length && p.t >= inizi[k + 1] - 0.5) k++; return k; }, detto = {};
   punti.forEach((p) => { if (p.finitoSet) detto[setDi(p)] = true; else if (p.setNo) detto[setDi(p)] ??= false; });
+  // dove chi carica ha detto il risultato, i game sono quelli: non si rimettono in discussione
+  const saputi = {}; punti.forEach((p) => { if ((p.finitoSet && (p.quanti || p.quantiTb)) || (p.setNo && p.parz)) saputi[setDi(p)] = true; });
   const oss = punti.map((p, i) => {
     const f = p.vince ? fiducia(p.sic) : 0.5;
     const prima = punti[i - 1];
     const cambia = !!prima && p.serve && prima.serve && p.serve !== prima.serve && (i + 1 >= punti.length || punti[i + 1].serve === p.serve);
-    return { vicini: p.vince === "lontani" ? 1 - f : f, serve: p.serve, lato: p.lato, nuovo: typeof p.nuovo === "boolean" ? p.nuovo : i === 0 ? null : cambia, deciso: typeof p.nuovo === "boolean", chiVicino: p.chiVicino, finito: p.finito ?? null, set: p.finitoSet ? true : detto[setDi(p)] != null ? false : null, certo: p.certo || (!p.vince && !p.serve && !p.stima && p.v && !p.dubbio ? p.v : null) };
+    return { vicini: p.vince === "lontani" ? 1 - f : f, serve: p.serve, lato: p.lato, nuovo: typeof p.nuovo === "boolean" ? p.nuovo : i === 0 ? null : cambia, deciso: typeof p.nuovo === "boolean", fisso: !!saputi[setDi(p)] && typeof p.nuovo === "boolean", chiVicino: p.chiVicino, finito: p.finito ?? null, set: p.finitoSet ? true : detto[setDi(p)] != null ? false : null, certo: p.certo || (!p.vince && !p.serve && !p.stima && p.v && !p.dubbio ? p.v : null) };
   });
   const part = partenze({ primo: m.primo, vicini: punti.find((p) => p.parte)?.parte ?? m.vicini, singolo: m.singolo });
+  if (m.regole.salti) { const { salti, ...r } = m.regole; m = { ...m, regole: r }; }
   let e = arbitra(oss, m.regole, part), regola = null;
   // Sul 40 pari ogni gruppo gioca a modo suo: se la battuta non cambia quando dovrebbe, la regola e' un'altra. Serve una differenza netta
   if (punti.filter((p) => p.certo || p.sic >= 85 || p.serve).length >= 8) for (const parita of ["oro", "vantaggi", "star"]) {
@@ -240,8 +256,14 @@ export function giudica(quali, m) {
     p.solido = oss[i].certo ? 100 : s[i] ?? Math.round(100 * (p.vince && !p.corretto ? fiducia(p.sic) : 0.5));
     p.dubbio = (!oss[i].certo && u && (p.solido < SICURO || nessuno));
     p.ultimo = u; p.ultimissimo = u && i === fine;
+    // il risultato di un set lo conferma sempre chi carica: e' un tocco, e mette a posto tutti i game
+    const coda = !!q && !oss[i].certo && !p.setNo && !p.setBoh && (i === fine || setDi(punti[i + 1]) !== setDi(p)), finiti = coda ? chiave.filter((k) => setDi(punti[k]) === setDi(p)).length : 0;
+    // anche quando dopo l'ultimo game l'app vede uno scambio in piu': quasi sempre e' ancora dentro il set
+    if (coda && (u ? !p.stima : finiti >= (m.regole.gameSet || 6) - 1)) p.dubbio = true;
     // quanti game ha avuto il set si sa: se e' finito, il punteggio puo' essere uno solo
-    delete p.set; if (u && p.dubbio && !p.setNo && !p.setBoh && (i === fine || setDi(punti[i + 1]) !== setDi(p))) { const g = m.regole.gameSet || 6, n = chiave.filter((k) => setDi(punti[k]) === setDi(p)).length; if (n >= g - 1) p.set = n >= g && n <= 2 * g - 2 ? `${g}-${n - g}` : n === 2 * g || n === 2 * g + 1 ? `${g + 1}-${n - g - 1}` : "?"; }
+    delete p.set; if (coda && p.dubbio) { const g = m.regole.gameSet || 6, n = finiti; if (n >= g - 1) p.set = n >= g && n <= 2 * g - 2 ? `${g}-${n - g}` : n === 2 * g || n === 2 * g + 1 ? `${g + 1}-${n - g - 1}` : "?"; }
+    // il tie-break giocato al posto del terzo set: si chiede com'e' finito, punti compresi
+    if (secco && u && p.dubbio && setDi(p) === 2 && !p.setNo && !p.setBoh && (i === fine || setDi(punti[i + 1]) !== 2)) { const k = punti.filter((x) => setDi(x) === 2).length, l = k <= 2 * secco - 2 ? k - secco : (k - 2) / 2; p.set = Number.isInteger(l) && l >= 0 ? `${k - l}-${l}` : "?"; }
     p.stima = !oss[i].certo && !p.dubbio && (p.solido < SICURO || !!p.aggiunto);
     // l'ultimo game, se non e' finito o non si sa, non ha un totale: i suoi punti non si contano finche' nessuno li dice
     if (q && i >= da && !oss[i].certo && !p.dubbio && !p.vince && (fine - da < 1 || punti[fine].finito === false)) p.v = null;
@@ -255,25 +277,25 @@ export function giudica(quali, m) {
   }
   // quattro punti e il game e' di chi ha fatto l'ultimo: sono tutti suoi, non e' una stima
   for (const i of chiave) { if (punti[i].dubbio) continue; let k = i; while (k > 0 && stesso(passi[k - 1], passi[i])) k--; if (i - k === 3 && !passi[i].tb) for (let j = k; j <= i; j++) punti[j].stima = false; }
-  return { ordine: e.stato.ordine, vicini: passi[0]?.vicini ?? "A", stato: e.stato, letti: passi.length, regola };
+  return { ordine: e.stato.ordine, vicini: passi[0]?.vicini ?? "A", stato: e.stato, letti: passi.length, regola, terzo, salti: e.stato.salti || null };
 }
 
 // Quello che legge chi carica: cosa e' successo e cosa fare, senza gergo
 const FERMA = {
-  rate_limited: "Troppe analisi in poco tempo. Aspetta un paio di minuti e tocca Riprendi, si riparte da qui.",
-  usage_limit: "Per ora il limite di analisi è finito. Quando si libera tocca Riprendi, si riparte da qui.",
-  not_granted: "Serve il tuo consenso per far guardare il video. Ricarica la pagina, tocca Riprendi e scegli Consenti.",
-  session_expired: "La sessione è scaduta. Rientra e tocca Riprendi.",
-  spenta: "L'analisi automatica non è ancora accesa. Intanto puoi segnare tu i punti.",
-  quota: "I minuti di questo mese sono finiti.",
-  sampling_disabled: "Da questo account l'analisi non è disponibile.",
-  images_unavailable: "Da qui non si possono leggere i video. Apri la pagina dal sito o dall'app.",
-  image_rejected: "Un pezzo di video non si legge. Tocca Riprendi.",
-  refused: "Un pezzo di video non è stato letto. Tocca Riprendi.",
-  senza_video: "Per finire serve di nuovo il video.",
-  upstream_error: "La connessione si è interrotta. Tocca Riprendi, si riparte da qui.",
-  invalid_json: "Un pezzo è arrivato rotto. Tocca Riprendi, si rifà solo quello.",
-  video: "Il video si vede male.",
+  rate_limited: "Troppe analisi in poco tempo. Attendi qualche minuto e tocca Riprendi, l'analisi riprende da questo punto.",
+  usage_limit: "Servizio di analisi al momento non disponibile. Più tardi tocca Riprendi, l'analisi riprende da questo punto.",
+  not_granted: "Per analizzare il video serve il consenso. Ricarica la pagina, tocca Riprendi e scegli Consenti.",
+  session_expired: "Sessione scaduta. Accedi di nuovo e tocca Riprendi.",
+  spenta: "Analisi automatica non attiva. Puoi segnare i punti a mano.",
+  quota: "Minuti di analisi esauriti per questo mese.",
+  sampling_disabled: "Analisi non disponibile per questo account.",
+  images_unavailable: "Questa pagina non può leggere i video. Apri PitchEye Padel dal sito o dall'app.",
+  image_rejected: "Una parte del video non è leggibile. Tocca Riprendi.",
+  refused: "Una parte del video non è stata analizzata. Tocca Riprendi.",
+  senza_video: "Per completare l'analisi serve di nuovo il video.",
+  upstream_error: "Connessione interrotta. Tocca Riprendi, l'analisi riprende da questo punto.",
+  invalid_json: "Una parte dei dati non è valida. Tocca Riprendi per ripetere solo quella parte.",
+  video: "Qualità del video insufficiente.",
 };
 export const messaggio = (e) => FERMA[e?.reason] || FERMA[e?.code] || (e instanceof Error ? e.message : FERMA.upstream_error);
 

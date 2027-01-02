@@ -15,22 +15,22 @@ export function stato() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return iphone() && !daSchermata() ? "casa" : "no";
   return Notification.permission === "denied" ? "bloccate" : Notification.permission === "granted" && accese ? "accese" : "spente";
 }
-export const TESTO = { accese: "Anche ad app chiusa", spente: "Sai quando si gioca", bloccate: "Bloccate. Riattivale dalle impostazioni del telefono", casa: "Metti l'app nella schermata Home per riceverle", vecchia: "Arrivano con la prossima app da scaricare", no: "Questo browser non le riceve" };
+export const TESTO = { accese: "Attive anche ad app chiusa", spente: "Per partite, proposte e analisi", bloccate: "Bloccate. Attivale dalle impostazioni del telefono", casa: "Per riceverle, aggiungi l'app alla schermata Home", vecchia: "Disponibili con la prossima versione dell'app", no: "Non disponibili su questo browser" };
 
 const da64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 async function iscrizione(nuova) {
   const reg = await navigator.serviceWorker.ready; let s = await reg.pushManager.getSubscription();
   if (!s && !nuova) return null;
-  if (!s) { const { pubblica } = await chiama("telefono"); if (!pubblica) throw { message: "Le notifiche non sono ancora attive" }; s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: da64(pubblica) }); }
+  if (!s) { const { pubblica } = await chiama("telefono"); if (!pubblica) throw { message: "Notifiche non ancora disponibili" }; s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: da64(pubblica) }); }
   const j = s.toJSON(); return { tipo: "web", indirizzo: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth };
 }
 const gettone = () => new Promise((ok) => { const t = setTimeout(() => ok(null), 10000), fine = (v) => { clearTimeout(t); ok(v); }; try { cap.addListener("PushNotifications", "registration", (x) => fine(x.value)); cap.addListener("PushNotifications", "registrationError", () => fine(null)); chiedi("PushNotifications", "register").catch(() => fine(null)); } catch { fine(null); } });
 async function accendi() {
-  if (guscio) { const r = await chiedi("PushNotifications", "requestPermissions"); nativo = r?.receive; if (nativo !== "granted") return false; const t = await gettone(); if (!t) throw { message: "Il telefono non risponde, riprova" }; await chiama("telefono", { acceso: { tipo: "fcm", indirizzo: t }, prova: true }); scrivi(SEGNO, t); return true; }
+  if (guscio) { const r = await chiedi("PushNotifications", "requestPermissions"); nativo = r?.receive; if (nativo !== "granted") return false; const t = await gettone(); if (!t) throw { message: "Attivazione non riuscita. Riprova" }; await chiama("telefono", { acceso: { tipo: "fcm", indirizzo: t }, prova: true }); scrivi(SEGNO, t); return true; }
   if ((await Notification.requestPermission()) !== "granted") return false;
   const t = await iscrizione(true); await chiama("telefono", { acceso: t, prova: true }); scrivi(SEGNO, t.indirizzo); return true;
 }
-async function spegni() { const v = leggi(SEGNO); scrivi(SEGNO, null); if (!guscio) await navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {}); else chiedi("PushNotifications", "unregister").catch(() => {}); if (v) await chiama("telefono", { spento: v }).catch(() => {}); }
+export async function spegni() { const v = leggi(SEGNO); scrivi(SEGNO, null); if (!guscio) await navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {}); else chiedi("PushNotifications", "unregister").catch(() => {}); if (v) await chiama("telefono", { spento: v }).catch(() => {}); }
 // All'avvio: se il telefono ha cambiato indirizzo, il server deve saperlo
 export async function rinfresca() {
   if (!guscio && "serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (x) => { if (typeof x.data?.vai === "string") location.hash = x.data.vai; });
@@ -43,13 +43,13 @@ export const riga = () => { const s = stato(), si = s === "accese", puo = si || 
 // Una volta, nella home di chi gioca in gruppo
 export function invito() {
   if (stato() !== "spente" || daSolo() || leggi("padel-push-no")) return "";
-  return `<section class="carta riga no-i"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("campana")}</i><span class="f1"><b>Notifiche</b><small>Sai quando si gioca</small></span><button class="bt s v" data-f="noAccendi">Accendi</button><button class="no-x" data-f="noDopo" aria-label="Non adesso">${icona("chiudi", "p")}</button></section>`;
+  return `<section class="carta riga no-i"><i class="bollo" style="--sf:var(--tenue);--ink:var(--campo2)">${icona("campana")}</i><span class="f1"><b>Notifiche</b><small>Partite, proposte e analisi</small></span><button class="bt s v" data-f="noAccendi">Attiva</button><button class="no-x" data-f="noDopo" aria-label="Chiudi">${icona("chiudi", "p")}</button></section>`;
 }
-const prova = async (f) => { try { return await f(); } catch (x) { app.nota(x?.message && !/[A-Z][a-z]+Error/.test(x.name || "") ? x.message : "Non si è accesa, riprova"); return false; } };
+const prova = async (f) => { try { return await f(); } catch (x) { app.nota(x?.message && !/[A-Z][a-z]+Error/.test(x.name || "") ? x.message : "Attivazione non riuscita. Riprova"); return false; } };
 export const azioni = {
-  async noAccendi() { tocco(); const ok = await prova(accendi); if (ok) app.nota("Notifiche accese"); else if (stato() === "bloccate") app.nota("Bloccate dal telefono"); const q = document.querySelector(".no-t"); if (q) q.innerHTML = riga(); app.disegna(); return ok; },
-  async noLeva() { if (stato() === "accese") { await spegni(); app.nota("Notifiche spente"); } else await azioni.noAccendi(); const q = document.querySelector(".no-t"); if (q) q.innerHTML = riga(); app.disegna(); },
+  async noAccendi() { tocco(); const ok = await prova(accendi); if (ok) app.nota("Notifiche attivate"); else if (stato() === "bloccate") app.nota("Notifiche bloccate dalle impostazioni del telefono"); const q = document.querySelector(".no-t"); if (q) q.innerHTML = riga(); app.disegna(); return ok; },
+  async noLeva() { if (stato() === "accese") { await spegni(); app.nota("Notifiche disattivate"); } else await azioni.noAccendi(); const q = document.querySelector(".no-t"); if (q) q.innerHTML = riga(); app.disegna(); },
   noDopo() { scrivi("padel-push-no", String(Date.now())); app.disegna(); },
 };
 // Mentre l'analisi e' in fila: si puo' chiudere l'app
-export const aspettando = () => { return stato() === "spente" ? bt("Avvisami quando è pronta", "noAccendi", "largo", "campana") : ""; };
+export const aspettando = () => { return stato() === "spente" ? bt("Attiva la notifica di fine analisi", "noAccendi", "largo", "campana") : ""; };
